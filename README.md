@@ -27,4 +27,9 @@ Clave inicial de todos: `123456789`. Cámbiala en `USERS` antes de entregar la i
 
 ## Datos
 
-Todos los comercios, convenios, campañas y contactos son datos de demostración inventados. Para regenerarlos en un navegador que ya los tenía cargados: **Admin → Reiniciar información**.
+La instancia arranca **vacía** (`DEMO_MODE=false` en `index.html`): sin comercios, CRM ni campañas de demostración. Si un navegador tenía guardada la demo anterior, se descarta al abrir la app.
+
+- Los KAM disponibles (asignación, filtros, desempeño) salen de los usuarios con rol `kam` en `USERS`; el campo `kam` es el nombre de su cartera.
+- Los capacitadores se agregan en **Panel Admin**.
+- Para una instancia de demostración, poner `DEMO_MODE=true`: vuelven los datos inventados y el botón «Restaurar datos demo».
+- Mientras no exista el backend, los datos viven en el navegador de cada usuario (`localStorage`); no se comparten entre personas.

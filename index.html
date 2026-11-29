@@ -548,7 +548,11 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
 
 <script>
-/* ============ DEMO USERS ============ */
+/* ============ MODO ============
+   DEMO_MODE=false → instancia real: arranca vacía, sin datos de demostración, y descarta la demo que un navegador tuviera guardada.
+   DEMO_MODE=true  → instancia de demostración (datos inventados que se mueven a la fecha de hoy). */
+const DEMO_MODE=false;
+/* ============ USUARIOS ============ */
 /* Usuarios autorizados. Sistema cerrado: solo entran los correos de esta lista con su clave.
    Roles: admin (ve y gestiona todo) · kam (operador: su cartera + dashboard general) · cliente (solo lectura, vista consolidada).
    Provisional hasta el backend (Sprint 3): la clave se valida en el navegador, no sustituye a Firebase Auth. */
@@ -563,11 +567,13 @@ Object.entries(USERS).forEach(([em,u])=>u.em=em);
 let USER=null;
 
 /* ============ REFERENCE DATA ============ */
-const KAMS=[
+/* KAM: en la instancia real salen de los usuarios con rol kam (nombre de su cartera = campo kam). En la demo, la lista inventada. */
+const KAM_COLORS=["#2B80D4","#E08A1E","#00A68F","#7A5BD0","#D6608F","#3A4A8C","#1C5CAB","#00796A","#0D1B4B"];
+const KAMS=DEMO_MODE?[
   {n:"Diego Salazar Vega",c:"#2B80D4"},{n:"Camila Rojas Mendoza",c:"#7A5BD0"},{n:"Andrea Quiroz Palacios",c:"#D6608F"},
   {n:"Fernanda Ibáñez Soto",c:"#E08A1E"},{n:"Valentina Herrera Campos",c:"#00A68F"},{n:"Mariana Delgado Ríos",c:"#3A4A8C"},
   {n:"Sebastián Morales Arce",c:"#1C5CAB"},{n:"Renato Guzmán Silva",c:"#00796A"},{n:"Lorena Cárdenas Flores",c:"#0D1B4B"}
-];
+]:Object.values(USERS).filter(u=>u.role==="kam"&&u.kam).map((u,i)=>({n:u.kam,c:KAM_COLORS[i%KAM_COLORS.length]}));
 const CATS=["Moda","Tecnología","Electrohogar","Restaurantes","Experiencias","Educación","Belleza","Salud","Hogar","Deporte","Entretenimiento","Motos","Automotriz"];
 const EXP_SUBS=["Viajes","Terrazas","Eventos"]; // subtipos de la categoría Experiencias
 const VIAS=["Av.","C.C.","Ca.","Jr.","Mz.","Lote","Psje."];
@@ -589,7 +595,7 @@ const DIST_CIUDAD=Object.fromEntries(CIUDAD_LIST.flatMap(c=>CIUDADES[c].map(d=>[
 const ciudadDe=d=>DIST_CIUDAD[d]||"Lima";
 const zonaDe=c=>c==="Lima"||c==="Callao"?"lima":"prov"; // Lima y Callao / Provincias
 /* Capacitadores: visitan y capacitan a los PDV (administrable en Panel Admin) */
-let EJECUTIVOS=["Rosa Medina","Jorge Paredes","Lucía Torres","Martín Castro"];
+let EJECUTIVOS=DEMO_MODE?["Rosa Medina","Jorge Paredes","Lucía Torres","Martín Castro"]:[];
 const catColor=c=>"#162050"; // tiles de marca: navy card (manual de marca)
 const initials=s=>(s||"?").split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 const kamColor=n=>(KAMS.find(k=>k.n===n)||{}).c||"#8896AA";
@@ -1648,7 +1654,7 @@ function crmRow(d){const m=dealMeta(d),cfg=m.cfg,b=m.brand;
   const nextSt=!open||(!d.next&&!d.nextDate)?"none":nd===null?"nodate":nd<0?"overdue":nd===0?"today":nd<=7?"week":"later";
   const idle=last?daysAgo(last.fecha):null;
   return {d,m,b,tipo:dealTipo(d),kam:m.kam||"—",cat:m.cat,last,idle,nd,nextSt,salud:m.contact?crmSalud(m.contact).total:(d.rating||0)*20,open,
-    stale:open&&(idle===null||idle>STALE_DAYS),pct:ETAPA_PCT[d.etapa]||0,promos:runningPromos(d.brand),ci:convInfo(d.brand),won,lost,
+    stale:open&&(idle!==null?idle>STALE_DAYS:(d.creado?daysAgo(d.creado)>STALE_DAYS:true)),pct:ETAPA_PCT[d.etapa]||0,promos:runningPromos(d.brand),ci:convInfo(d.brand),won,lost,
     first:d.etapa===cfg.etapas[0],nego:open&&d.etapa!==cfg.etapas[0],camp:d.campaignId?CAMPAIGNS.find(c=>c.id===d.campaignId):null};}
 const CRM_VIEWS=[
   ["open","Abiertas",r=>r.open],
@@ -1683,7 +1689,7 @@ function allianceStats(rows){const won=rows.filter(r=>r.won).length,lost=rows.fi
 function renewDue(){return mine(COMMERCES).filter(b=>{const ci=convInfo(b.n);return ["Por vencer","Vencido"].includes(ci.estado)
   &&!DEALS.some(d=>dealTipo(d)==="renov"&&d.brand===b.n&&!["Renovado","No renovado"].includes(d.etapa));});}
 function createRenewals(){const due=renewDue();const ct=b=>(CONTACTS.find(c=>c.brand===b.n)||{}).id||null;
-  due.forEach(b=>{const ci=convInfo(b.n);DEALS.push({id:uid(),tipo:"renov",brand:b.n,kam:b.kam,cat:b.cat,contactId:ct(b),etapa:"Por renovar",next:"Contactar para renovar el convenio",
+  due.forEach(b=>{const ci=convInfo(b.n);DEALS.push({id:uid(),creado:todayISO(),tipo:"renov",brand:b.n,kam:b.kam,cat:b.cat,contactId:ct(b),etapa:"Por renovar",next:"Contactar para renovar el convenio",
     nextDate:ci.dl>10?new Date(new Date(ci.vig)-10*864e5).toISOString().slice(0,10):todayISO(),rating:3});});
   toast(`${plural(due.length,"gestión de renovación creada","gestiones de renovación creadas")}`);crmF={...CRM_DEF,tipo:"renov"};go("crm");}
 function setCrmTipo(t){crmF={...CRM_DEF,tipo:t};crmSort={k:"next",dir:1};go("crm");}
@@ -1880,7 +1886,7 @@ function createNewDeal(tipo){clearAllErr();const cfg=DEAL_TIPOS[tipo];let brand,
   if(!next)return fieldErr("#nd_next","Toda gestión necesita su próxima acción");
   if(!nd)return fieldErr("#nd_nextdate","Indica la fecha de la próxima acción");if(nd<todayISO())return fieldErr("#nd_nextdate","La próxima acción no puede estar en el pasado");
   if(tipo==="afil"){const cn=$("#nd_cname").value.trim();if(cn){contactId=uid();CONTACTS.push({id:contactId,brand,name:cn,role:$("#nd_crole").value||"Contacto comercial",tel:$("#nd_ctel").value,email:$("#nd_cmail").value.trim(),salud:60,convenio:""});}}
-  DEALS.push({id:uid(),tipo,brand,kam,cat,contactId,etapa:cfg.etapas[0],next,nextDate:nd,rating:0,...(temporada?{temporada}:{})});
+  DEALS.push({id:uid(),creado:todayISO(),tipo,brand,kam,cat,contactId,etapa:cfg.etapas[0],next,nextDate:nd,rating:0,...(temporada?{temporada}:{})});
   closeModal();toast(`Gestión creada · ${cfg.l} · ${brand}`);crmF={...CRM_DEF,tipo};go("crm");}
 /* --- Renovación cerrada: nuevo convenio (máximo 1 año) --- */
 function openRenewModal(dealId){const d=DEALS.find(x=>x.id===dealId);if(!d)return;const ci=convInfo(d.brand);draftConvFile=null;
@@ -2096,7 +2102,7 @@ VIEWS.midia=()=>{const rows=allDealRows().filter(r=>r.open),brands=mine(COMMERCE
   <div id="mdGaps" class="section-gap">${box("Datos incompletos",gaps.length,`<div class="tbl-wrap"><table class="table"><thead><tr><th>Comercio</th><th>Pendiente</th><th>Detalle</th><th></th></tr></thead><tbody>${gaps.slice(0,mdShowAll?999:15).map(g=>`<tr><td class="t-name">${h(g.b.n)}</td><td>${h(g.l)}</td><td class="faint">${h(g.d)}</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="${g.act}">${g.btn}</button></td></tr>`).join("")}</tbody></table></div>${gaps.length>15&&!mdShowAll?`<button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="mdShowAll=true;go('midia')">Ver los ${gaps.length}</button>`:""}`,"Tu cartera tiene todos los datos completos.")}</div>`;};
 /* Inicia una renovación desde Mi día */
 function startRenewal(brandId){const b=COMMERCES.find(x=>x.id===brandId);if(!b)return;const ci=convInfo(b.n);
-  DEALS.push({id:uid(),tipo:"renov",brand:b.n,kam:b.kam,cat:b.cat,contactId:(CONTACTS.find(c=>c.brand===b.n)||{}).id||null,etapa:"Por renovar",next:"Contactar para renovar el convenio",nextDate:ci.dl>3?addDaysISO(todayISO(),3):todayISO(),rating:3});
+  DEALS.push({id:uid(),creado:todayISO(),tipo:"renov",brand:b.n,kam:b.kam,cat:b.cat,contactId:(CONTACTS.find(c=>c.brand===b.n)||{}).id||null,etapa:"Por renovar",next:"Contactar para renovar el convenio",nextDate:ci.dl>3?addDaysISO(todayISO(),3):todayISO(),rating:3});
   toast(`Renovación iniciada · ${b.n}`,{action:"Ver en CRM",onAction:()=>{crmF={...CRM_DEF,tipo:"renov",q:b.n};go("crm");}});go("midia");}
 
 /* ---- IA ---- */
@@ -2152,7 +2158,7 @@ VIEWS.admin=()=>{
   </div>
   <div class="danger-box section-gap">
     <div class="row between"><div><div class="h-title" style="color:var(--rose-ink)">Reiniciar información</div><div style="font-size:12.5px;color:var(--rose-ink);margin-top:4px">Esta herramienta atiende a varios clientes. Puedes borrar todos los datos operativos (comercios, puntos de venta, campañas, incentivos, CRM, biblioteca) y comenzar desde cero.</div></div></div>
-    <div class="row gap8" style="margin-top:16px"><button class="btn btn-danger" onclick="confirmReset('empty')">Empezar desde 0 (borrar todo)</button><button class="btn btn-ghost" onclick="confirmReset('demo')">Restaurar datos demo</button></div>
+    <div class="row gap8" style="margin-top:16px"><button class="btn btn-danger" onclick="confirmReset('empty')">Empezar desde 0 (borrar todo)</button>${DEMO_MODE?`<button class="btn btn-ghost" onclick="confirmReset('demo')">Restaurar datos demo</button>`:""}</div>
   </div>`;
 };
 
@@ -2943,9 +2949,11 @@ function confirmReset(mode){
     <div class="${empty?'danger-box':'card pad'}"><div style="font-weight:700;${empty?'color:var(--rose-ink)':''}">${empty?"Se borrarán todos los comercios, puntos de venta, campañas, incentivos, CRM y biblioteca.":"Se restaurarán los datos de demostración."}</div><div class="faint" style="font-size:12.5px;margin-top:6px">Esta acción es para preparar la herramienta para un nuevo cliente.</div></div>
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn ${empty?'btn-danger':'btn-primary'}" onclick="doReset('${mode}')">${empty?"Sí, borrar todo":"Restaurar"}</button></div>`;openModal();
 }
+/* Deja la instancia sin datos operativos (conserva temporadas, T&C y capacitadores configurados) */
+function emptyData(){DEMO_DATA=false;COMMERCES=[];PUNTOS=[];CAMPAIGNS=[];INCENTIVOS=[];CONTACTS=[];INTERACTIONS=[];TASKS=[];CALLS=[];CONVENIOS=[];BANK=[];DEALS=[];fileClear();
+  RESULTS={updatedBy:"—",updated:"—",metrics:[]};PORTFOLIO={activos:0,inactivos:0,proceso:0};GEO={provincias:[],distritos:[]};}
 function doReset(mode){
-  if(mode==="empty"){DEMO_DATA=false;COMMERCES=[];PUNTOS=[];CAMPAIGNS=[];INCENTIVOS=[];CONTACTS=[];INTERACTIONS=[];TASKS=[];CALLS=[];CONVENIOS=[];BANK=[];DEALS=[];fileClear();
-    RESULTS={updatedBy:"—",updated:"—",metrics:[]};PORTFOLIO={activos:0,inactivos:0,proceso:0};GEO={provincias:[],distritos:[]};toast("Datos borrados · listo para un nuevo cliente");}
+  if(mode==="empty"){emptyData();toast("Datos borrados · listo para un nuevo cliente");}
   else{TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));TYC_TEMPLATE=TYC_DEF;fileClear();seedData();RESULTS={updatedBy:"Admin",updated:todayISO(),metrics:[{label:"Transacciones",value:"5.240",unit:"trx",delta:"+18% MoM",dir:"up"},{label:"Trx promedio",value:"S/ 182",unit:"",delta:"+4% MoM",dir:"up"},{label:"% Activos",value:"82%",unit:"",delta:"+3 pts",dir:"up"},{label:"Crecimiento MoM",value:"18%",unit:"",delta:"vs 12% Q1",dir:"up"}]};PORTFOLIO={activos:1256,inactivos:153,proceso:8};GEO={provincias:[["Lima",1080],["Chiclayo",52],["Piura",48],["Trujillo",44],["Arequipa",41],["Cusco",19]],distritos:[["Santiago de Surco",111],["Miraflores",100],["Independencia",75],["San Miguel",69],["La Molina",57],["San Juan de Lurigancho",56]]};toast("Datos demo restaurados");}
   persist();closeModal();go("admin");
 }
@@ -3147,6 +3155,7 @@ let _persistWarned=false;
 function persist(){try{localStorage.setItem(STORE_KEY,JSON.stringify(snapshot(),(k,v)=>k==="fileUrl"?undefined:v));}
   catch(e){if(!_persistWarned){_persistWarned=true;toast("No se pudieron guardar los cambios en este navegador");}}}
 function loadStore(){try{const s=JSON.parse(localStorage.getItem(STORE_KEY)||"null");if(!s||!Array.isArray(s.COMMERCES))return false;
+  if(!DEMO_MODE&&s._demo!==false)return false; // instancia real: la demo guardada en este navegador se descarta
   ({COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE}=s);
   _uid=Math.max(_uid,s._uid||0);
   DEMO_DATA=s._demo!==false;if(DEMO_DATA)shiftDates(daysBetween(s._dateBase||DEMO_BASE,todayISO())); // demo: se mueve a hoy · datos reales: intactos
@@ -3167,7 +3176,7 @@ async function fileClear(){try{const db=await idb();db.transaction("files","read
    aunque se invoquen desde la consola, un atajo o un botón que el CSS no haya ocultado. */
 const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","openInteractionModal","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
-if(!loadStore()){seedData();persist();} // primera vez: datos demo
+if(!loadStore()){if(DEMO_MODE)seedData();else{EJECUTIVOS=[];emptyData();}persist();} // primera vez (o demo descartada): demo o instancia vacía
 try{const st=JSON.parse(sessionStorage.getItem("kamhub:user")||"null");const u=st&&USERS[st.em];if(u)login(u);else sessionStorage.removeItem("kamhub:user");}catch(e){}
 function toggleNav(open){const s=$("#sidebar"),sc=$("#scrim");if(open===undefined)open=!s.classList.contains("open");s.classList.toggle("open",open);sc.classList.toggle("open",open)}
 </script>
