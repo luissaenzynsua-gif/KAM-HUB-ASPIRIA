@@ -600,9 +600,8 @@ const canEnterClient=(u,id)=>!!CLIENTS[id]&&CLIENTS[id].on&&userClients(u).inclu
 const USERS={
   "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*",pass:"123456789"},
   "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,clients:"*",pass:"123456789"},
-  "gestioncliente@aspiriateam.com":{name:"Gestión Cliente",role:"cliente",kam:null,clients:["sip"],pass:"123456789"},
-  "valentina.herrera@aspiriateam.com":{name:"Valentina Herrera",role:"kam",kam:"Valentina Herrera Campos",clients:["sip"],pass:"123456789"},
-  "diego.salazar@aspiriateam.com":{name:"Diego Salazar",role:"kam",kam:"Diego Salazar Vega",clients:["sip"],pass:"123456789"}
+  "francisco.huamantinco@aspiriateam.com":{name:"Francisco Huamantinco",role:"kam",kam:"Francisco Huamantinco",zona:"Ayacucho",clients:["sip"],pass:"123456789"},
+  "oscar.cano@aspiriateam.com":{name:"Oscar Cano",role:"kam",kam:"Oscar Cano",zona:"Juliaca",clients:["sip"],pass:"123456789"}
 };
 Object.entries(USERS).forEach(([em,u])=>u.em=em);
 let USER=null;
@@ -631,7 +630,9 @@ const CIUDADES={
   "Cusco":["Cusco","Wanchaq","San Sebastián","San Jerónimo"],
   "Huancayo":["Huancayo","El Tambo","Chilca"],
   "Ica":["Ica","Parcona","La Tinguiña"],
-  "Iquitos":["Iquitos","Belén","Punchana","San Juan Bautista"]};
+  "Iquitos":["Iquitos","Belén","Punchana","San Juan Bautista"],
+  "Ayacucho":["Ayacucho","Carmen Alto","Jesús Nazareno","Andrés Avelino Cáceres Dorregaray"],
+  "Juliaca":["Juliaca","Caracoto","Cabanillas","Cabana"]};
 const CIUDAD_LIST=Object.keys(CIUDADES);
 const DISTRITOS=CIUDAD_LIST.flatMap(c=>CIUDADES[c]);
 const DIST_CIUDAD=Object.fromEntries(CIUDAD_LIST.flatMap(c=>CIUDADES[c].map(d=>[d,c])));

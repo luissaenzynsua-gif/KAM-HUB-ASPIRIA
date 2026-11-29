@@ -24,11 +24,13 @@ Un mismo sistema atiende a varios clientes (Tarjeta SIP, PowerPay, Cálidda…).
 
 El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores). Los usuarios viven en la constante `USERS` de `index.html` (provisional hasta el backend del Sprint 3; la clave se valida en el navegador).
 
-| Usuario | Pestaña | Rol | Qué ve |
-|---|---|---|---|
-| `luis.saenz@aspiriateam.com` · `stefano.agurto@aspiriateam.com` | Operador | Admin | Todo, consolidado, y gestiona todo (panel Admin incluido) |
-| `valentina.herrera@aspiriateam.com` · `diego.salazar@aspiriateam.com` | Operador | KAM | Su vista de trabajo (Mi día, CRM, campañas…) sobre su cartera + dashboard general |
-| `gestioncliente@aspiriateam.com` | Cliente | Cliente | Solo lectura, consolidado: Dashboard, Comercial, Puntos de venta, Dashboard Ejecutivo (reportes) y Biblioteca (descargables) |
+| Usuario | Pestaña | Rol | Clientes | Qué ve |
+|---|---|---|---|---|
+| `luis.saenz@aspiriateam.com` · `stefano.agurto@aspiriateam.com` | Operador | Admin | Todos | Todo, consolidado, y gestiona todo (panel Admin incluido) |
+| `francisco.huamantinco@aspiriateam.com` (Ayacucho) | Operador | KAM | Tarjeta SIP | Su cartera (Mi día, CRM, campañas…) + dashboard general |
+| `oscar.cano@aspiriateam.com` (Juliaca) | Operador | KAM | Tarjeta SIP | Su cartera (Mi día, CRM, campañas…) + dashboard general |
+
+Por ahora no hay usuarios de la pestaña **Cliente** (solo lectura); se agregan en `USERS` con `role:"cliente"` y su lista `clients`.
 
 Las vistas por rol están en `NAV_ROLES`; las acciones de edición bloqueadas para el cliente, en `RO_FNS`.
 
