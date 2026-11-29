@@ -22,7 +22,7 @@ Un mismo sistema atiende a varios clientes (Tarjeta SIP, PowerPay, Cálidda…).
 
 ## Accesos
 
-El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores). Los usuarios autorizados (rol, cartera y clientes) viven en la constante `USERS` de `index.html`; la contraseña la valida **Firebase Auth** y no está en el código.
+El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores). Los usuarios autorizados (rol, cartera y clientes) viven en la constante `USERS` de `index.html`; el ingreso es **con Google** (Firebase Auth): solo entran las cuentas de esa lista, con su correo de Google verificado. No hay contraseñas en el código.
 
 | Usuario | Pestaña | Rol | Clientes | Qué ve |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Por ahora no hay usuarios de la pestaña **Cliente** (solo lectura); se agregan 
 
 Las vistas por rol están en `NAV_ROLES`; las acciones de edición bloqueadas para el cliente, en `RO_FNS`.
 
-**Alta de un usuario:** (1) agregarlo a `USERS` y publicar; (2) crearlo en la consola de Firebase → Authentication → Usuarios → Agregar usuario; (3) que un administrador entre una vez al sistema (publica los accesos en Firestore). El usuario puede crear su propia contraseña con «¿Olvidaste tu contraseña?».
+**Alta de un usuario:** (1) agregarlo a `USERS` y publicar; (2) que un administrador entre una vez al sistema (publica los accesos en Firestore). El usuario entra con su cuenta de Google; no hay que crearlo en la consola.
 
 ## Datos
 
@@ -49,6 +49,6 @@ La instancia arranca **vacía** (`DEMO_MODE=false` en `index.html`): sin comerci
 ## Firebase
 
 - `index.html` trae la configuración web (`FIREBASE_CONFIG`); no es secreta, la seguridad la dan las reglas.
-- **Reglas:** `firestore.rules` — pegarlas en la consola → Firestore Database → Reglas → Publicar. Cada usuario solo lee y escribe los clientes de su perfil (`users/{correo}`); el rol cliente es solo lectura; los administradores de ASPIRIA están fijos en las reglas.
+- **Reglas:** `firestore.rules` — pegarlas en la consola → Firestore Database → Reglas → Publicar. Cada usuario solo lee y escribe los clientes de su perfil (`users/{correo}`); el rol cliente es solo lectura; solo cuentas de Google verificadas; los administradores de ASPIRIA están fijos en las reglas.
 - Estructura: `clients/{cliente}/{colección}/{id}` (un documento por registro, campo `d` con el JSON), `clients/{cliente}/meta/config` y `users/{correo}`.
 - Pendiente: el filtro por cartera de cada KAM se aplica en la app; en el servidor el límite es el cliente.

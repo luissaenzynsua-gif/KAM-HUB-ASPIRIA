@@ -96,6 +96,8 @@ body.is-cliente tr[onclick*="openPvEdit"]{cursor:default}
 .side-client img{height:20px;width:auto;flex:none}
 .side-client b{font-size:12px;color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side-client button{margin-left:auto;font-size:11px;font-weight:600;color:var(--teal);background:none;border:0;cursor:pointer;flex:none}
+.btn-google{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:#fff;font:inherit;font-size:14px;font-weight:600;color:#1f1f1f;cursor:pointer;transition:border-color .15s,background .15s}
+.btn-google:hover{border-color:var(--navy);background:#F8F9FB}.btn-google:disabled{opacity:.6;cursor:default}
 .login .hint{font-size:11.5px;color:var(--faint);margin-top:16px;text-align:center}
 
 /* ---------- shell ---------- */
@@ -561,13 +563,19 @@ th.sortable:hover,th.sorted{color:var(--navy)}
       <button type="button" role="tab" class="on" data-mode="operador" aria-selected="true" onclick="setLoginMode('operador')">Operador</button>
     </div>
     <p id="loginHint">Acceso para KAM y administradores. Cada KAM ve su cartera; los administradores ven y gestionan todo.</p>
+    <div id="gLogin" hidden>
+      <button type="button" class="btn-google" onclick="googleLogin()"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Ingresar con Google</button>
+      <div class="login-err" id="gErr" role="alert" style="margin-top:12px"></div>
+      <div class="hint" style="margin-top:6px">Usa tu cuenta corporativa <b>@aspiriateam.com</b>. Solo entran los usuarios autorizados.</div>
+    </div>
+    <div id="pwLogin">
     <label for="loginEmail">Correo corporativo</label>
     <input id="loginEmail" type="email" autocomplete="username" placeholder="nombre@aspiriateam.com" onkeydown="if(event.key==='Enter')$('#loginPass').focus()"/>
     <label for="loginPass">Contraseña</label>
     <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
     <div class="login-err" id="loginErr" role="alert"></div>
     <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px" onclick="doLogin()">Ingresar →</button>
-    <div class="hint"><button type="button" class="linkbtn" onclick="forgotPass()">¿Olvidaste tu contraseña?</button></div>
+    </div>
     <div class="hint" style="margin-top:8px">¿Sin acceso? Solicítalo al administrador de tu cuenta.</div>
   </div>
 </div>
@@ -3192,6 +3200,18 @@ function doLogin(){const em=($("#loginEmail").value||"").trim().toLowerCase(),pw
   if(loginMode==="cliente"&&!isCli){err.textContent="Este acceso es de operador. Cambia a la pestaña Operador.";return;}
   if(loginMode==="operador"&&isCli){err.textContent="Este acceso es de cliente. Cambia a la pestaña Cliente.";return;}
   err.textContent="";login(u);}
+const GOOGLE_HD="aspiriateam.com"; // dominio corporativo sugerido en la pantalla de Google
+const authErr=()=>$("#gErr")&&!$("#gLogin").hidden?$("#gErr"):$("#loginErr");
+function googleLogin(){const err=$("#gErr"),btn=document.querySelector(".btn-google");
+  if(!fbAuth){err.textContent="No se pudo conectar con el servidor. Revisa tu internet y recarga la página.";return;}
+  const prov=new firebase.auth.GoogleAuthProvider();prov.setCustomParameters({hd:GOOGLE_HD,prompt:"select_account"});
+  err.textContent="Abriendo Google…";_pendingTab=loginMode;if(btn)btn.disabled=true;
+  fbAuth.signInWithPopup(prov).catch(e=>{
+    if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"))return fbAuth.signInWithRedirect(prov);
+    _pendingTab=null;err.textContent=e&&(e.code==="auth/popup-closed-by-user"||e.code==="auth/cancelled-popup-request")?"":
+      e&&e.code==="auth/unauthorized-domain"?"Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados).":
+      e&&/disallowed_useragent|web-storage-unsupported/.test(e.code+e.message)?"Abre el link en Chrome o Safari (no dentro de WhatsApp u otra app) e inténtalo de nuevo.":
+      AUTH_ERR[e&&e.code]||("No se pudo ingresar con Google ("+((e&&(e.code||e.message))||"error")+").");}).finally(()=>{if(btn)btn.disabled=false;});}
 function forgotPass(){const em=($("#loginEmail").value||"").trim().toLowerCase(),err=$("#loginErr");
   if(!em){err.textContent="Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu contraseña?».";$("#loginEmail").focus();return;}
   if(!fbAuth){err.textContent="No se pudo conectar con el servidor.";return;}
@@ -3199,10 +3219,11 @@ function forgotPass(){const em=($("#loginEmail").value||"").trim().toLowerCase()
   if(!USERS[em]){ok();return;}fbAuth.sendPasswordResetEmail(em).then(ok).catch(e=>{err.textContent=AUTH_ERR[e.code]||("No se pudo enviar el correo ("+(e.code||e.message)+").");});}
 /* Sesión de Firebase: abre o cierra la app según el usuario autenticado. Solo entran los correos de USERS. */
 function fbInitAuth(){if(!fbAuth){$("#loginErr").textContent="No se pudo cargar el servidor. Revisa tu internet y recarga la página.";return;}
-  fbAuth.onAuthStateChanged(fu=>{const err=$("#loginErr");
+  fbAuth.getRedirectResult().catch(e=>{authErr().textContent=AUTH_ERR[e.code]||("No se pudo ingresar ("+(e.code||e.message)+").");});
+  fbAuth.onAuthStateChanged(fu=>{const err=authErr();
     if(!fu){if(USER)logoutUI();return;}
     const em=(fu.email||"").toLowerCase(),u=USERS[em];
-    if(!u){fbAuth.signOut();err.textContent="Tu usuario no tiene acceso a KAM HUB. Solicítalo al administrador.";return;}
+    if(!u||fu.emailVerified===false){fbAuth.signOut();err.textContent=`La cuenta ${em||"elegida"} no tiene acceso a KAM HUB. Ingresa con tu cuenta corporativa autorizada o solicita acceso al administrador.`;return;}
     if(_pendingTab){const t=_pendingTab,isCli=u.role==="cliente";_pendingTab=null;
       if(t==="cliente"&&!isCli){fbAuth.signOut();err.textContent="Este acceso es de operador. Cambia a la pestaña Operador.";return;}
       if(t==="operador"&&isCli){fbAuth.signOut();err.textContent="Este acceso es de cliente. Cambia a la pestaña Cliente.";return;}}
@@ -3405,7 +3426,7 @@ async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=
 const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","openInteractionModal","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
 try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
-if(USE_FB)fbInitAuth();
+if(USE_FB){$("#gLogin").hidden=false;$("#pwLogin").hidden=true;fbInitAuth();}
 else try{const st=JSON.parse(sessionStorage.getItem("kamhub:user")||"null");const u=st&&USERS[st.em];if(u){const c=sessionStorage.getItem("kamhub:client");login(u);if(c&&canEnterClient(u,c))enterClient(c);}else sessionStorage.removeItem("kamhub:user");}catch(e){}
 function toggleNav(open){const s=$("#sidebar"),sc=$("#scrim");if(open===undefined)open=!s.classList.contains("open");s.classList.toggle("open",open);sc.classList.toggle("open",open)}
 </script>
