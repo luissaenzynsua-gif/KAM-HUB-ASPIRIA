@@ -499,6 +499,46 @@ th.sortable:hover,th.sorted{color:var(--navy)}
   .greet h1{font-size:22px}.page-h h2{font-size:25px}
 }
 @media (max-width:520px){.kpis,.res-grid{grid-template-columns:1fr}.field-row,.field-row-3,.detail-grid{grid-template-columns:1fr}}
+/* ---- Celular: crear prospectos y registrar acciones (la gestión completa queda para la laptop) ---- */
+.m-only{display:none}
+.crm-mlist{display:none}
+@media (max-width:640px){
+  .app{grid-template-columns:minmax(0,1fr)}.main,.content,.crm-topbar{min-width:0}
+  .crm-views{max-width:100%;min-width:0}
+  .modal{display:flex;flex-direction:column}.modal-body{flex:1 0 auto}
+  .cols-2,.cols-3,.cols-2e{grid-template-columns:minmax(0,1fr)!important}
+  .md-box *{min-width:0;overflow-wrap:anywhere}.md-row{flex-wrap:wrap}
+  .kh-toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:calc(100% - 32px)}
+  .crm-mcard .crm-next{flex-direction:row;align-items:center;gap:8px}.crm-mcard .crm-next>span:last-child{white-space:normal;max-width:none}
+  .m-only{display:flex}.d-only{display:none!important}
+  .row.gap8,.page-h .row{flex-wrap:wrap}
+  .card,.cards,.grid{min-width:0;max-width:100%}
+  /* formularios a pantalla completa, Guardar siempre visible; 16px evita el zoom de iOS */
+  .overlay{padding:0;align-items:stretch}
+  .modal,.modal.wide{max-width:100%;width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+  .modal-head{padding:14px 16px}.modal-body{padding:16px}
+  .modal-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .modal-foot .btn{flex:1;justify-content:center;padding:12px}
+  .modal input,.modal select,.modal textarea{font-size:16px}
+  /* CRM: tarjetas en vez de tabla; sin indicadores ni filtros */
+  .crm-stats,.crm-stages,.crm-filters,#crmTable{display:none!important}
+  .crm-mlist{display:block}
+  .crm-topbar{flex-direction:column;align-items:stretch}
+  .crm-topbar .search{display:flex!important;width:auto!important;margin:8px 12px!important}
+  .crm-topbar>.btn{display:none}
+  .crm-head-actions .btn{flex:1;justify-content:center}
+  .crm-head-actions .btn-ghost{display:none}
+}
+.crm-mcard{display:block;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
+.crm-mcard.alert{box-shadow:inset 3px 0 0 var(--rose)}
+.crm-mcard .mc-top{display:flex;align-items:center;gap:10px}
+.crm-mcard .mc-name{font-weight:700;font-size:14px;color:var(--navy)}
+.crm-mcard .mc-sub{font-size:12px;color:var(--faint)}
+.crm-mcard .mc-next{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;flex-wrap:wrap}
+.crm-mcard .mc-act{margin-top:10px;width:100%;justify-content:center}
+.crm-mempty{padding:32px 16px;text-align:center}
+.nd-sec{font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--teal-ink);margin:16px 0 10px;display:flex;align-items:center;gap:10px}
+.nd-sec::after{content:"";flex:1;height:1px;background:var(--line)}
 @media print{.sidebar,.topbar,.btn,.icon-btn,.filterbar,.no-print{display:none!important}.app{grid-template-columns:1fr}.content{padding:0}.card{box-shadow:none;border-color:#ddd}}
 .scrim{position:fixed;inset:0;background:rgba(9,19,64,.4);z-index:55;display:none}
 .scrim.open{display:block}
@@ -1748,7 +1788,7 @@ VIEWS.crm=()=>{const all=allDealRows(),T=crmF.tipo;
   const sub={afil:"Marcas que aún no están afiliadas: del prospecto al convenio firmado. Al firmar, se registra el comercio.",renov:"Renovación de convenios de marcas afiliadas (máximo 1 año por convenio).",
     estac:"Campañas estacionales de marcas afiliadas: se cierran con una adenda simple por la vigencia de la campaña.",all:"Todas las gestiones del CRM."}[T];
   return `<div class="row between page-h" style="flex-wrap:wrap;gap:12px"><div><h2>CRM · Pipeline</h2><p>${sub}</p></div>
-    <div class="row gap8"><button class="btn btn-ghost" onclick="exportCrm()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar vista</button><button class="btn btn-ghost" onclick="openDealAction()">Registrar acción</button><button class="btn btn-primary" onclick="openNewDeal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Nueva gestión</button></div></div>
+    <div class="row gap8 crm-head-actions"><button class="btn btn-ghost" onclick="exportCrm()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar vista</button><button class="btn btn-ghost" onclick="openDealAction()">Registrar acción</button><button class="btn btn-primary" onclick="openNewDeal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Nueva gestión</button></div></div>
   <div class="seg" style="margin-bottom:14px;flex-wrap:wrap" id="crmTabs">${tabs.map(([k,l])=>`<button class="${T===k?"on":""}" onclick="setCrmTipo('${k}')">${l} <span class="tnum" style="opacity:.6">${all.filter(r=>(k==="all"||r.tipo===k)&&r.open).length}</span></button>`).join("")}</div>
   ${due.length?`<div class="card pad row between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;padding:12px 16px"><span><span class="chip c-amber"><span class="d"></span>${plural(due.length,"convenio","convenios")} por vencer o vencido${due.length!==1?"s":""} sin gestión de renovación</span> <span class="faint" style="font-size:12px">${due.slice(0,6).map(b=>h(b.n)).join(", ")}${due.length>6?"…":""}</span></span><button class="btn btn-primary btn-sm" onclick="createRenewals()">Crear gestiones de renovación</button></div>`:""}
   ${pend.length?`<div class="card pad row between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;padding:12px 16px"><span><span class="chip c-emerald"><span class="d"></span>${plural(pend.length,"convenio firmado espera","convenios firmados esperan")} su registro como comercio</span> <span class="faint" style="font-size:12px">${pend.slice(0,6).map(d=>h(d.brand)).join(", ")}</span></span><button class="btn btn-primary btn-sm" onclick="openCommerceModal(0,{dealId:${pend[0].id}})">Registrar comercio</button></div>`:""}
@@ -1767,6 +1807,7 @@ VIEWS.crm=()=>{const all=allDealRows(),T=crmF.tipo;
       ${sel("crmCat","cat","Categoría",cats.map(c=>[c,c]))}
     </div>
     <div id="crmTable"></div>
+    <div id="crmMobile" class="crm-mlist"></div>
   </div>`;};
 function setCrmF(k,v){crmF[k]=v;const el=$("#crm"+k[0].toUpperCase()+k.slice(1));if(el){el.value=v;el.parentElement.classList.toggle("active",!!v);}renderCrm();}
 function setCrmView(k){crmF.view=k;renderCrm();}
@@ -1809,6 +1850,13 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
   if(T==="afil")C.push([th("salud","Salud"),saludCell]);
   C.push(["<th></th>",r=>`<button class="icon-btn" style="width:30px;height:30px" title="Registrar acción" aria-label="Registrar acción" onclick="event.stopPropagation();openDealAction(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></button>`]);
   const wl=cfg?cfg.wonL.toLowerCase():"ganadas",ll=cfg?cfg.lostL.toLowerCase():"perdidas";
+  // celular: tarjetas con lo esencial (marca, etapa, próxima acción) y «Registrar acción»
+  $("#crmMobile").innerHTML=rows.length?rows.map(r=>`<div class="crm-mcard ${r.nextSt==="overdue"?"alert":""}" onclick="openDealDetail(${r.d.id})">
+      <div class="mc-top"><div class="t-logo" style="width:34px;height:34px;font-size:12px;flex:none">${h(initials(r.d.brand))}</div><div style="min-width:0;flex:1"><div class="mc-name">${h(r.d.brand)}</div><div class="mc-sub">${r.m.contact?h(r.m.contact.name):"Sin contacto"} · ${h(r.cat)}${isAdmin()?" · "+h(r.kam):""}</div></div>${stageChip(r.d.etapa)}</div>
+      <div class="mc-next">${nextCell(r)}</div>
+      ${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">+ Registrar acción</button>`:""}
+    </div>`).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")} · la gestión completa (filtros, indicadores, exportar) está en la versión de escritorio</div>`
+    :`<div class="crm-mempty"><div style="font-weight:600">Sin gestiones en esta vista</div><div class="faint" style="margin-top:4px;font-size:12.5px">Crea un prospecto con «Nueva gestión».</div></div>`;
   $("#crmTable").innerHTML=rows.length?`<div class="tbl-wrap"><table class="table crm-table"><thead><tr>${C.map(c=>c[0]).join("")}</tr></thead>
     <tbody>${rows.map(r=>`<tr class="${r.nextSt==="overdue"?"row-alert":""}" onclick="openDealDetail(${r.d.id})">${C.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody>
     <tfoot><tr><td colspan="${C.length}" style="font-size:12px"><b>${plural(S.total,"gestión","gestiones")}</b><span class="faint"> · ${S.open} abiertas · ${S.nego} en negociación · ${S.won} ${wl} · ${S.lost} ${ll}</span></td></tr></tfoot></table></div>`
@@ -1905,7 +1953,12 @@ function openNewDeal(tipo){tipo=tipo||(crmF.tipo==="all"?"afil":crmF.tipo);const
       <div class="field-row"><div class="field"><label>Marca *</label><input id="nd_brand" placeholder="Ej. PC Factory" autocomplete="off" oninput="ndSimilar()"/><div id="nd_sim" class="faint" style="font-size:11.5px;margin-top:5px"></div></div><div class="field"><label>Categoría</label><select id="nd_cat">${CATS.map(c=>`<option>${c}</option>`).join("")}</select></div></div>
       ${isAdmin()?`<div class="field"><label>KAM responsable</label><select id="nd_kam">${KAMS.map(k=>`<option>${k.n}</option>`).join("")}</select></div>`:""}
       <div class="field-row"><div class="field"><label>Contacto</label><input id="nd_cname" placeholder="Nombre y apellido"/></div><div class="field"><label>Cargo</label><input id="nd_crole" placeholder="Ej. Gerente comercial"/></div></div>
-      <div class="field-row"><div class="field"><label>Celular</label><input id="nd_ctel" placeholder="+51 9…"/></div><div class="field"><label>Email</label><input id="nd_cmail" type="email" placeholder="correo@marca.pe"/></div></div>`
+      <div class="field-row"><div class="field"><label>Celular</label><input id="nd_ctel" type="tel" inputmode="tel" autocomplete="off" placeholder="+51 9…"/></div><div class="field"><label>Email</label><input id="nd_cmail" type="email" inputmode="email" autocapitalize="off" placeholder="correo@marca.pe"/></div></div>
+      <div class="nd-sec">Acción inicial (opcional)</div>
+      <div class="field-row"><div class="field"><label>¿Qué hiciste?</label><select id="nd_atipo"><option value="">Aún nada (solo registrar el prospecto)</option>${["Visita","Llamada","Reunión","WhatsApp / correo","Propuesta"].map(t=>`<option>${t}</option>`).join("")}</select></div>
+        <div class="field"><label>Etapa en que queda</label><select id="nd_etapa">${["Prospecto","Contactado","Propuesta","Negociación"].map(e=>`<option>${e}</option>`).join("")}</select></div></div>
+      <div class="field"><label>Detalle de la acción</label><textarea id="nd_adet" rows="2" placeholder="Ej. Visité la tienda del C.C., hablé con el administrador; le interesa la promo en cuotas"></textarea></div>
+      <div class="nd-sec">Próxima acción</div>`
     :`<div class="faint" style="font-size:12px;margin-bottom:12px">${tipo==="renov"?"Renovación del convenio de una marca afiliada (máximo 1 año por convenio).":"Campaña estacional de una marca afiliada: se cierra con una adenda simple por la vigencia de la campaña."}</div>
       <div class="field"><label>Marca afiliada *</label><select id="nd_brandSel"><option value="">Elige la marca…</option>${brands.map(b=>`<option>${h(b.n)}</option>`).join("")}</select></div>
       ${tipo==="estac"?`<div class="field"><label>Temporada *</label><select id="nd_temp">${TEMPORADAS.map(t=>`<option>${h(t.n)}</option>`).join("")}</select></div>`:""}`}
@@ -1930,7 +1983,13 @@ function createNewDeal(tipo){clearAllErr();const cfg=DEAL_TIPOS[tipo];let brand,
   if(!next)return fieldErr("#nd_next","Toda gestión necesita su próxima acción");
   if(!nd)return fieldErr("#nd_nextdate","Indica la fecha de la próxima acción");if(nd<todayISO())return fieldErr("#nd_nextdate","La próxima acción no puede estar en el pasado");
   if(tipo==="afil"){const cn=$("#nd_cname").value.trim();if(cn){contactId=uid();CONTACTS.push({id:contactId,brand,name:cn,role:$("#nd_crole").value||"Contacto comercial",tel:$("#nd_ctel").value,email:$("#nd_cmail").value.trim(),salud:60,convenio:""});}}
-  DEALS.push({id:uid(),creado:todayISO(),tipo,brand,kam,cat,contactId,etapa:cfg.etapas[0],next,nextDate:nd,rating:0,...(temporada?{temporada}:{})});
+    const atipo=tipo==="afil"&&$("#nd_atipo")?$("#nd_atipo").value:"",adet=atipo?$("#nd_adet").value.trim():"",etapa0=tipo==="afil"&&$("#nd_etapa")?$("#nd_etapa").value:cfg.etapas[0];
+  if(atipo&&!adet)return fieldErr("#nd_adet","Describe brevemente la acción realizada");
+  if(!atipo&&etapa0!==cfg.etapas[0])return fieldErr("#nd_atipo","Para dejarla en «"+etapa0+"» registra la acción que hiciste");
+  const dealId=uid();
+  DEALS.push({id:dealId,creado:todayISO(),tipo,brand,kam,cat,contactId,etapa:etapa0,next,nextDate:nd,rating:0,...(temporada?{temporada}:{})});
+  if(atipo){const ct=contactId?CONTACTS.find(c=>c.id===contactId):null;
+    INTERACTIONS.push({id:uid(),dealId,contactId,contactName:ct?ct.name:brand,brand,tipo:atipo,t:adet,fecha:todayISO(),next,etapa:etapa0,by:USER.em,ts:new Date().toISOString()});}
   closeModal();toast(`Gestión creada · ${cfg.l} · ${brand}`);crmF={...CRM_DEF,tipo};go("crm");}
 /* --- Renovación cerrada: nuevo convenio (máximo 1 año) --- */
 function openRenewModal(dealId){const d=DEALS.find(x=>x.id===dealId);if(!d)return;const ci=convInfo(d.brand);draftConvFile=null;
@@ -2125,6 +2184,7 @@ VIEWS.midia=()=>{const rows=allDealRows().filter(r=>r.open),brands=mine(COMMERCE
   const kpi=(l,v,sub,tone,href)=>`<button class="crm-stat" onclick="document.getElementById('${href}').scrollIntoView({behavior:'smooth',block:'start'})"><i style="background:${tone}"></i><div class="dl">${l}</div><div class="crm-stat-v">${v}</div><div class="faint" style="font-size:11px">${sub}</div></button>`;
   const fecha=TODAY.toLocaleDateString("es-PE",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
   return `<div class="page-h"><h2>Mi día</h2><p>${fecha[0].toUpperCase()+fecha.slice(1)} · ${isAdmin()?"todas las carteras":"tu cartera"}: lo vencido, lo de hoy, lo pendiente de registrar y los datos por completar</p></div>
+  ${isClient()?"":`<div class="m-only" style="gap:8px;margin:12px 0 4px"><button class="btn btn-primary" style="flex:1;justify-content:center;padding:12px" onclick="openNewDeal('afil')">+ Nuevo prospecto</button><button class="btn btn-ghost" style="flex:1;justify-content:center;padding:12px" onclick="openDealAction()">Registrar acción</button></div>`}
   <div class="crm-stats" style="margin-bottom:18px">
     ${kpi("Acciones vencidas",overdue.length,"en el CRM",overdue.length?"#D94F4F":"#00A68F","mdAcc")}
     ${kpi("Para hoy",today.length,`${week.length} más en 7 días`,"#E08A1E","mdAcc")}
