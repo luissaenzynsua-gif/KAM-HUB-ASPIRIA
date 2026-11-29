@@ -96,6 +96,10 @@ body.is-cliente tr[onclick*="openPvEdit"]{cursor:default}
 .side-client img{height:20px;width:auto;flex:none}
 .side-client b{font-size:12px;color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side-client button{margin-left:auto;font-size:11px;font-weight:600;color:var(--teal);background:none;border:0;cursor:pointer;flex:none}
+.exp-opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:#fff;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.exp-opt:hover{border-color:var(--navy);background:#F8F9FB}.exp-opt b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:2px}.exp-opt .faint{display:block;font-size:12px;line-height:1.4}
+.exp-ic{flex:none;width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#fff;background:#1D7A46}
+.exp-opt:first-of-type .exp-ic{background:#C23B3B}
 .btn-google{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:#fff;font:inherit;font-size:14px;font-weight:600;color:#1f1f1f;cursor:pointer;transition:border-color .15s,background .15s}
 .btn-google:hover{border-color:var(--navy);background:#F8F9FB}.btn-google:disabled{opacity:.6;cursor:default}
 .login .hint{font-size:11.5px;color:var(--faint);margin-top:16px;text-align:center}
@@ -1819,7 +1823,7 @@ VIEWS.crm=()=>{const all=allDealRows(),T=crmF.tipo;
   const sub={afil:"Marcas que aún no están afiliadas: del prospecto al convenio firmado. Al firmar, se registra el comercio.",renov:"Renovación de convenios de marcas afiliadas (máximo 1 año por convenio).",
     estac:"Campañas estacionales de marcas afiliadas: se cierran con una adenda simple por la vigencia de la campaña.",all:"Todas las gestiones del CRM."}[T];
   return `<div class="row between page-h" style="flex-wrap:wrap;gap:12px"><div><h2>CRM · Pipeline</h2><p>${sub}</p></div>
-    <div class="row gap8 crm-head-actions"><button class="btn btn-ghost" onclick="exportCrm()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar gestiones</button><button class="btn btn-ghost" onclick="exportCrmHist()" title="Una fila por cada acción registrada en las gestiones de la vista">Exportar historial</button><button class="btn btn-ghost" onclick="openDealAction()">Registrar acción</button><button class="btn btn-primary" onclick="openNewDeal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Nueva gestión</button></div></div>
+    <div class="row gap8 crm-head-actions"><button class="btn btn-ghost" onclick="openCrmExport()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar</button><button class="btn btn-ghost" onclick="openDealAction()">Registrar acción</button><button class="btn btn-primary" onclick="openNewDeal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Nueva gestión</button></div></div>
   <div class="seg" style="margin-bottom:14px;flex-wrap:wrap" id="crmTabs">${tabs.map(([k,l])=>`<button class="${T===k?"on":""}" onclick="setCrmTipo('${k}')">${l} <span class="tnum" style="opacity:.6">${all.filter(r=>(k==="all"||r.tipo===k)&&r.open).length}</span></button>`).join("")}</div>
   ${due.length?`<div class="card pad row between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;padding:12px 16px"><span><span class="chip c-amber"><span class="d"></span>${plural(due.length,"convenio","convenios")} por vencer o vencido${due.length!==1?"s":""} sin gestión de renovación</span> <span class="faint" style="font-size:12px">${due.slice(0,6).map(b=>h(b.n)).join(", ")}${due.length>6?"…":""}</span></span><button class="btn btn-primary btn-sm" onclick="createRenewals()">Crear gestiones de renovación</button></div>`:""}
   ${pend.length?`<div class="card pad row between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;padding:12px 16px"><span><span class="chip c-emerald"><span class="d"></span>${plural(pend.length,"convenio firmado espera","convenios firmados esperan")} su registro como comercio</span> <span class="faint" style="font-size:12px">${pend.slice(0,6).map(d=>h(d.brand)).join(", ")}</span></span><button class="btn btn-primary btn-sm" onclick="openCommerceModal(0,{dealId:${pend[0].id}})">Registrar comercio</button></div>`:""}
@@ -1948,6 +1952,89 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
   const nextLbl={overdue:"Vencida",today:"Hoy",week:"Próximos 7 días",later:"Más adelante",nodate:"Sin fecha",none:"Sin acción"};
   downloadSheet(`crm_gestiones_${crmFileTag()}.xlsx`,["Gestión","Marca","Temporada","Categoría","KAM","Contacto","Cargo","Celular","Email","Etapa","% avance","Estado","Fecha de creación","N° de acciones","Última actividad","Fecha última actividad","Días sin actividad","Próxima acción","Fecha próxima acción","Estado próxima acción","Convenio","Vigencia convenio","Promociones activas","Motivo de cierre","Salud %"],
     rows.map(r=>{const c=r.m.contact;return [DEAL_TIPOS[r.tipo].l,r.d.brand,r.d.temporada||"",r.cat,r.kam,c?c.name:"",c?c.role||"":"",c?c.tel||"":"",c?c.email||"":"",r.d.etapa,r.pct,r.open?"Abierta":"Cerrada",r.d.creado||"",r.m.inters.length,r.last?r.last.tipo+" · "+r.last.t:"",r.last?r.last.fecha:"",r.idle==null?"":r.idle,r.d.next||"",r.d.nextDate||"",nextLbl[r.nextSt]||"",r.ci.estado,r.ci.vig||"",r.promos,r.d.lostReason?r.d.lostReason+(r.d.lostNote?" · "+r.d.lostNote:""):"",r.salud];}),{sheet:"Gestiones",freezeCols:2});}
+/* Exportar: Excel (gestiones / historial) o informe PDF de la vista actual */
+const CRM_NEXT_L={overdue:"Vencida",today:"Hoy",week:"Hoy y 7 días",later:"Más adelante",none:"Sin acción"},CRM_SALUD_L={alta:"Alta",media:"Media",baja:"Baja"},CRM_CONV_L={alerta:"Por vencer o vencido",pendiente:"Archivo pendiente"};
+function crmFilterDesc(){const f=crmF,out=[];const v=CRM_VIEWS.find(x=>x[0]===f.view);if(v)out.push("Vista: "+viewLabel(v,f.tipo));
+  [["kam","KAM"],["etapa","Etapa"],["temp","Temporada"],["conv","Convenio",CRM_CONV_L],["next","Acción",CRM_NEXT_L],["salud","Salud",CRM_SALUD_L],["cat","Categoría"]].forEach(([k,l,m])=>{if(f[k])out.push(l+": "+((m&&m[f[k]])||f[k]));});
+  if(f.q)out.push(`Búsqueda: «${f.q}»`);return out.join(" · ");}
+function openCrmExport(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
+  const nAct=rows.reduce((n,r)=>n+r.m.inters.filter(i=>i.tipo!=="Próxima acción").length,0);
+  const opt=(fn,ic,t,d)=>`<button type="button" class="exp-opt" onclick="closeModal();${fn}()"><span class="exp-ic">${ic}</span><span><b>${t}</b><span class="faint">${d}</span></span></button>`;
+  $("#modal").className="modal";
+  $("#modal").innerHTML=modalHead("Exportar CRM")+`<div class="modal-body">
+    <div class="faint" style="font-size:12.5px;margin-bottom:12px">Se exporta lo que ves en pantalla: <b style="color:var(--ink)">${plural(rows.length,"gestión","gestiones")}</b>${crmFilterDesc()?" · "+h(crmFilterDesc()):""}</div>
+    ${opt("exportCrmPdf","PDF","Informe PDF","Resumen con indicadores, distribución por etapa, detalle de gestiones e historial de acciones. Listo para enviar o presentar.")}
+    ${opt("exportCrm","XLS","Excel · Gestiones","Una fila por marca: contacto, etapa, avance, última actividad, próxima acción, convenio y salud.")}
+    ${opt("exportCrmHist","XLS","Excel · Historial de acciones",`Una fila por acción registrada (${nAct}), con fecha, detalle y quién la registró.`)}
+  </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button></div>`;openModal();}
+const JSPDF_URL="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",JSPDF_SRI="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk";
+const AUTOTABLE_URL="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js",AUTOTABLE_SRI="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3";
+const loadScriptSri=(src,sri)=>new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src=src;sc.integrity=sri;sc.crossOrigin="anonymous";sc.onload=ok;sc.onerror=()=>{sc.remove();ko(new Error("load"));};document.head.appendChild(sc);});
+let _pdfP=null;
+function loadPdf(){const ready=()=>window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable;if(ready())return Promise.resolve(window.jspdf.jsPDF);
+  return _pdfP||(_pdfP=(window.jspdf?Promise.resolve():loadScriptSri(JSPDF_URL,JSPDF_SRI)).then(()=>loadScriptSri(AUTOTABLE_URL,AUTOTABLE_SRI)).then(()=>{if(!ready())throw new Error("lib");return window.jspdf.jsPDF;}).catch(e=>{_pdfP=null;throw e;}));}
+// las fuentes estándar del PDF solo traen Latin-1: se reemplazan los símbolos que no existen
+const pdfTxt=v=>String(v==null?"":v).replace(/[→›]/g,">").replace(/≥/g,">=").replace(/≤/g,"<=").replace(/[—–]/g,"-").replace(/…/g,"...").replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[^\x00-\xFF\n]/g,"");
+const hexRGB=x=>{x=(x||"#8896AA").replace("#","");return [0,2,4].map(i=>parseInt(x.slice(i,i+2),16));};
+async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
+  let JS;try{JS=await loadPdf();}catch(e){return toast("Sin conexión para generar el PDF. Revisa tu internet e inténtalo de nuevo.");}
+  const T=crmF.tipo,cfg=DEAL_TIPOS[T],S=allianceStats(rows),srt=CRM_SORTS[crmSort.k]||CRM_SORTS.next;
+  rows.sort((a,b)=>{const x=srt(a),y=srt(b);return (x>y?1:x<y?-1:0)*crmSort.dir;});
+  const doc=new JS({orientation:"landscape",unit:"mm",format:"a4"}),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=12;
+  const NAVY=[13,27,75],TEAL=[0,196,170],INK=[31,41,55],FAINT=[120,134,156],LINE=[221,227,236],ZEBRA=[247,249,252];
+  const cli=CLIENTS[CLIENT]?CLIENTS[CLIENT].n:"",tab={afil:"Afiliaciones",renov:"Renovaciones",estac:"Campañas estacionales",all:"Todas las gestiones"}[T];
+  const now=new Date(),fecha=now.toLocaleDateString("es-PE",{day:"2-digit",month:"long",year:"numeric"});
+  // portada de la primera página
+  doc.setFillColor(...NAVY);doc.rect(0,0,W,26,"F");doc.setFillColor(...TEAL);doc.rect(0,26,W,1.2,"F");
+  doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.text("KAM HUB · ASPIRIA",M,9);
+  doc.setFontSize(17);doc.text(pdfTxt("Informe CRM · "+tab),M,19.5);
+  doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text(pdfTxt(cli),W-M,11,{align:"right"});
+  doc.setFont("helvetica","normal");doc.setFontSize(8.5);doc.text(pdfTxt(fecha),W-M,19.5,{align:"right"});
+  let y=34;doc.setTextColor(...FAINT);doc.setFontSize(8.5);
+  const fl=doc.splitTextToSize(pdfTxt("Filtros: "+(crmFilterDesc()||"ninguno")),W-2*M);doc.text(fl,M,y);y+=fl.length*4+2;
+  // indicadores
+  const kpis=[["Gestiones",S.total],["Abiertas",S.open],["En negociación",S.nego],[cfg?cfg.wonL:"Ganadas",S.won],[cfg?cfg.lostL:"Perdidas",S.lost],["Acción vencida",S.overdue],["Sin actividad +"+STALE_DAYS+"d",S.stale]];
+  const kw=(W-2*M-(kpis.length-1)*3)/kpis.length;
+  kpis.forEach(([l,v],i)=>{const x=M+i*(kw+3);doc.setDrawColor(...LINE);doc.setFillColor(...ZEBRA);doc.roundedRect(x,y,kw,18,1.5,1.5,"FD");
+    const bad=(l==="Acción vencida"||l.startsWith("Sin actividad"))&&v>0;doc.setFillColor(...(bad?[217,79,79]:TEAL));doc.rect(x,y+1.5,0.9,15,"F");
+    doc.setTextColor(...FAINT);doc.setFontSize(6.8);doc.setFont("helvetica","bold");doc.text(pdfTxt(l.toUpperCase()),x+3.5,y+5.5);
+    doc.setTextColor(...(bad?[178,58,58]:NAVY));doc.setFontSize(16);doc.text(String(v),x+3.5,y+14.5);});
+  y+=25;
+  // distribución por etapa
+  const etapas=cfg?cfg.etapas:[...new Set(rows.map(r=>r.d.etapa))],tot=rows.length;
+  doc.setTextColor(...INK);doc.setFontSize(9.5);doc.setFont("helvetica","bold");doc.text("Distribución por etapa",M,y);y+=3;
+  let x=M;const bw=W-2*M;doc.setFillColor(...LINE);doc.rect(M,y,bw,5,"F");
+  etapas.forEach(e=>{const n=rows.filter(r=>r.d.etapa===e).length;if(!n)return;const w=bw*n/tot;doc.setFillColor(...hexRGB(ETAPA_COLOR[e]));doc.rect(x,y,w,5,"F");x+=w;});
+  y+=9.5;x=M;doc.setFontSize(7.8);doc.setFont("helvetica","normal");
+  etapas.forEach(e=>{const n=rows.filter(r=>r.d.etapa===e).length,lbl=pdfTxt(`${e}: ${n} (${Math.round(n/tot*100)}%)`),tw=doc.getTextWidth(lbl)+9;
+    if(x+tw>W-M){x=M;y+=4.8;}doc.setFillColor(...hexRGB(ETAPA_COLOR[e]));doc.rect(x,y-2.5,2.8,2.8,"F");doc.setTextColor(...INK);doc.text(lbl,x+4.2,y);x+=tw;});
+  y+=7;
+  // detalle de gestiones
+  const nxt={overdue:"Vencida",today:"Hoy",week:"Próx. 7 días",later:"Programada",nodate:"Sin fecha",none:"Sin acción"};
+  const cols=["Marca","Categoría",...(seesAll()?["KAM"]:[]),"Contacto","Etapa","Última actividad","Próxima acción","Fecha","Estado"];
+  const body=rows.map(r=>{const c=r.m.contact;return [r.d.brand+(r.d.temporada?"\n"+r.d.temporada:""),r.cat,...(seesAll()?[r.kam]:[]),c?c.name+(c.role?"\n"+c.role:"")+(c.tel?"\n"+c.tel:""):"Sin contacto",r.d.etapa,
+    r.last?`${r.last.tipo} · ${fmtDate(r.last.fecha)}\n${truncate(r.last.t,140)}`:"Sin actividad",r.open?(r.d.next||"Sin próxima acción"):(r.d.lostReason?"Cerrada · "+r.d.lostReason:"Cerrada"),r.open&&r.d.nextDate?fmtDate(r.d.nextDate):"",r.open?nxt[r.nextSt]:"Cerrada"].map(pdfTxt);});
+  const ei=cols.indexOf("Etapa"),si=cols.length-1,STC={Vencida:[178,58,58],Hoy:[176,106,10],"Sin acción":[120,134,156],Cerrada:[120,134,156]};
+  const common={theme:"grid",margin:{left:M,right:M,top:17,bottom:13},styles:{font:"helvetica",fontSize:7.6,cellPadding:1.9,textColor:INK,lineColor:LINE,lineWidth:.15,valign:"top",overflow:"linebreak"},
+    headStyles:{fillColor:NAVY,textColor:255,fontStyle:"bold",fontSize:7.6,valign:"middle"},alternateRowStyles:{fillColor:ZEBRA}};
+  doc.setTextColor(...INK);doc.setFontSize(9.5);doc.setFont("helvetica","bold");doc.text(pdfTxt("Detalle de gestiones ("+rows.length+")"),M,y);
+  doc.autoTable({...common,head:[cols.map(pdfTxt)],body,startY:y+2.5,columnStyles:{0:{fontStyle:"bold",cellWidth:32},[ei]:{cellWidth:24},[si]:{cellWidth:20},[si-1]:{cellWidth:18}},
+    didParseCell:d=>{if(d.section!=="body")return;if(d.column.index===ei){d.cell.styles.textColor=hexRGB(ETAPA_COLOR[d.cell.raw]).map(v=>Math.round(v*.72));d.cell.styles.fontStyle="bold";}
+      if(d.column.index===si&&STC[d.cell.raw]){d.cell.styles.textColor=STC[d.cell.raw];d.cell.styles.fontStyle="bold";}}});
+  // historial de acciones
+  const acts=rows.flatMap(r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").map(i=>({r,i}))).sort((a,b)=>(b.i.fecha||"").localeCompare(a.i.fecha||""));
+  if(acts.length){const by=em=>em?(USERS[em]?USERS[em].name:em):"";doc.addPage();
+    doc.setTextColor(...INK);doc.setFontSize(9.5);doc.setFont("helvetica","bold");doc.text(pdfTxt("Historial de acciones ("+acts.length+")"),M,22);
+    doc.autoTable({...common,startY:24.5,head:[["Fecha","Marca",...(seesAll()?["KAM"]:[]),"Acción","Detalle","Etapa","Registrado por"].map(pdfTxt)],
+      body:acts.map(({r,i})=>[fmtDate(i.fecha),r.d.brand,...(seesAll()?[r.kam]:[]),i.tipo||"",i.t||"",i.etapa||"",by(i.by)].map(pdfTxt)),
+      columnStyles:{0:{cellWidth:18},1:{fontStyle:"bold",cellWidth:32}}});}
+  // encabezado de páginas siguientes y pie con numeración
+  const np=doc.getNumberOfPages(),gen=pdfTxt(`Generado por ${USER?USER.name:""} · ${now.toLocaleString("es-PE")} · KAM HUB · ASPIRIA`);
+  for(let i=1;i<=np;i++){doc.setPage(i);
+    if(i>1){doc.setFillColor(...NAVY);doc.rect(0,0,W,11,"F");doc.setFillColor(...TEAL);doc.rect(0,11,W,.8,"F");doc.setTextColor(255,255,255);doc.setFontSize(8);doc.setFont("helvetica","bold");
+      doc.text(pdfTxt("KAM HUB · ASPIRIA   |   Informe CRM · "+tab),M,7.2);doc.setFont("helvetica","normal");doc.text(pdfTxt(cli+" · "+fecha),W-M,7.2,{align:"right"});}
+    doc.setDrawColor(...LINE);doc.line(M,H-9,W-M,H-9);doc.setTextColor(...FAINT);doc.setFontSize(7);doc.setFont("helvetica","normal");doc.text(gen,M,H-5);doc.text(`Página ${i} de ${np}`,W-M,H-5,{align:"right"});}
+  doc.save(`crm_informe_${crmFileTag()}.pdf`);toast("Exportado · informe PDF");}
 /* Historial: una fila por acción registrada (para medir actividad y uso del CRM) */
 function exportCrmHist(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
   const by=em=>em?(USERS[em]?USERS[em].name:em):"";
@@ -3118,7 +3205,7 @@ function toast(msg,opts={}){document.querySelectorAll(".kh-toast").forEach(x=>x.
    downloadSheet: encabezado navy, filtros, primera fila fija, anchos según contenido, filas alternas,
    fechas AAAA-MM-DD como fecha real, números centrados, texto largo ajustado y estados con color. */
 const XL_OK=["FFE3F5F0","FF00796A"],XL_WARN=["FFFDF1DF","FF9A5B00"],XL_BAD=["FFFBECEC","FFB23A3A"],XL_OFF=["FFEEF1F5","FF5B6577"],XL_INFO=["FFE8F0FB","FF1C5CAB"];
-const XL_STATUS={"Vigente":XL_OK,"Activa":XL_OK,"Activo":XL_OK,"Sí":XL_OK,"Convenio firmado":XL_OK,"Por vencer":XL_WARN,"Por vencer (≤60 días)":XL_WARN,"Pendiente":XL_WARN,"Negociación":XL_WARN,"Propuesta":XL_INFO,"Contactado":XL_INFO,"Prospecto":XL_INFO,"Programada":XL_INFO,"Vencido":XL_BAD,"Vencida":XL_BAD,"Perdido":XL_BAD,"No":XL_BAD,"Cancelada":XL_OFF,"Borrador":XL_OFF,"Sin convenio":XL_OFF,"Sin vigencia":XL_OFF,"Excluido":XL_OFF,"Inactivo":XL_OFF};
+const XL_STATUS={"Abierta":XL_INFO,"Cerrada":XL_OFF,"Hoy":XL_WARN,"Próximos 7 días":XL_INFO,"Sin acción":XL_OFF,"Más adelante":XL_INFO,"Sin fecha":XL_WARN,"Vigente":XL_OK,"Activa":XL_OK,"Activo":XL_OK,"Sí":XL_OK,"Convenio firmado":XL_OK,"Por vencer":XL_WARN,"Por vencer (≤60 días)":XL_WARN,"Pendiente":XL_WARN,"Negociación":XL_WARN,"Propuesta":XL_INFO,"Contactado":XL_INFO,"Prospecto":XL_INFO,"Programada":XL_INFO,"Vencido":XL_BAD,"Vencida":XL_BAD,"Perdido":XL_BAD,"No":XL_BAD,"Cancelada":XL_OFF,"Borrador":XL_OFF,"Sin convenio":XL_OFF,"Sin vigencia":XL_OFF,"Excluido":XL_OFF,"Inactivo":XL_OFF};
 const ISO_RE=/^\d{4}-\d{2}-\d{2}$/;
 async function downloadSheet(filename,headers,rows,o={}){
   let EJ;try{EJ=await loadExcelJS();}catch(e){toast("Sin conexión para el formato Excel: se descarga en CSV");return downloadCSV(filename.replace(/\.xlsx$/,".csv"),headers,rows);}
