@@ -533,7 +533,7 @@ th.sortable:hover,th.sorted{color:var(--navy)}
   .crm-topbar .search{display:flex!important;width:auto!important;margin:8px 12px!important}
   .crm-topbar>.btn{display:none}
   .crm-head-actions .btn{flex:1;justify-content:center}
-  .crm-head-actions .btn-ghost{display:none}
+  .crm-head-actions .btn-ghost:not([onclick="openCrmExport()"]){display:none} /* en el celular solo queda Exportar (y Nueva gestión) */
 }
 .crm-mcard{display:block;width:100%;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--surface)}
 .crm-mcard.alert{box-shadow:inset 3px 0 0 var(--rose)}
@@ -1890,7 +1890,7 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
       <div class="mc-top"><div class="t-logo" style="width:34px;height:34px;font-size:12px;flex:none">${h(initials(r.d.brand))}</div><div style="min-width:0;flex:1"><div class="mc-name">${h(r.d.brand)}</div><div class="mc-sub">${r.m.contact?h(r.m.contact.name):"Sin contacto"} · ${h(r.cat)}${seesAll()?" · "+h(r.kam):""}</div></div>${stageChip(r.d.etapa)}</div>
       <div class="mc-next">${nextCell(r)}</div>
       ${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">+ Registrar acción</button>`:""}
-    </div>`).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")} · la gestión completa (filtros, indicadores, exportar) está en la versión de escritorio</div>`
+    </div>`).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")} · la gestión completa (filtros e indicadores) está en la versión de escritorio</div>`
     :`<div class="crm-mempty"><div style="font-weight:600">Sin gestiones en esta vista</div><div class="faint" style="margin-top:4px;font-size:12.5px">${isClient()?"Cambia la vista o los filtros.":"Crea un prospecto con «Nueva gestión»."}</div></div>`;
   $("#crmTable").innerHTML=rows.length?`<div class="tbl-wrap"><table class="table crm-table"><thead><tr>${C.map(c=>c[0]).join("")}</tr></thead>
     <tbody>${rows.map(r=>`<tr class="${r.nextSt==="overdue"?"row-alert":""}" onclick="openDealDetail(${r.d.id})">${C.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody>
