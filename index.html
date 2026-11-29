@@ -3190,7 +3190,7 @@ function setLoginMode(m){loginMode=m;document.querySelectorAll(".login-tabs butt
   if(USE_FB){$("#gLogin").hidden=m!=="operador";$("#pwLogin").hidden=m!=="cliente";$("#gErr").textContent="";}
   $("#loginHint").textContent=LOGIN_HINT[m];$("#loginErr").textContent="";$("#loginEmail").focus();}
 let _pendingTab=null;
-const AUTH_ERR={"auth/invalid-credential":"Usuario o contraseña incorrectos.","auth/wrong-password":"Usuario o contraseña incorrectos.","auth/user-not-found":"Usuario o contraseña incorrectos.",
+const AUTH_ERR={"auth/admin-restricted-operation":"Firebase bloquea el primer ingreso: activa «Habilitar creación (registro)» en Authentication → Configuración → Acciones del usuario.","auth/invalid-credential":"Usuario o contraseña incorrectos.","auth/wrong-password":"Usuario o contraseña incorrectos.","auth/user-not-found":"Usuario o contraseña incorrectos.",
   "auth/invalid-email":"Revisa el correo.","auth/too-many-requests":"Demasiados intentos. Espera unos minutos o usa «¿Olvidaste tu contraseña?».",
   "auth/network-request-failed":"Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.","auth/user-disabled":"Tu usuario está desactivado. Consulta al administrador."};
 function doLogin(){const em=loginEmailOf($("#loginEmail").value),pw=$("#loginPass").value||"",err=$("#loginErr");
