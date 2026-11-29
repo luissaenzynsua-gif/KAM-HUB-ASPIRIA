@@ -569,13 +569,13 @@ th.sortable:hover,th.sorted{color:var(--navy)}
       <div class="hint" style="margin-top:6px">Usa tu cuenta corporativa <b>@aspiriateam.com</b>. Solo entran los usuarios autorizados.</div>
     </div>
     <div id="pwLogin">
-    <label for="loginEmail">Correo</label>
-    <input id="loginEmail" type="email" autocomplete="username" placeholder="usuario@empresa.com" onkeydown="if(event.key==='Enter')$('#loginPass').focus()"/>
+    <label for="loginEmail">Usuario</label>
+    <input id="loginEmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="usuario" onkeydown="if(event.key==='Enter')$('#loginPass').focus()"/>
     <label for="loginPass">Contraseña</label>
     <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
     <div class="login-err" id="loginErr" role="alert"></div>
     <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px" onclick="doLogin()">Ingresar →</button>
-    <div class="hint"><button type="button" class="linkbtn" onclick="forgotPass()">¿Olvidaste tu contraseña?</button></div>
+    <div class="hint">¿Olvidaste tu contraseña? Solicítala a tu ejecutivo de ASPIRIA.</div>
     </div>
     <div class="hint" style="margin-top:8px">¿Sin acceso? Solicítalo al administrador de tu cuenta.</div>
   </div>
@@ -655,8 +655,12 @@ const USERS={
   "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*"},
   "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,clients:"*"},
   "francisco.huamantinco@aspiriateam.com":{name:"Francisco Huamantinco",role:"kam",kam:"Francisco Huamantinco",zona:"Ayacucho",clients:["sip"]},
-  "oscar.cano@aspiriateam.com":{name:"Oscar Cano",role:"kam",kam:"Oscar Cano",zona:"Juliaca",clients:["sip"]}
+  "oscar.cano@aspiriateam.com":{name:"Oscar Cano",role:"kam",kam:"Oscar Cano",zona:"Juliaca",clients:["sip"]},
+  // Cliente (solo lectura): ingresa con usuario y contraseña creados por ASPIRIA en Firebase → Authentication
+  "gestionsip@aspiriateam.com":{name:"Gestión SIP",role:"cliente",kam:null,clients:["sip"]}
 };
+const LOGIN_DOMAIN="aspiriateam.com"; // el cliente escribe solo su usuario (ej. gestionsip) y se completa @aspiriateam.com
+const loginEmailOf=v=>{v=(v||"").trim().toLowerCase();return v&&!v.includes("@")?v+"@"+LOGIN_DOMAIN:v;};
 Object.entries(USERS).forEach(([em,u])=>u.em=em);
 /* ============ FIREBASE ============
    Auth: correo y contraseña (las cuentas se crean en la consola de Firebase → Authentication).
@@ -3186,18 +3190,18 @@ function setLoginMode(m){loginMode=m;document.querySelectorAll(".login-tabs butt
   if(USE_FB){$("#gLogin").hidden=m!=="operador";$("#pwLogin").hidden=m!=="cliente";$("#gErr").textContent="";}
   $("#loginHint").textContent=LOGIN_HINT[m];$("#loginErr").textContent="";$("#loginEmail").focus();}
 let _pendingTab=null;
-const AUTH_ERR={"auth/invalid-credential":"Correo o contraseña incorrectos.","auth/wrong-password":"Correo o contraseña incorrectos.","auth/user-not-found":"Correo o contraseña incorrectos.",
+const AUTH_ERR={"auth/invalid-credential":"Usuario o contraseña incorrectos.","auth/wrong-password":"Usuario o contraseña incorrectos.","auth/user-not-found":"Usuario o contraseña incorrectos.",
   "auth/invalid-email":"Revisa el correo.","auth/too-many-requests":"Demasiados intentos. Espera unos minutos o usa «¿Olvidaste tu contraseña?».",
   "auth/network-request-failed":"Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.","auth/user-disabled":"Tu usuario está desactivado. Consulta al administrador."};
-function doLogin(){const em=($("#loginEmail").value||"").trim().toLowerCase(),pw=$("#loginPass").value||"",err=$("#loginErr");
-  const u=USERS[em];if(!em||!pw){err.textContent="Ingresa tu correo y tu contraseña.";return;}
+function doLogin(){const em=loginEmailOf($("#loginEmail").value),pw=$("#loginPass").value||"",err=$("#loginErr");
+  const u=USERS[em];if(!em||!pw){err.textContent="Ingresa tu usuario y tu contraseña.";return;}
   if(USE_FB){if(!fbAuth){err.textContent="No se pudo conectar con el servidor. Revisa tu internet y recarga la página.";return;}
-    if(!u){err.textContent="Correo o contraseña incorrectos.";return;}
+    if(!u){err.textContent="Usuario o contraseña incorrectos.";return;}
     if(u.role!=="cliente"){err.textContent="Los KAM y administradores ingresan con Google en la pestaña Operador.";return;}
     err.textContent="Ingresando…";_pendingTab=loginMode;
     fbAuth.signInWithEmailAndPassword(em,pw).catch(e=>{_pendingTab=null;err.textContent=AUTH_ERR[e.code]||("No se pudo ingresar ("+(e.code||e.message)+").");$("#loginPass").value="";$("#loginPass").focus();});
     return;} // al validar la clave, onAuthStateChanged abre la sesión
-  if(!u||u.pass!==pw){err.textContent="Correo o contraseña incorrectos.";$("#loginPass").value="";$("#loginPass").focus();return;}
+  if(!u||u.pass!==pw){err.textContent="Usuario o contraseña incorrectos.";$("#loginPass").value="";$("#loginPass").focus();return;}
   // la pestaña debe corresponder al rol (se valida después de la clave para no revelar qué correos existen)
   const isCli=u.role==="cliente";
   if(loginMode==="cliente"&&!isCli){err.textContent="Este acceso es de operador. Cambia a la pestaña Operador.";return;}

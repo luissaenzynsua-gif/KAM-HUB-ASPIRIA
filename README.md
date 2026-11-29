@@ -30,7 +30,7 @@ El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores)
 | `francisco.huamantinco@aspiriateam.com` (Ayacucho) | Operador | KAM | Tarjeta SIP | Su cartera (Mi día, CRM, campañas…) + dashboard general |
 | `oscar.cano@aspiriateam.com` (Juliaca) | Operador | KAM | Tarjeta SIP | Su cartera (Mi día, CRM, campañas…) + dashboard general |
 
-Por ahora no hay usuarios de la pestaña **Cliente**. Para crear uno: (1) agregarlo a `USERS` con `role:"cliente"` y su lista `clients`, y publicar; (2) crearlo en la consola de Firebase → Authentication → Usuarios → Agregar usuario (correo + contraseña); (3) que un administrador entre una vez. El cliente puede cambiar su contraseña con «¿Olvidaste tu contraseña?».
+Pestaña **Cliente**: el cliente escribe solo su **usuario** (ej. `gestionsip`) y la app completa `@aspiriateam.com`. Usuario actual: `gestionsip` → `gestionsip@aspiriateam.com` (Tarjeta SIP, solo lectura). Para crear otro: (1) agregarlo a `USERS` con `role:"cliente"` y su lista `clients`, y publicar; (2) crearlo en la consola de Firebase → Authentication → Usuarios → Agregar usuario (usuario@aspiriateam.com + contraseña); (3) que un administrador entre una vez. Si olvida la contraseña, se restablece desde la consola (el buzón no existe).
 
 Las vistas por rol están en `NAV_ROLES`; las acciones de edición bloqueadas para el cliente, en `RO_FNS`.
 
