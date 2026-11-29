@@ -22,7 +22,7 @@ Un mismo sistema atiende a varios clientes (Tarjeta SIP, PowerPay, Cálidda…).
 
 ## Accesos
 
-El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores). Los usuarios viven en la constante `USERS` de `index.html` (provisional hasta el backend del Sprint 3; la clave se valida en el navegador).
+El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores). Los usuarios autorizados (rol, cartera y clientes) viven en la constante `USERS` de `index.html`; la contraseña la valida **Firebase Auth** y no está en el código.
 
 | Usuario | Pestaña | Rol | Clientes | Qué ve |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Por ahora no hay usuarios de la pestaña **Cliente** (solo lectura); se agregan 
 
 Las vistas por rol están en `NAV_ROLES`; las acciones de edición bloqueadas para el cliente, en `RO_FNS`.
 
-Clave inicial de todos: `123456789`. Cámbiala en `USERS` antes de entregar la instancia.
+**Alta de un usuario:** (1) agregarlo a `USERS` y publicar; (2) crearlo en la consola de Firebase → Authentication → Usuarios → Agregar usuario; (3) que un administrador entre una vez al sistema (publica los accesos en Firestore). El usuario puede crear su propia contraseña con «¿Olvidaste tu contraseña?».
 
 ## Datos
 
@@ -43,4 +43,12 @@ La instancia arranca **vacía** (`DEMO_MODE=false` en `index.html`): sin comerci
 - Los KAM disponibles (asignación, filtros, desempeño) salen de los usuarios con rol `kam` en `USERS`; el campo `kam` es el nombre de su cartera.
 - Los capacitadores se agregan en **Panel Admin**.
 - Para una instancia de demostración, poner `DEMO_MODE=true`: vuelven los datos inventados y el botón «Restaurar datos demo».
-- Mientras no exista el backend, los datos viven en el navegador de cada usuario (`localStorage`); no se comparten entre personas.
+- Los datos se guardan en **Firestore** (proyecto `kam-hub-d7c9a`) y se sincronizan en vivo entre dispositivos y usuarios. Con mala señal se sigue trabajando y se sincroniza al volver la conexión.
+- Los PDF de convenios y adendas todavía se guardan solo en el navegador que los subió (Firebase Storage pendiente: requiere el plan Blaze).
+
+## Firebase
+
+- `index.html` trae la configuración web (`FIREBASE_CONFIG`); no es secreta, la seguridad la dan las reglas.
+- **Reglas:** `firestore.rules` — pegarlas en la consola → Firestore Database → Reglas → Publicar. Cada usuario solo lee y escribe los clientes de su perfil (`users/{correo}`); el rol cliente es solo lectura; los administradores de ASPIRIA están fijos en las reglas.
+- Estructura: `clients/{cliente}/{colección}/{id}` (un documento por registro, campo `d` con el JSON), `clients/{cliente}/meta/config` y `users/{correo}`.
+- Pendiente: el filtro por cartera de cada KAM se aplica en la app; en el servidor el límite es el cliente.

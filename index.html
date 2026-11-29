@@ -543,6 +543,10 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .scrim{position:fixed;inset:0;background:rgba(9,19,64,.4);z-index:55;display:none}
 .scrim.open{display:block}
 </style>
+<!-- Firebase: autenticación y base de datos compartida (Firestore) -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
@@ -553,17 +557,18 @@ th.sortable:hover,th.sorted{color:var(--navy)}
     <div class="eyebrow">KAM HUB · Operador comercial B2B</div>
     <h1>Cada cuenta, <em>bajo control.</em></h1>
     <div class="login-tabs" role="tablist" aria-label="Tipo de acceso">
-      <button type="button" role="tab" class="on" data-mode="cliente" aria-selected="true" onclick="setLoginMode('cliente')">Cliente</button>
-      <button type="button" role="tab" data-mode="operador" aria-selected="false" onclick="setLoginMode('operador')">Operador</button>
+      <button type="button" role="tab" data-mode="cliente" aria-selected="false" onclick="setLoginMode('cliente')">Cliente</button>
+      <button type="button" role="tab" class="on" data-mode="operador" aria-selected="true" onclick="setLoginMode('operador')">Operador</button>
     </div>
-    <p id="loginHint">Consulta el estado de tu programa: dashboard, comercios, puntos de venta, reportes y descargables.</p>
+    <p id="loginHint">Acceso para KAM y administradores. Cada KAM ve su cartera; los administradores ven y gestionan todo.</p>
     <label for="loginEmail">Correo corporativo</label>
     <input id="loginEmail" type="email" autocomplete="username" placeholder="nombre@aspiriateam.com" onkeydown="if(event.key==='Enter')$('#loginPass').focus()"/>
     <label for="loginPass">Contraseña</label>
     <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
     <div class="login-err" id="loginErr" role="alert"></div>
     <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px" onclick="doLogin()">Ingresar →</button>
-    <div class="hint">¿Sin acceso? Solicítalo al administrador de tu cuenta.</div>
+    <div class="hint"><button type="button" class="linkbtn" onclick="forgotPass()">¿Olvidaste tu contraseña?</button></div>
+    <div class="hint" style="margin-top:8px">¿Sin acceso? Solicítalo al administrador de tu cuenta.</div>
   </div>
 </div>
 
@@ -638,12 +643,24 @@ const canEnterClient=(u,id)=>!!CLIENTS[id]&&CLIENTS[id].on&&userClients(u).inclu
    Roles: admin (ve y gestiona todo) · kam (operador: su cartera + dashboard general) · cliente (solo lectura, vista consolidada).
    Provisional hasta el backend (Sprint 3): la clave se valida en el navegador, no sustituye a Firebase Auth. */
 const USERS={
-  "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*",pass:"123456789"},
-  "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,clients:"*",pass:"123456789"},
-  "francisco.huamantinco@aspiriateam.com":{name:"Francisco Huamantinco",role:"kam",kam:"Francisco Huamantinco",zona:"Ayacucho",clients:["sip"],pass:"123456789"},
-  "oscar.cano@aspiriateam.com":{name:"Oscar Cano",role:"kam",kam:"Oscar Cano",zona:"Juliaca",clients:["sip"],pass:"123456789"}
+  "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*"},
+  "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,clients:"*"},
+  "francisco.huamantinco@aspiriateam.com":{name:"Francisco Huamantinco",role:"kam",kam:"Francisco Huamantinco",zona:"Ayacucho",clients:["sip"]},
+  "oscar.cano@aspiriateam.com":{name:"Oscar Cano",role:"kam",kam:"Oscar Cano",zona:"Juliaca",clients:["sip"]}
 };
 Object.entries(USERS).forEach(([em,u])=>u.em=em);
+/* ============ FIREBASE ============
+   Auth: correo y contraseña (las cuentas se crean en la consola de Firebase → Authentication).
+   Firestore: clients/{cliente}/{colección}/{id} — un documento por registro ({d: JSON del registro}); clients/{cliente}/meta/config;
+   users/{correo} — rol y clientes de cada usuario (lo sincroniza un administrador al entrar). Las reglas (firestore.rules) validan el acceso en el servidor.
+   La configuración web no es secreta: la seguridad la dan las reglas. */
+const FIREBASE_CONFIG={apiKey:"AIzaSyA-aWNB4i_F4QjMrn1TaoWf2i_6toYtshc",authDomain:"kam-hub-d7c9a.firebaseapp.com",projectId:"kam-hub-d7c9a",
+  storageBucket:"kam-hub-d7c9a.firebasestorage.app",messagingSenderId:"598072555541",appId:"1:598072555541:web:aa1d63f6c9a7cdd7e1361c"};
+const USE_FB=!DEMO_MODE; // la demo funciona sin servidor (localStorage)
+let fbAuth=null,fbDb=null;
+if(USE_FB&&window.firebase){try{firebase.initializeApp(FIREBASE_CONFIG);fbAuth=firebase.auth();fbDb=firebase.firestore();
+  fbDb.enablePersistence({synchronizeTabs:true}).catch(()=>{}); // caché sin conexión: se puede trabajar con mala señal y se sincroniza al volver
+}catch(e){console.error("Firebase",e);}}
 let USER=null;
 
 /* ============ REFERENCE DATA ============ */
@@ -2346,7 +2363,7 @@ function setConvPlazo(m){const d=$("#c_cvdesde").value||TODAY.toISOString().slic
 
 /* --- commerce form: alta y edición (con PDV + campos personalizados) --- */
 let draftPuntos=[], draftFields=[];
-let _uid=Date.now();const uid=()=>++_uid;
+let _uid=Date.now()*10;const uid=()=>(_uid=Math.max(_uid+1,Date.now()*10+Math.floor(Math.random()*10)));
 /* Gestiones de afiliación cerradas como «Convenio firmado» que aún no tienen comercio registrado */
 const pendingDeals=()=>mine(DEALS.filter(d=>dealTipo(d)==="afil"&&d.etapa==="Convenio firmado"&&!isCommerce(d.brand)).map(d=>({...d,kam:dealKam(d)})));
 /* ---- Registro del comercio en 4 pasos: Marca → Convenio y MSI → Puntos de venta → Revisión ----
@@ -3154,18 +3171,48 @@ function aiAnswer(q){q=q.toLowerCase();const camps=[...mine(CAMPAIGNS),...mine(I
   return "Puedo ayudarte con campañas activas, vencimientos, contactos por contactar o resultados del mes.";}
 
 /* ============ auth + router ============ */
-let loginMode="cliente"; // pestaña activa del login: cliente | operador (KAM y administradores)
+let loginMode="operador"; // pestaña activa del login: cliente | operador (KAM y administradores)
 const LOGIN_HINT={cliente:"Consulta el estado de tu programa: dashboard, comercios, puntos de venta, reportes y descargables.",operador:"Acceso para KAM y administradores. Cada KAM ve su cartera; los administradores ven y gestionan todo."};
 function setLoginMode(m){loginMode=m;document.querySelectorAll(".login-tabs button").forEach(b=>{const on=b.dataset.mode===m;b.classList.toggle("on",on);b.setAttribute("aria-selected",on);});
   $("#loginHint").textContent=LOGIN_HINT[m];$("#loginErr").textContent="";$("#loginEmail").focus();}
+let _pendingTab=null;
+const AUTH_ERR={"auth/invalid-credential":"Correo o contraseña incorrectos.","auth/wrong-password":"Correo o contraseña incorrectos.","auth/user-not-found":"Correo o contraseña incorrectos.",
+  "auth/invalid-email":"Revisa el correo.","auth/too-many-requests":"Demasiados intentos. Espera unos minutos o usa «¿Olvidaste tu contraseña?».",
+  "auth/network-request-failed":"Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.","auth/user-disabled":"Tu usuario está desactivado. Consulta al administrador."};
 function doLogin(){const em=($("#loginEmail").value||"").trim().toLowerCase(),pw=$("#loginPass").value||"",err=$("#loginErr");
   const u=USERS[em];if(!em||!pw){err.textContent="Ingresa tu correo y tu contraseña.";return;}
+  if(USE_FB){if(!fbAuth){err.textContent="No se pudo conectar con el servidor. Revisa tu internet y recarga la página.";return;}
+    if(!u){err.textContent="Correo o contraseña incorrectos.";return;}
+    err.textContent="Ingresando…";_pendingTab=loginMode;
+    fbAuth.signInWithEmailAndPassword(em,pw).catch(e=>{_pendingTab=null;err.textContent=AUTH_ERR[e.code]||("No se pudo ingresar ("+(e.code||e.message)+").");$("#loginPass").value="";$("#loginPass").focus();});
+    return;} // al validar la clave, onAuthStateChanged abre la sesión
   if(!u||u.pass!==pw){err.textContent="Correo o contraseña incorrectos.";$("#loginPass").value="";$("#loginPass").focus();return;}
   // la pestaña debe corresponder al rol (se valida después de la clave para no revelar qué correos existen)
   const isCli=u.role==="cliente";
   if(loginMode==="cliente"&&!isCli){err.textContent="Este acceso es de operador. Cambia a la pestaña Operador.";return;}
   if(loginMode==="operador"&&isCli){err.textContent="Este acceso es de cliente. Cambia a la pestaña Cliente.";return;}
   err.textContent="";login(u);}
+function forgotPass(){const em=($("#loginEmail").value||"").trim().toLowerCase(),err=$("#loginErr");
+  if(!em){err.textContent="Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu contraseña?».";$("#loginEmail").focus();return;}
+  if(!fbAuth){err.textContent="No se pudo conectar con el servidor.";return;}
+  const ok=()=>{err.textContent="Si el correo está registrado, te llegará un enlace para crear tu contraseña (revisa también spam).";};
+  if(!USERS[em]){ok();return;}fbAuth.sendPasswordResetEmail(em).then(ok).catch(e=>{err.textContent=AUTH_ERR[e.code]||("No se pudo enviar el correo ("+(e.code||e.message)+").");});}
+/* Sesión de Firebase: abre o cierra la app según el usuario autenticado. Solo entran los correos de USERS. */
+function fbInitAuth(){if(!fbAuth){$("#loginErr").textContent="No se pudo cargar el servidor. Revisa tu internet y recarga la página.";return;}
+  fbAuth.onAuthStateChanged(fu=>{const err=$("#loginErr");
+    if(!fu){if(USER)logoutUI();return;}
+    const em=(fu.email||"").toLowerCase(),u=USERS[em];
+    if(!u){fbAuth.signOut();err.textContent="Tu usuario no tiene acceso a KAM HUB. Solicítalo al administrador.";return;}
+    if(_pendingTab){const t=_pendingTab,isCli=u.role==="cliente";_pendingTab=null;
+      if(t==="cliente"&&!isCli){fbAuth.signOut();err.textContent="Este acceso es de operador. Cambia a la pestaña Operador.";return;}
+      if(t==="operador"&&isCli){fbAuth.signOut();err.textContent="Este acceso es de cliente. Cambia a la pestaña Cliente.";return;}}
+    if(USER&&USER.em===em)return;
+    err.textContent="";let c=null;try{c=sessionStorage.getItem("kamhub:client");}catch(e){}
+    login(u);if(u.role==="admin")syncUsers();if(c&&canEnterClient(u,c))enterClient(c);});}
+/* El administrador publica en Firestore el rol y los clientes de cada usuario: las reglas del servidor los usan para dar acceso. */
+function syncUsers(){if(!fbDb||!USER||USER.role!=="admin")return;const b=fbDb.batch();
+  Object.entries(USERS).forEach(([em,u])=>b.set(fbDb.collection("users").doc(em),{name:u.name,role:u.role,kam:u.kam||null,clients:u.clients==="*"?"*":(u.clients||[])}));
+  b.commit().then(()=>fbDb.collection("users").get()).then(q=>q.forEach(d=>{if(!USERS[d.id])d.ref.delete();})).catch(e=>console.error("users",e));}
 /* Estado de vista por usuario (filtros, orden, agrupación, borradores). Nunca se comparte entre sesiones:
    se reinicia al iniciar y al cerrar sesión. Con backend (Sprint 3) se guardará por usuario en su perfil. */
 function resetUserUI(){
@@ -3188,10 +3235,11 @@ function showClientPicker(){const ids=userClients(USER);document.title="KAM HUB 
 /* Carga los datos del cliente activo (cada cliente tiene su propio almacén) */
 function loadClientData(){KAMS=kamsOf(CLIENT);TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));TYC_TEMPLATE=TYC_DEF;
   EJECUTIVOS=DEMO_MODE?["Rosa Medina","Jorge Paredes","Lucía Torres","Martín Castro"]:[];
-  if(!loadStore()){if(DEMO_MODE)seedData();else emptyData();persist();}}
-function enterClient(id){if(!USER||!canEnterClient(USER,id)){toast("No tienes acceso a este programa");return;}
+  if(USE_FB)return fbStart(); // datos compartidos del cliente (Firestore)
+  if(!loadStore()){if(DEMO_MODE)seedData();else emptyData();persist();}return Promise.resolve();}
+async function enterClient(id){if(!USER||!canEnterClient(USER,id)){toast("No tienes acceso a este programa");return;}
   resetUserUI();CLIENT=id;try{sessionStorage.setItem("kamhub:client",id);}catch(e){}
-  loadClientData();const u=USER,c=CLIENTS[id];
+  const u=USER,c=CLIENTS[id];
   $("#clientScreen").classList.add("hidden");$("#appRoot").classList.remove("hidden");document.title=`KAM HUB · ${c.n}`;
   const multi=userClients(u).filter(x=>CLIENTS[x].on).length>1;
   $("#sideClient").innerHTML=`${c.logoW||c.logo?`<img src="${c.logoW||c.logo}" alt=""/>`:""}<b>${h(c.n)}</b>${multi?'<button type="button" onclick="switchClient()">Cambiar</button>':""}`;
@@ -3201,10 +3249,15 @@ function enterClient(id){if(!USER||!canEnterClient(USER,id)){toast("No tienes ac
   document.querySelectorAll(".nav-item[data-view]").forEach(n=>{if(n.id!=="adminNav")n.style.display=canView(n.dataset.view)?"":"none";});
   document.body.classList.toggle("is-cliente",isClient());
   if(u.role==="kam")dashFilter.kam=u.kam;
+  $("#greet").innerHTML=`<h1>${h(c.n)}</h1><p>Cargando datos…</p>`;$("#content").innerHTML=`<div class="card pad" style="text-align:center;padding:40px"><div style="font-weight:600">Cargando los datos de ${h(c.n)}…</div><div class="faint" style="font-size:12.5px;margin-top:6px">Se sincronizan con el servidor; la primera vez puede tardar unos segundos.</div></div>`;
+  try{await loadClientData();}catch(e){if(CLIENT!==id)return;console.error(e);
+    $("#content").innerHTML=`<div class="danger-box"><div style="font-weight:700;color:var(--rose-ink)">No se pudieron cargar los datos de ${h(c.n)}</div><div style="font-size:12.5px;color:var(--rose-ink);margin-top:6px">${e&&e.code==="permission-denied"?"Tu usuario no tiene permiso para este programa en el servidor. Pide al administrador que entre una vez al sistema para activar los accesos.":"Revisa tu conexión e inténtalo de nuevo."}</div><div class="row gap8" style="margin-top:12px"><button class="btn btn-primary btn-sm" onclick="enterClient('${id}')">Reintentar</button></div></div>`;return;}
+  if(CLIENT!==id||USER!==u)return; // cambió de cliente o cerró sesión mientras cargaba
   go(u.role==="kam"?"midia":"dashboard"); // el KAM empieza en «Mi día»; admin y cliente en el dashboard general
 }
-function switchClient(){persist();resetUserUI();CLIENT=null;try{sessionStorage.removeItem("kamhub:client");}catch(e){}$("#appRoot").classList.add("hidden");showClientPicker();}
-function logout(){persist();resetUserUI();USER=null;CLIENT=null;$("#clientScreen").classList.add("hidden");try{sessionStorage.removeItem("kamhub:client");}catch(e){}document.body.classList.remove("is-cliente");try{sessionStorage.removeItem("kamhub:user");}catch(e){}$("#appRoot").classList.add("hidden");$("#loginScreen").classList.remove("hidden");$("#loginEmail").value="";$("#loginPass").value="";$("#loginErr").textContent="";}
+function switchClient(){persist();fbStop();resetUserUI();CLIENT=null;try{sessionStorage.removeItem("kamhub:client");}catch(e){}$("#appRoot").classList.add("hidden");showClientPicker();}
+function logout(){persist();if(USE_FB&&fbAuth){fbAuth.signOut();}logoutUI();}
+function logoutUI(){fbStop();resetUserUI();USER=null;CLIENT=null;$("#clientScreen").classList.add("hidden");try{sessionStorage.removeItem("kamhub:client");}catch(e){}document.body.classList.remove("is-cliente");try{sessionStorage.removeItem("kamhub:user");}catch(e){}$("#appRoot").classList.add("hidden");$("#loginScreen").classList.remove("hidden");$("#loginEmail").value="";$("#loginPass").value="";$("#loginErr").textContent="";}
 
 const TITLES={midia:["Mi día","Lo que necesita tu atención hoy"],dashboard:["Dashboard general","Estado del programa · filtra por KAM o marca"],comercial:["Comercial","Comercios afiliados"],puntos:["Puntos de venta","Cobertura y operación de sedes"],campanas:["Campañas & Incentivos","Crea y monitorea en segundos"],crm:["CRM · Pipeline","Afiliaciones, renovaciones y campañas estacionales"],biblioteca:["Biblioteca","Convenios y banco de assets"],ejecutivo:["Dashboard Ejecutivo","Indicadores de alianzas"],ia:["IA Assistant","Tu copiloto"],admin:["Panel Admin","Administración"]};
 function go(view){if(state.view==="puntos"&&view!=="puntos"&&pvChanged())return confirmPvDiscard(()=>goNow(view));goNow(view);}
@@ -3236,7 +3289,7 @@ document.addEventListener("scroll",()=>vizTip.classList.remove("on"),true);
 /* ============ Formularios: protección de cambios, confirmaciones y errores en el campo ============ */
 let modalDirty=false;
 function openModal(){$("#overlay").classList.add("open");modalDirty=false;_keep={};}
-function closeModal(){$("#overlay").classList.remove("open");modalDirty=false;if(pendingClose)revertPending();}
+function closeModal(){$("#overlay").classList.remove("open");modalDirty=false;if(pendingClose)revertPending();if(_remoteDirty){_remoteDirty=false;remoteRefresh();}}
 /* Cierre pedido por el usuario (Cancelar, ✕, clic fuera, Esc): si hay datos sin guardar, confirma antes de descartarlos */
 function askClose(){if(!$("#overlay").classList.contains("open"))return;if(!modalDirty)return closeModal();
   confirmBox({title:"¿Descartar los cambios?",msg:"Tienes datos sin guardar en este formulario. Si sales ahora se perderán.",ok:"Descartar cambios",cancel:"Seguir editando",danger:true,
@@ -3276,7 +3329,7 @@ $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")askClose()
 const storeKey=()=>`kamhub:data:v3:${CLIENT}`; // un almacén por cliente
 function snapshot(){return {COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE,_uid,_tver:TEMPORADAS_VER,_demo:DEMO_DATA,_dateBase:todayISO()};}
 let _persistWarned=false;
-function persist(){if(!CLIENT)return;try{localStorage.setItem(storeKey(),JSON.stringify(snapshot(),(k,v)=>k==="fileUrl"?undefined:v));}
+function persist(){if(USE_FB)return fbPersist();if(!CLIENT)return;try{localStorage.setItem(storeKey(),JSON.stringify(snapshot(),(k,v)=>k==="fileUrl"?undefined:v));}
   catch(e){if(!_persistWarned){_persistWarned=true;toast("No se pudieron guardar los cambios en este navegador");}}}
 function loadStore(){if(!CLIENT)return false;try{const s=JSON.parse(localStorage.getItem(storeKey())||"null");if(!s||!Array.isArray(s.COMMERCES))return false;
   if(!DEMO_MODE&&s._demo!==false)return false; // instancia real: la demo guardada en este navegador se descarta
@@ -3291,6 +3344,55 @@ let _pt=null;const schedulePersist=()=>{clearTimeout(_pt);_pt=setTimeout(persist
 ["click","change","input","keydown","drop"].forEach(ev=>document.addEventListener(ev,()=>{if(USER)schedulePersist();},true));
 window.addEventListener("pagehide",()=>{if(USER)persist();});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&USER)persist();});
+/* ---- Sincronización con Firestore ----
+   Cada colección se escucha en vivo; los cambios locales se envían comparando cada registro con lo último sincronizado. */
+const STORE_REP=(k,v)=>k==="fileUrl"?undefined:v;
+const SYNC_COLS={COMMERCES:[()=>COMMERCES,v=>{COMMERCES=v}],PUNTOS:[()=>PUNTOS,v=>{PUNTOS=v}],CAMPAIGNS:[()=>CAMPAIGNS,v=>{CAMPAIGNS=v}],
+  INCENTIVOS:[()=>INCENTIVOS,v=>{INCENTIVOS=v}],CONTACTS:[()=>CONTACTS,v=>{CONTACTS=v}],INTERACTIONS:[()=>INTERACTIONS,v=>{INTERACTIONS=v}],
+  TASKS:[()=>TASKS,v=>{TASKS=v}],CALLS:[()=>CALLS,v=>{CALLS=v}],CONVENIOS:[()=>CONVENIOS,v=>{CONVENIOS=v}],BANK:[()=>BANK,v=>{BANK=v}],DEALS:[()=>DEALS,v=>{DEALS=v}]};
+const cfgSnapshot=()=>({TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE,_tver:TEMPORADAS_VER});
+let _fbSubs=[],_fbCache={},_fbCfg=null,_fbReady=false,_remoteDirty=false,_rrT=null,_fbWarned=false;
+const fbClient=()=>fbDb.collection("clients").doc(CLIENT);
+function fbStop(){_fbSubs.forEach(un=>{try{un();}catch(e){}});_fbSubs=[];_fbReady=false;_fbCache={};_fbCfg=null;_remoteDirty=false;}
+function applyCfg(c){if(!c||typeof c!=="object")return;
+  if(Array.isArray(c.TEMPORADAS))TEMPORADAS=c.TEMPORADAS;if(Array.isArray(c.EJECUTIVOS))EJECUTIVOS=c.EJECUTIVOS;
+  if(c.RESULTS)RESULTS=c.RESULTS;if(c.PORTFOLIO)PORTFOLIO=c.PORTFOLIO;if(typeof c.TYC_TEMPLATE==="string")TYC_TEMPLATE=c.TYC_TEMPLATE;
+  if((c._tver||1)<TEMPORADAS_VER){const isDef=n=>TEMPORADAS_DEF.some(d=>d.n===n),used=n=>CAMPAIGNS.some(x=>x.nombre===n)||DEALS.some(d=>d.temporada===n);
+    const keep=TEMPORADAS.filter(t=>!isDef(t.n)&&(!TEMPORADAS_V1.includes(t.n)||used(t.n)));TEMPORADAS=[...TEMPORADAS_DEF.map(t=>({...t})),...keep];}}
+function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexión con el servidor"));const cid=CLIENT;
+  DEMO_DATA=false;Object.values(SYNC_COLS).forEach(([,set])=>set([]));
+  RESULTS={updatedBy:"—",updated:"—",metrics:[]};PORTFOLIO={activos:0,inactivos:0,proceso:0};GEO={provincias:[],distritos:[]};
+  return new Promise((ok,ko)=>{const names=Object.keys(SYNC_COLS);let pending=names.length+1,failed=false;
+    const done=()=>{if(--pending===0&&!failed){_fbReady=true;ok();if(canWriteData())fbPersist();}}; // fbPersist crea la configuración la primera vez
+    const fail=e=>{if(failed)return;failed=true;fbStop();ko(e);};
+    names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();let first=true;
+      _fbSubs.push(fbClient().collection(n.toLowerCase()).onSnapshot(snap=>{if(CLIENT!==cid)return;let changed=false;const arr=get().slice();
+        snap.docChanges().forEach(ch=>{const id=ch.doc.id,i=arr.findIndex(x=>x&&String(x.id)===id);
+          if(ch.type==="removed"){_fbCache[n].delete(id);if(i>=0){arr.splice(i,1);changed=true;}return;}
+          const j=(ch.doc.data()||{}).d;if(typeof j!=="string")return;if(i>=0&&_fbCache[n].get(id)===j)return;_fbCache[n].set(id,j);
+          let o;try{o=JSON.parse(j);}catch(e){return;}
+          if(i>=0){if(JSON.stringify(arr[i],STORE_REP)!==j){if(arr[i].fileUrl)o.fileUrl=arr[i].fileUrl;arr[i]=o;changed=true;}}else{arr.push(o);changed=true;}});
+        set(arr);if(first){first=false;done();}else if(changed)remoteRefresh();},
+        e=>{console.error(n,e);if(first){first=false;fail(e);}else toast("Se perdió la sincronización con el servidor: recarga la página");}));});
+    let cfgFirst=true;
+    _fbSubs.push(fbClient().collection("meta").doc("config").onSnapshot(doc=>{if(CLIENT!==cid)return;const j=doc.exists?(doc.data()||{}).d:null;
+      if(typeof j==="string"&&j!==_fbCfg){_fbCfg=j;try{applyCfg(JSON.parse(j));}catch(e){}if(!cfgFirst)remoteRefresh();}
+      if(cfgFirst){cfgFirst=false;done();}},e=>{console.error("config",e);if(cfgFirst){cfgFirst=false;fail(e);}}));});}
+const canWriteData=()=>!!USER&&USER.role!=="cliente";
+function fbPersist(){if(!_fbReady||!CLIENT||!fbDb||!canWriteData())return;const ops=[],by=USER.em,ts=firebase.firestore.FieldValue.serverTimestamp();
+  Object.entries(SYNC_COLS).forEach(([n,[get]])=>{const cache=_fbCache[n],col=fbClient().collection(n.toLowerCase()),seen=new Set();
+    get().forEach(o=>{if(!o||typeof o!=="object")return;if(o.id==null)o.id=uid();const id=String(o.id);if(seen.has(id))return;seen.add(id);
+      const j=JSON.stringify(o,STORE_REP);if(cache.get(id)!==j){cache.set(id,j);ops.push(b=>b.set(col.doc(id),{d:j,kam:o.kam||null,by,ts}));}});
+    [...cache.keys()].forEach(id=>{if(!seen.has(id)){cache.delete(id);ops.push(b=>b.delete(col.doc(id)));}});});
+  const cj=JSON.stringify(cfgSnapshot());if(cj!==_fbCfg){_fbCfg=cj;ops.push(b=>b.set(fbClient().collection("meta").doc("config"),{d:cj,by,ts}));}
+  for(let i=0;i<ops.length;i+=400){const b=fbDb.batch();ops.slice(i,i+400).forEach(f=>f(b));
+    b.commit().catch(e=>{console.error("guardar",e);if(!_fbWarned){_fbWarned=true;toast("No se pudieron guardar cambios en el servidor ("+(e.code||e.message)+")");}});}}
+/* Cambios de otro usuario: se repinta la vista sin interrumpir (espera a que se cierre el formulario o se termine de escribir) */
+function remoteRefresh(){if(!USER||!CLIENT||$("#appRoot").classList.contains("hidden"))return;
+  const a=document.activeElement,typing=a&&a.closest&&a.closest("#content")&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);
+  if($("#overlay").classList.contains("open")||typing||(state.view==="puntos"&&pvChanged())){_remoteDirty=true;return;}
+  clearTimeout(_rrT);_rrT=setTimeout(()=>{const y=window.scrollY;try{goNow(state.view);}catch(e){console.error(e);}window.scrollTo(0,y);},150);}
+document.addEventListener("focusout",()=>{if(_remoteDirty)setTimeout(()=>{if(_remoteDirty){_remoteDirty=false;remoteRefresh();}},50);});
 /* PDF en IndexedDB */
 function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open("kamhub-files",1);r.onupgradeneeded=()=>r.result.createObjectStore("files");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});}
 const fileKey=k=>`${CLIENT}:${k}`;
@@ -3303,7 +3405,8 @@ async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=
 const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","openInteractionModal","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
 try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
-try{const st=JSON.parse(sessionStorage.getItem("kamhub:user")||"null");const u=st&&USERS[st.em];if(u){const c=sessionStorage.getItem("kamhub:client");login(u);if(c&&canEnterClient(u,c))enterClient(c);}else sessionStorage.removeItem("kamhub:user");}catch(e){}
+if(USE_FB)fbInitAuth();
+else try{const st=JSON.parse(sessionStorage.getItem("kamhub:user")||"null");const u=st&&USERS[st.em];if(u){const c=sessionStorage.getItem("kamhub:client");login(u);if(c&&canEnterClient(u,c))enterClient(c);}else sessionStorage.removeItem("kamhub:user");}catch(e){}
 function toggleNav(open){const s=$("#sidebar"),sc=$("#scrim");if(open===undefined)open=!s.classList.contains("open");s.classList.toggle("open",open);sc.classList.toggle("open",open)}
 </script>
 </body>

@@ -1,0 +1,36 @@
+rules_version = '2';
+// KAM HUB · ASPIRIA — reglas de seguridad de Firestore
+// Pegar en: consola de Firebase → Firestore Database → Reglas → Publicar.
+//
+// · users/{correo}: rol y clientes de cada usuario. Lo escribe un administrador (la app lo sincroniza al entrar un admin).
+// · clients/{cliente}/...: datos de cada programa. Solo entran los usuarios que tienen ese cliente; el rol «cliente» es solo lectura.
+// · Los administradores de ASPIRIA están fijos aquí para que puedan activar los accesos la primera vez.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function email() { return request.auth.token.email.lower(); }
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function isSuper() { return signedIn() && email() in ['luis.saenz@aspiriateam.com', 'stefano.agurto@aspiriateam.com']; }
+    function profilePath() { return /databases/$(database)/documents/users/$(email()); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function profile() { return get(profilePath()).data; }
+    function isAdmin() { return isSuper() || (hasProfile() && profile().role == 'admin'); }
+    function inClient(c) { return isAdmin() || (hasProfile() && profile().clients is list && c in profile().clients); }
+    function canWrite(c) { return isAdmin() || (inClient(c) && profile().role == 'kam'); }
+
+    match /users/{userEmail} {
+      allow read: if signedIn() && (email() == userEmail || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    match /clients/{client}/{collection}/{docId} {
+      allow read: if inClient(client);
+      allow write: if canWrite(client);
+    }
+
+    // Todo lo demás, cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
