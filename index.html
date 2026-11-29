@@ -80,6 +80,22 @@ body.is-cliente button[onclick*="openCommerceModal"],body.is-cliente button[oncl
 body.is-cliente button.switch{pointer-events:none}
 body.is-cliente tr[onclick*="openPvEdit"]{cursor:default}
 .role-cliente{background:var(--blue);color:#fff}
+.client-card{max-width:560px}
+.client-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:4px 0 4px}
+.client-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px 14px 16px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);cursor:pointer;transition:border-color .15s,transform .15s;font:inherit}
+.client-btn:hover:not(:disabled),.client-btn:focus-visible{border-color:var(--teal);transform:translateY(-1px);outline:none}
+.client-btn img{height:44px;width:auto;display:block}
+.client-btn .cb-name{font-size:13px;font-weight:700;color:var(--navy)}
+.client-btn .cb-go{font-size:11.5px;font-weight:600;color:var(--teal-ink)}
+.client-btn:disabled{cursor:default;background:var(--bg)}
+.client-btn:disabled .cb-name,.client-btn:disabled .cb-go{color:var(--faint)}
+.client-btn .cb-ph{height:44px;display:grid;place-items:center;font-family:var(--display);font-size:24px;color:var(--faint)}
+.client-empty{font-size:13px;color:var(--rose-ink);padding:14px;border:1px solid var(--line-2);border-radius:var(--r-sm)}
+.login .linkbtn{font-size:12px;font-weight:600;color:var(--body);text-decoration:underline;background:none;border:0;cursor:pointer}
+.side-client{margin:0 14px 14px;padding:10px 12px;border:1px solid rgba(255,255,255,.14);border-radius:var(--r-sm);display:flex;align-items:center;gap:10px;min-width:0}
+.side-client img{height:20px;width:auto;flex:none}
+.side-client b{font-size:12px;color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-client button{margin-left:auto;font-size:11px;font-weight:600;color:var(--teal);background:none;border:0;cursor:pointer;flex:none}
 .login .hint{font-size:11.5px;color:var(--faint);margin-top:16px;text-align:center}
 
 /* ---------- shell ---------- */
@@ -511,11 +527,24 @@ th.sortable:hover,th.sorted{color:var(--navy)}
   </div>
 </div>
 
+<!-- SELECCIÓN DE CLIENTE (programa) -->
+<div class="login hidden" id="clientScreen">
+  <div class="login-card client-card">
+    <img class="brand-logo" src="assets/logo-aspiria.png" alt="ASPIRIA"/>
+    <div class="eyebrow">KAM HUB · Programas</div>
+    <h1 id="clientHello">Elige tu <em>programa.</em></h1>
+    <p>Entra al programa del cliente con el que trabajas. Cada programa tiene sus propios comercios, CRM, campañas y puntos de venta.</p>
+    <div class="client-grid" id="clientGrid"></div>
+    <div class="hint"><button type="button" class="linkbtn" onclick="logout()">Cerrar sesión</button></div>
+  </div>
+</div>
+
 <!-- APP -->
 <div class="scrim" id="scrim" onclick="toggleNav(false)"></div>
 <div class="app hidden" id="appRoot">
   <aside class="sidebar" id="sidebar">
     <div class="logo"><img src="assets/logo-aspiria.png" alt="ASPIRIA"/><span>KAM HUB</span></div>
+    <div class="side-client" id="sideClient"></div>
     <div class="nav-label">Operación</div>
     <button class="nav-item" data-view="midia"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l2 2 4-4"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4"/></svg>Mi día</button>
     <button class="nav-item active" data-view="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</button>
@@ -552,16 +581,28 @@ th.sortable:hover,th.sorted{color:var(--navy)}
    DEMO_MODE=false → instancia real: arranca vacía, sin datos de demostración, y descarta la demo que un navegador tuviera guardada.
    DEMO_MODE=true  → instancia de demostración (datos inventados que se mueven a la fecha de hoy). */
 const DEMO_MODE=false;
+/* ============ CLIENTES (programas) ============
+   Cada cliente es un programa independiente: sus comercios, CRM, campañas, PDV y archivos nunca se mezclan con los de otro.
+   Un usuario solo entra a los clientes de su lista `clients` ("*" = todos; solo para administradores de ASPIRIA).
+   Para habilitar un cliente: on:true y su logo en assets/clients/. */
+const CLIENTS={
+  sip:{n:"Tarjeta SIP",logo:"assets/clients/sip.svg",logoW:"assets/clients/sip-white.svg",on:true},
+  powerpay:{n:"PowerPay",on:false},
+  calidda:{n:"Cálidda",on:false}
+};
+let CLIENT=null; // cliente activo de la sesión
+const userClients=u=>u?Object.keys(CLIENTS).filter(id=>u.clients==="*"||(u.clients||[]).includes(id)):[];
+const canEnterClient=(u,id)=>!!CLIENTS[id]&&CLIENTS[id].on&&userClients(u).includes(id);
 /* ============ USUARIOS ============ */
 /* Usuarios autorizados. Sistema cerrado: solo entran los correos de esta lista con su clave.
    Roles: admin (ve y gestiona todo) · kam (operador: su cartera + dashboard general) · cliente (solo lectura, vista consolidada).
    Provisional hasta el backend (Sprint 3): la clave se valida en el navegador, no sustituye a Firebase Auth. */
 const USERS={
-  "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,pass:"123456789"},
-  "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,pass:"123456789"},
-  "gestioncliente@aspiriateam.com":{name:"Gestión Cliente",role:"cliente",kam:null,pass:"123456789"},
-  "valentina.herrera@aspiriateam.com":{name:"Valentina Herrera",role:"kam",kam:"Valentina Herrera Campos",pass:"123456789"},
-  "diego.salazar@aspiriateam.com":{name:"Diego Salazar",role:"kam",kam:"Diego Salazar Vega",pass:"123456789"}
+  "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*",pass:"123456789"},
+  "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,clients:"*",pass:"123456789"},
+  "gestioncliente@aspiriateam.com":{name:"Gestión Cliente",role:"cliente",kam:null,clients:["sip"],pass:"123456789"},
+  "valentina.herrera@aspiriateam.com":{name:"Valentina Herrera",role:"kam",kam:"Valentina Herrera Campos",clients:["sip"],pass:"123456789"},
+  "diego.salazar@aspiriateam.com":{name:"Diego Salazar",role:"kam",kam:"Diego Salazar Vega",clients:["sip"],pass:"123456789"}
 };
 Object.entries(USERS).forEach(([em,u])=>u.em=em);
 let USER=null;
@@ -569,11 +610,13 @@ let USER=null;
 /* ============ REFERENCE DATA ============ */
 /* KAM: en la instancia real salen de los usuarios con rol kam (nombre de su cartera = campo kam). En la demo, la lista inventada. */
 const KAM_COLORS=["#2B80D4","#E08A1E","#00A68F","#7A5BD0","#D6608F","#3A4A8C","#1C5CAB","#00796A","#0D1B4B"];
-const KAMS=DEMO_MODE?[
+const KAMS_DEMO=[
   {n:"Diego Salazar Vega",c:"#2B80D4"},{n:"Camila Rojas Mendoza",c:"#7A5BD0"},{n:"Andrea Quiroz Palacios",c:"#D6608F"},
   {n:"Fernanda Ibáñez Soto",c:"#E08A1E"},{n:"Valentina Herrera Campos",c:"#00A68F"},{n:"Mariana Delgado Ríos",c:"#3A4A8C"},
   {n:"Sebastián Morales Arce",c:"#1C5CAB"},{n:"Renato Guzmán Silva",c:"#00796A"},{n:"Lorena Cárdenas Flores",c:"#0D1B4B"}
-]:Object.values(USERS).filter(u=>u.role==="kam"&&u.kam).map((u,i)=>({n:u.kam,c:KAM_COLORS[i%KAM_COLORS.length]}));
+];
+let KAMS=[]; // KAM del cliente activo (se calcula al entrar al programa)
+const kamsOf=id=>DEMO_MODE?KAMS_DEMO:Object.values(USERS).filter(u=>u.role==="kam"&&u.kam&&userClients(u).includes(id)).map((u,i)=>({n:u.kam,c:KAM_COLORS[i%KAM_COLORS.length]}));
 const CATS=["Moda","Tecnología","Electrohogar","Restaurantes","Experiencias","Educación","Belleza","Salud","Hogar","Deporte","Entretenimiento","Motos","Automotriz"];
 const EXP_SUBS=["Viajes","Terrazas","Eventos"]; // subtipos de la categoría Experiencias
 const VIAS=["Av.","C.C.","Ca.","Jr.","Mz.","Lote","Psje."];
@@ -2363,7 +2406,7 @@ function renderComReview(){const pdv=draftPuntos.filter(p=>p.dir.trim()),codes=p
     ${row("Códigos POS",`${codes.length} · ${codes.filter(c=>codeType(c)==="Niubiz").length} Niubiz · ${codes.filter(c=>codeType(c)==="Mastercard").length} Mastercard`,sinCod>0)}
     ${warns.length?`<div class="rev-warn"><b>Antes de guardar</b>${warns.map(w=>`<div>⚠ ${w}</div>`).join("")}<div class="faint" style="margin-top:6px">Puedes guardar igual: estos pendientes no bloquean el registro.</div></div>`:`<div class="rev-ok">✓ Todo listo para guardar</div>`}`;}
 /* Borrador del alta (por usuario, en este navegador) */
-const draftKey=()=>`kamhub:draft:commerce:${USER?(USER.kam||USER.name):""}`;
+const draftKey=()=>`kamhub:draft:commerce:${CLIENT||""}:${USER?(USER.kam||USER.name):""}`;
 function saveCommerceDraft(){if(!$("#c_n")||$("#c_n").dataset.edit||!$("#overlay").classList.contains("open"))return;const vals={};
   document.querySelectorAll("#modal input[id],#modal select[id],#modal textarea[id]").forEach(e=>{if(e.type!=="file")vals[e.id]=e.type==="checkbox"?e.checked:e.value;});
   try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),vals,draftPuntos,draftFields,draftMsi:{...draftMsi,plazos:[...document.querySelectorAll(".msiPl:checked")].map(x=>+x.value)},step:curStep}));}catch(e){}}
@@ -2946,7 +2989,7 @@ function confirmReset(mode){
   $("#modal").className="modal";
   const empty=mode==="empty";
   $("#modal").innerHTML=modalHead(empty?"Empezar desde 0":"Restaurar demo")+`<div class="modal-body">
-    <div class="${empty?'danger-box':'card pad'}"><div style="font-weight:700;${empty?'color:var(--rose-ink)':''}">${empty?"Se borrarán todos los comercios, puntos de venta, campañas, incentivos, CRM y biblioteca.":"Se restaurarán los datos de demostración."}</div><div class="faint" style="font-size:12.5px;margin-top:6px">Esta acción es para preparar la herramienta para un nuevo cliente.</div></div>
+    <div class="${empty?'danger-box':'card pad'}"><div style="font-weight:700;${empty?'color:var(--rose-ink)':''}">${empty?`Se borrarán todos los comercios, puntos de venta, campañas, incentivos, CRM y biblioteca de ${h(CLIENTS[CLIENT].n)}. Los demás programas no se tocan.`:"Se restaurarán los datos de demostración."}</div><div class="faint" style="font-size:12.5px;margin-top:6px">Esta acción es para preparar la herramienta para un nuevo cliente.</div></div>
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn ${empty?'btn-danger':'btn-primary'}" onclick="doReset('${mode}')">${empty?"Sí, borrar todo":"Restaurar"}</button></div>`;openModal();
 }
 /* Deja la instancia sin datos operativos (conserva temporadas, T&C y capacitadores configurados) */
@@ -3071,7 +3114,26 @@ function resetUserUI(){
   dashFilter={kam:"",brand:"",from:"",to:""};bibTab="convenios";bulkPlan=null;
   draftPuntos=[];draftFields=[];draftConvFile=null;draftMsi={on:false,desde:"",plazos:[3,6,12]};
   closeModal();toggleNav(false);$("#content").innerHTML="";window.scrollTo(0,0);}
-function login(u){resetUserUI();USER=u;try{sessionStorage.setItem("kamhub:user",JSON.stringify({em:u.em}));}catch(e){}$("#loginScreen").classList.add("hidden");$("#appRoot").classList.remove("hidden");
+function login(u){resetUserUI();USER=u;CLIENT=null;try{sessionStorage.setItem("kamhub:user",JSON.stringify({em:u.em}));sessionStorage.removeItem("kamhub:client");}catch(e){}
+  $("#loginScreen").classList.add("hidden");$("#appRoot").classList.add("hidden");showClientPicker();}
+/* Selector de cliente: solo muestra los programas a los que el usuario tiene acceso */
+function showClientPicker(){const ids=userClients(USER);document.title="KAM HUB · ASPIRIA";
+  $("#clientHello").innerHTML=`Hola, <em>${h(USER.name.split(" ")[0])}.</em>`;
+  $("#clientGrid").innerHTML=ids.length?ids.map(id=>{const c=CLIENTS[id],mark=c.logo?`<img src="${c.logo}" alt=""/><span class="cb-name">${h(c.n)}</span>`:`<span class="cb-ph">${h(c.n)}</span>`;
+    return c.on?`<button type="button" class="client-btn" onclick="enterClient('${id}')" aria-label="Ingresar a ${h(c.n)}">${mark}<span class="cb-go">Ingresar →</span></button>`
+      :`<button type="button" class="client-btn" disabled>${mark}<span class="cb-go">Próximamente</span></button>`;}).join("")
+    :`<div class="client-empty" style="grid-column:1/-1">Tu usuario no tiene un programa asignado. Solicítalo al administrador de tu cuenta.</div>`;
+  $("#clientScreen").classList.remove("hidden");}
+/* Carga los datos del cliente activo (cada cliente tiene su propio almacén) */
+function loadClientData(){KAMS=kamsOf(CLIENT);TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));TYC_TEMPLATE=TYC_DEF;
+  EJECUTIVOS=DEMO_MODE?["Rosa Medina","Jorge Paredes","Lucía Torres","Martín Castro"]:[];
+  if(!loadStore()){if(DEMO_MODE)seedData();else emptyData();persist();}}
+function enterClient(id){if(!USER||!canEnterClient(USER,id)){toast("No tienes acceso a este programa");return;}
+  resetUserUI();CLIENT=id;try{sessionStorage.setItem("kamhub:client",id);}catch(e){}
+  loadClientData();const u=USER,c=CLIENTS[id];
+  $("#clientScreen").classList.add("hidden");$("#appRoot").classList.remove("hidden");document.title=`KAM HUB · ${c.n}`;
+  const multi=userClients(u).filter(x=>CLIENTS[x].on).length>1;
+  $("#sideClient").innerHTML=`${c.logoW||c.logo?`<img src="${c.logoW||c.logo}" alt=""/>`:""}<b>${h(c.n)}</b>${multi?'<button type="button" onclick="switchClient()">Cambiar</button>':""}`;
   $("#userName").textContent=u.name;$("#userAv").textContent=initials(u.name);
   $("#userRole").innerHTML=u.role==="admin"?'<span class="role-tag role-admin">Admin</span> Consolidado':u.role==="cliente"?'<span class="role-tag role-cliente">Cliente</span> Solo lectura':`<span class="role-tag role-kam">KAM</span> Operador`;
   $("#adminNav").style.display=isAdmin()?"":"none";$("#adminLabel").style.display=isAdmin()?"":"none";
@@ -3080,7 +3142,8 @@ function login(u){resetUserUI();USER=u;try{sessionStorage.setItem("kamhub:user",
   if(u.role==="kam")dashFilter.kam=u.kam;
   go(u.role==="kam"?"midia":"dashboard"); // el KAM empieza en «Mi día»; admin y cliente en el dashboard general
 }
-function logout(){resetUserUI();USER=null;document.body.classList.remove("is-cliente");try{sessionStorage.removeItem("kamhub:user");}catch(e){}$("#appRoot").classList.add("hidden");$("#loginScreen").classList.remove("hidden");$("#loginEmail").value="";$("#loginPass").value="";$("#loginErr").textContent="";}
+function switchClient(){persist();resetUserUI();CLIENT=null;try{sessionStorage.removeItem("kamhub:client");}catch(e){}$("#appRoot").classList.add("hidden");showClientPicker();}
+function logout(){persist();resetUserUI();USER=null;CLIENT=null;$("#clientScreen").classList.add("hidden");try{sessionStorage.removeItem("kamhub:client");}catch(e){}document.body.classList.remove("is-cliente");try{sessionStorage.removeItem("kamhub:user");}catch(e){}$("#appRoot").classList.add("hidden");$("#loginScreen").classList.remove("hidden");$("#loginEmail").value="";$("#loginPass").value="";$("#loginErr").textContent="";}
 
 const TITLES={midia:["Mi día","Lo que necesita tu atención hoy"],dashboard:["Dashboard general","Estado del programa · filtra por KAM o marca"],comercial:["Comercial","Comercios afiliados"],puntos:["Puntos de venta","Cobertura y operación de sedes"],campanas:["Campañas & Incentivos","Crea y monitorea en segundos"],crm:["CRM · Pipeline","Afiliaciones, renovaciones y campañas estacionales"],biblioteca:["Biblioteca","Convenios y banco de assets"],ejecutivo:["Dashboard Ejecutivo","Indicadores de alianzas"],ia:["IA Assistant","Tu copiloto"],admin:["Panel Admin","Administración"]};
 function go(view){if(state.view==="puntos"&&view!=="puntos"&&pvChanged())return confirmPvDiscard(()=>goNow(view));goNow(view);}
@@ -3149,12 +3212,12 @@ $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")askClose()
 /* ============ PERSISTENCIA ============
    Capa store sobre localStorage (datos) + IndexedDB (PDF de convenios y adendas). En el Sprint 3 se reemplaza por el backend.
    Se guarda automáticamente después de cada interacción y al salir de la página. */
-const STORE_KEY="kamhub:data:v2";
+const storeKey=()=>`kamhub:data:v3:${CLIENT}`; // un almacén por cliente
 function snapshot(){return {COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE,_uid,_tver:TEMPORADAS_VER,_demo:DEMO_DATA,_dateBase:todayISO()};}
 let _persistWarned=false;
-function persist(){try{localStorage.setItem(STORE_KEY,JSON.stringify(snapshot(),(k,v)=>k==="fileUrl"?undefined:v));}
+function persist(){if(!CLIENT)return;try{localStorage.setItem(storeKey(),JSON.stringify(snapshot(),(k,v)=>k==="fileUrl"?undefined:v));}
   catch(e){if(!_persistWarned){_persistWarned=true;toast("No se pudieron guardar los cambios en este navegador");}}}
-function loadStore(){try{const s=JSON.parse(localStorage.getItem(STORE_KEY)||"null");if(!s||!Array.isArray(s.COMMERCES))return false;
+function loadStore(){if(!CLIENT)return false;try{const s=JSON.parse(localStorage.getItem(storeKey())||"null");if(!s||!Array.isArray(s.COMMERCES))return false;
   if(!DEMO_MODE&&s._demo!==false)return false; // instancia real: la demo guardada en este navegador se descarta
   ({COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE}=s);
   _uid=Math.max(_uid,s._uid||0);
@@ -3169,15 +3232,17 @@ window.addEventListener("pagehide",()=>{if(USER)persist();});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&USER)persist();});
 /* PDF en IndexedDB */
 function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open("kamhub-files",1);r.onupgradeneeded=()=>r.result.createObjectStore("files");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);});}
-async function fileSave(key,blob){try{const db=await idb();db.transaction("files","readwrite").objectStore("files").put(blob,key);}catch(e){}}
-async function fileGet(key){try{const db=await idb();return await new Promise(ok=>{const q=db.transaction("files").objectStore("files").get(key);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);});}catch(e){return null;}}
-async function fileClear(){try{const db=await idb();db.transaction("files","readwrite").objectStore("files").clear();}catch(e){}}
+const fileKey=k=>`${CLIENT}:${k}`;
+async function fileSave(key,blob){try{const db=await idb();db.transaction("files","readwrite").objectStore("files").put(blob,fileKey(key));}catch(e){}}
+async function fileGet(key){try{const db=await idb();return await new Promise(ok=>{const q=db.transaction("files").objectStore("files").get(fileKey(key));q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);});}catch(e){return null;}}
+async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=await idb();const st=db.transaction("files","readwrite").objectStore("files");
+  st.openCursor().onsuccess=e=>{const cur=e.target.result;if(!cur)return;if(String(cur.key).startsWith(pre))cur.delete();cur.continue();};}catch(e){}}
 /* Cliente: solo lectura. Envuelve las funciones que crean o modifican datos para que no actúen con ese rol,
    aunque se invoquen desde la consola, un atajo o un botón que el CSS no haya ocultado. */
 const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","openInteractionModal","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
-if(!loadStore()){if(DEMO_MODE)seedData();else{EJECUTIVOS=[];emptyData();}persist();} // primera vez (o demo descartada): demo o instancia vacía
-try{const st=JSON.parse(sessionStorage.getItem("kamhub:user")||"null");const u=st&&USERS[st.em];if(u)login(u);else sessionStorage.removeItem("kamhub:user");}catch(e){}
+try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
+try{const st=JSON.parse(sessionStorage.getItem("kamhub:user")||"null");const u=st&&USERS[st.em];if(u){const c=sessionStorage.getItem("kamhub:client");login(u);if(c&&canEnterClient(u,c))enterClient(c);}else sessionStorage.removeItem("kamhub:user");}catch(e){}
 function toggleNav(open){const s=$("#sidebar"),sc=$("#scrim");if(open===undefined)open=!s.classList.contains("open");s.classList.toggle("open",open);sc.classList.toggle("open",open)}
 </script>
 </body>

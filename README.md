@@ -11,6 +11,15 @@ Sistema cerrado: una instancia por cliente, sin indexación en buscadores y acce
 - `docs/SPRINTS.md` — plan de sprints y diagnóstico del prototipo.
 - `netlify.toml` — despliegue: publica solo `index.html` + `assets/` en `dist/`, con `robots.txt` y cabeceras `noindex`.
 
+## Clientes (programas)
+
+Un mismo sistema atiende a varios clientes (Tarjeta SIP, PowerPay, Cálidda…). Después del login, cada usuario elige su programa en un selector que **solo muestra los clientes a los que tiene acceso**. Los datos de cada cliente (comercios, CRM, campañas, PDV y archivos) se guardan por separado y nunca se mezclan.
+
+- Los clientes viven en la constante `CLIENTS` de `index.html`. Hoy solo **Tarjeta SIP** está habilitado (`on:true`); PowerPay y Cálidda aparecen como «Próximamente» para los administradores.
+- Cada usuario tiene `clients`: una lista de clientes (`["sip"]`) o `"*"` para los administradores de ASPIRIA.
+- Para habilitar un cliente nuevo: su logo en `assets/clients/` (versión para fondo claro y versión blanca para el sidebar), `on:true` y agregarlo a los usuarios que trabajan con él.
+- Logo de Tarjeta SIP tomado de sip.pe; la versión para fondo claro (`sip.svg`) usa sus colores de marca (#1B1B1D y #00B1FF).
+
 ## Accesos
 
 El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores). Los usuarios viven en la constante `USERS` de `index.html` (provisional hasta el backend del Sprint 3; la clave se valida en el navegador).
