@@ -5,24 +5,24 @@ rules_version = '2';
 // · users/{correo}: rol y clientes de cada usuario. Lo escribe un administrador (la app lo sincroniza al entrar un admin).
 // · clients/{cliente}/...: datos de cada programa. Solo entran los usuarios que tienen ese cliente; el rol «cliente» es solo lectura.
 // · Los administradores de ASPIRIA están fijos aquí para que puedan activar los accesos la primera vez.
-// · Ingreso solo con Google (cuentas corporativas verificadas).
+// · KAM y administradores ingresan con Google (verificado); el cliente con usuario y contraseña creados por ASPIRIA.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function email() { return request.auth.token.email.lower(); }
-    // Solo cuentas de Google con correo verificado (el acceso se limita además a los correos de users/{correo})
-    function signedIn() {
-      return request.auth != null && request.auth.token.email != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.firebase.sign_in_provider == 'google.com';
-    }
-    function isSuper() { return signedIn() && email() in ['luis.saenz@aspiriateam.com', 'stefano.agurto@aspiriateam.com']; }
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function provider() { return request.auth.token.firebase.sign_in_provider; }
+    // KAM y administradores: solo Google con correo verificado. Cliente: usuario y contraseña creados por ASPIRIA (solo lectura).
+    function viaGoogle() { return signedIn() && provider() == 'google.com' && request.auth.token.email_verified == true; }
+    function viaPassword() { return signedIn() && provider() == 'password'; }
+    function isSuper() { return viaGoogle() && email() in ['luis.saenz@aspiriateam.com', 'stefano.agurto@aspiriateam.com']; }
     function profilePath() { return /databases/$(database)/documents/users/$(email()); }
     function hasProfile() { return signedIn() && exists(profilePath()); }
     function profile() { return get(profilePath()).data; }
-    function isAdmin() { return isSuper() || (hasProfile() && profile().role == 'admin'); }
-    function inClient(c) { return isAdmin() || (hasProfile() && profile().clients is list && c in profile().clients); }
-    function canWrite(c) { return isAdmin() || (inClient(c) && profile().role == 'kam'); }
+    function isAdmin() { return isSuper() || (viaGoogle() && hasProfile() && profile().role == 'admin'); }
+    function validLogin() { return viaGoogle() || (viaPassword() && profile().role == 'cliente'); }
+    function inClient(c) { return isAdmin() || (hasProfile() && validLogin() && profile().clients is list && c in profile().clients); }
+    function canWrite(c) { return isAdmin() || (viaGoogle() && inClient(c) && profile().role == 'kam'); }
 
     match /users/{userEmail} {
       allow read: if signedIn() && (email() == userEmail || isAdmin());

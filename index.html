@@ -569,12 +569,13 @@ th.sortable:hover,th.sorted{color:var(--navy)}
       <div class="hint" style="margin-top:6px">Usa tu cuenta corporativa <b>@aspiriateam.com</b>. Solo entran los usuarios autorizados.</div>
     </div>
     <div id="pwLogin">
-    <label for="loginEmail">Correo corporativo</label>
-    <input id="loginEmail" type="email" autocomplete="username" placeholder="nombre@aspiriateam.com" onkeydown="if(event.key==='Enter')$('#loginPass').focus()"/>
+    <label for="loginEmail">Correo</label>
+    <input id="loginEmail" type="email" autocomplete="username" placeholder="usuario@empresa.com" onkeydown="if(event.key==='Enter')$('#loginPass').focus()"/>
     <label for="loginPass">Contraseña</label>
     <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
     <div class="login-err" id="loginErr" role="alert"></div>
     <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px" onclick="doLogin()">Ingresar →</button>
+    <div class="hint"><button type="button" class="linkbtn" onclick="forgotPass()">¿Olvidaste tu contraseña?</button></div>
     </div>
     <div class="hint" style="margin-top:8px">¿Sin acceso? Solicítalo al administrador de tu cuenta.</div>
   </div>
@@ -3182,6 +3183,7 @@ function aiAnswer(q){q=q.toLowerCase();const camps=[...mine(CAMPAIGNS),...mine(I
 let loginMode="operador"; // pestaña activa del login: cliente | operador (KAM y administradores)
 const LOGIN_HINT={cliente:"Consulta el estado de tu programa: dashboard, comercios, puntos de venta, reportes y descargables.",operador:"Acceso para KAM y administradores. Cada KAM ve su cartera; los administradores ven y gestionan todo."};
 function setLoginMode(m){loginMode=m;document.querySelectorAll(".login-tabs button").forEach(b=>{const on=b.dataset.mode===m;b.classList.toggle("on",on);b.setAttribute("aria-selected",on);});
+  if(USE_FB){$("#gLogin").hidden=m!=="operador";$("#pwLogin").hidden=m!=="cliente";$("#gErr").textContent="";}
   $("#loginHint").textContent=LOGIN_HINT[m];$("#loginErr").textContent="";$("#loginEmail").focus();}
 let _pendingTab=null;
 const AUTH_ERR={"auth/invalid-credential":"Correo o contraseña incorrectos.","auth/wrong-password":"Correo o contraseña incorrectos.","auth/user-not-found":"Correo o contraseña incorrectos.",
@@ -3191,6 +3193,7 @@ function doLogin(){const em=($("#loginEmail").value||"").trim().toLowerCase(),pw
   const u=USERS[em];if(!em||!pw){err.textContent="Ingresa tu correo y tu contraseña.";return;}
   if(USE_FB){if(!fbAuth){err.textContent="No se pudo conectar con el servidor. Revisa tu internet y recarga la página.";return;}
     if(!u){err.textContent="Correo o contraseña incorrectos.";return;}
+    if(u.role!=="cliente"){err.textContent="Los KAM y administradores ingresan con Google en la pestaña Operador.";return;}
     err.textContent="Ingresando…";_pendingTab=loginMode;
     fbAuth.signInWithEmailAndPassword(em,pw).catch(e=>{_pendingTab=null;err.textContent=AUTH_ERR[e.code]||("No se pudo ingresar ("+(e.code||e.message)+").");$("#loginPass").value="";$("#loginPass").focus();});
     return;} // al validar la clave, onAuthStateChanged abre la sesión
@@ -3220,10 +3223,13 @@ function forgotPass(){const em=($("#loginEmail").value||"").trim().toLowerCase()
 /* Sesión de Firebase: abre o cierra la app según el usuario autenticado. Solo entran los correos de USERS. */
 function fbInitAuth(){if(!fbAuth){$("#loginErr").textContent="No se pudo cargar el servidor. Revisa tu internet y recarga la página.";return;}
   fbAuth.getRedirectResult().catch(e=>{authErr().textContent=AUTH_ERR[e.code]||("No se pudo ingresar ("+(e.code||e.message)+").");});
-  fbAuth.onAuthStateChanged(fu=>{const err=authErr();
+  fbAuth.onAuthStateChanged(async fu=>{const err=authErr();
     if(!fu){if(USER)logoutUI();return;}
     const em=(fu.email||"").toLowerCase(),u=USERS[em];
-    if(!u||fu.emailVerified===false){fbAuth.signOut();err.textContent=`La cuenta ${em||"elegida"} no tiene acceso a KAM HUB. Ingresa con tu cuenta corporativa autorizada o solicita acceso al administrador.`;return;}
+    if(!u){fbAuth.signOut();err.textContent=`La cuenta ${em||"elegida"} no tiene acceso a KAM HUB. Ingresa con tu cuenta autorizada o solicita acceso al administrador.`;return;}
+    let prov="";try{prov=(await fu.getIdTokenResult()).signInProvider||"";}catch(e){}
+    if(prov==="password"&&u.role!=="cliente"){fbAuth.signOut();err.textContent="Los KAM y administradores ingresan con Google en la pestaña Operador.";return;}
+    if(prov!=="password"&&fu.emailVerified===false){fbAuth.signOut();err.textContent=`La cuenta ${em} no está verificada en Google.`;return;}
     if(_pendingTab){const t=_pendingTab,isCli=u.role==="cliente";_pendingTab=null;
       if(t==="cliente"&&!isCli){fbAuth.signOut();err.textContent="Este acceso es de operador. Cambia a la pestaña Operador.";return;}
       if(t==="operador"&&isCli){fbAuth.signOut();err.textContent="Este acceso es de cliente. Cambia a la pestaña Cliente.";return;}}
@@ -3426,7 +3432,7 @@ async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=
 const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","openInteractionModal","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
 try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
-if(USE_FB){$("#gLogin").hidden=false;$("#pwLogin").hidden=true;fbInitAuth();}
+if(USE_FB){$("#gLogin").hidden=loginMode!=="operador";$("#pwLogin").hidden=loginMode!=="cliente";fbInitAuth();}
 else try{const st=JSON.parse(sessionStorage.getItem("kamhub:user")||"null");const u=st&&USERS[st.em];if(u){const c=sessionStorage.getItem("kamhub:client");login(u);if(c&&canEnterClient(u,c))enterClient(c);}else sessionStorage.removeItem("kamhub:user");}catch(e){}
 function toggleNav(open){const s=$("#sidebar"),sc=$("#scrim");if(open===undefined)open=!s.classList.contains("open");s.classList.toggle("open",open);sc.classList.toggle("open",open)}
 </script>
