@@ -1725,8 +1725,8 @@ function resetCampFilters(){["fMes","fCat","fCanal","fEstado"].forEach(id=>{cons
 // Salud real = respuestas (responsividad del contacto) + reuniones + ejecución de campañas
 function crmSalud(c){
   const inters=INTERACTIONS.filter(i=>i.contactId===c.id||i.brand===c.brand);
-  const reun=inters.filter(i=>i.tipo==="Reunión").length;
-  const resp=inters.filter(i=>["Llamada","Seguimiento","Acuerdo","Próxima acción"].includes(i.tipo)).length;
+  const reun=inters.filter(i=>i.tipo==="Reunión"||i.tipo==="Visita").length; // reuniones y visitas presenciales
+  const resp=inters.filter(i=>["Llamada","WhatsApp / correo","Seguimiento","Acuerdo","Próxima acción"].includes(i.tipo)).length;
   const ejec=[...CAMPAIGNS,...INCENTIVOS].filter(x=>x.brand===c.brand).length;
   const respScore=Math.max(0,Math.min(100,c.salud||0));           // respuestas: qué tan bien responde
   const reunScore=Math.min(100,reun*50);                          // reuniones sostenidas
@@ -2146,7 +2146,7 @@ function openDealAction(dealId,o={}){
   $("#modal").innerHTML=modalHead("Registrar acción comercial")+`<div class="modal-body">
     ${fixed?`<input type="hidden" id="da_deal" value="${fixed.id}"/><div class="card pad" style="padding:10px 14px;margin-bottom:12px;background:var(--bg)"><div class="dl">Gestión</div><div style="font-weight:600;margin-top:3px">${h(lbl(fixed))}</div></div>`
     :`<div class="field"><label>Gestión *</label><input id="da_q" placeholder="Buscar marca…" autocomplete="off" oninput="daFilter()" style="margin-bottom:6px"/><select id="da_deal" size="6" onchange="onDealPick()">${deals.sort((a,b)=>lbl(a).localeCompare(lbl(b))).map(d=>`<option value="${d.id}">${h(lbl(d))}</option>`).join("")}</select></div>`}
-    <div class="field-row"><div class="field"><label>Tipo de acción</label><select id="da_tipo"><option>Reunión</option><option>Llamada</option><option>Propuesta</option><option>Acuerdo</option><option>Seguimiento</option></select></div><div class="field"><label>Etapa</label><select id="da_etapa" onchange="onEtapaPick()"><option value="">Elige primero la gestión</option></select></div></div>
+    <div class="field-row"><div class="field"><label>Tipo de acción</label><select id="da_tipo"><option>Visita</option><option>Llamada</option><option>Reunión</option><option>WhatsApp / correo</option><option>Propuesta</option><option>Acuerdo</option><option>Seguimiento</option></select></div><div class="field"><label>Etapa</label><select id="da_etapa" onchange="onEtapaPick()"><option value="">Elige primero la gestión</option></select></div></div>
     <div id="da_lostWrap" hidden><div class="field-row"><div class="field"><label>Motivo *</label><select id="da_motivo"></select></div><div class="field"><label>Comentario</label><input id="da_nota" placeholder="Obligatorio si eliges «Otro»"/></div></div></div>
     <div class="field"><label id="da_tLbl">Detalle de la acción *</label><input id="da_t" placeholder="Ej. Presentación de propuesta"/></div>
     <div class="field"><label>Fecha de la acción *</label><input id="da_fecha" type="date" max="${todayISO()}" value="${todayISO()}"/></div>
@@ -2180,7 +2180,7 @@ function createDealAction(){clearAllErr();const d=DEALS.find(x=>x.id===+$("#da_d
   if(contact){const imp={"Reunión":8,"Acuerdo":10,"Propuesta":6,"Llamada":4,"Seguimiento":3}[tipo]||3;contact.salud=Math.min(100,contact.salud+imp);}
   closeModal();toast(prev!==d.etapa?`Acción registrada · ${prev} → ${d.etapa}`:"Acción registrada");if(["crm","midia"].includes(state.view))go(state.view);afterStage(d,prev);
 }
-function timelineItem(e){const col=({"Reunión":"violet","Acuerdo":"emerald","Seguimiento":"sky","Llamada":"amber","Próxima acción":"amber"})[e.tipo]||"slate";const ring={violet:'#0D1B4B',emerald:'#00A68F',sky:'#2B80D4',amber:'#E08A1E',slate:'#8896AA'}[col];
+function timelineItem(e){const col=({"Visita":"violet","Reunión":"violet","Acuerdo":"emerald","Seguimiento":"sky","Llamada":"amber","Próxima acción":"amber"})[e.tipo]||"slate";const ring={violet:'#0D1B4B',emerald:'#00A68F',sky:'#2B80D4',amber:'#E08A1E',slate:'#8896AA'}[col];
   return `<div style="position:relative;padding-bottom:22px"><div style="position:absolute;left:-26px;top:2px;width:18px;height:18px;border-radius:50%;background:var(--surface);border:3px solid ${ring}"></div>
   <div class="row between"><span class="chip c-${col}"><span class="d"></span>${e.tipo}</span><span class="faint tnum" style="font-size:11.5px">${e.fecha.slice(5)}</span></div>
   <div style="font-weight:700;margin-top:7px;font-size:13.5px">${e.t}</div>
