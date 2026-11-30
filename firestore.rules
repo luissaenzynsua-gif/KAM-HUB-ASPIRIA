@@ -3,7 +3,13 @@ rules_version = '2';
 // Pegar en: consola de Firebase → Firestore Database → Reglas → Publicar.
 //
 // · users/{correo}: rol y clientes de cada usuario. Lo escribe un administrador (la app lo sincroniza al entrar un admin).
-// · clients/{cliente}/...: datos de cada programa. Solo entran los usuarios que tienen ese cliente; el rol «cliente» es solo lectura.
+// · clients/{cliente}/meta/config: configuración del programa (temporadas, capacitadores, T&C, resultados). La leen todos; la cambia un admin.
+// · clients/{cliente}/{colección}/{id}: datos de cada programa. Cada documento lleva el KAM dueño en el campo «kam».
+//     - Administradores: ven y gestionan todo.
+//     - Cliente: ve todo, solo lectura.
+//     - KAM: ve, crea, edita y borra solo lo de su cartera (kam == su nombre de cartera). No puede pasar un registro a otro KAM.
+// · files/{idConvenio} y assets/{idArchivo} (+ chunks/{i}): PDF de convenios y adendas, y logos y fotos del banco,
+//   partidos en trozos (plan gratuito, sin Storage). Cada trozo lleva también su «kam», con la misma regla.
 // · Los administradores de ASPIRIA están fijos aquí para que puedan activar los accesos la primera vez.
 // · KAM y administradores ingresan con Google (verificado); el cliente con usuario y contraseña creados por ASPIRIA.
 service cloud.firestore {
@@ -22,16 +28,40 @@ service cloud.firestore {
     function isAdmin() { return isSuper() || (viaGoogle() && hasProfile() && profile().role == 'admin'); }
     function validLogin() { return viaGoogle() || (viaPassword() && profile().role == 'cliente'); }
     function inClient(c) { return isAdmin() || (hasProfile() && validLogin() && profile().clients is list && c in profile().clients); }
-    function canWrite(c) { return isAdmin() || (viaGoogle() && inClient(c) && profile().role == 'kam'); }
+
+    // Cartera: el KAM solo trabaja con documentos cuyo «kam» es el suyo
+    function isKam(c) { return viaGoogle() && inClient(c) && profile().role == 'kam' && profile().kam is string; }
+    function seesAll(c) { return isAdmin() || (inClient(c) && profile().role == 'cliente'); }
+    function owns(c) { return isKam(c) && resource.data.kam == profile().kam; }
+    function ownsNew(c) { return isKam(c) && request.resource.data.kam == profile().kam; }
+    function canRead(c) { return seesAll(c) || owns(c); }
+    function canCreate(c) { return isAdmin() || ownsNew(c); }
+    function canUpdate(c) { return isAdmin() || (owns(c) && ownsNew(c)); }
+    function canDelete(c) { return isAdmin() || owns(c); }
 
     match /users/{userEmail} {
       allow read: if signedIn() && (email() == userEmail || isAdmin());
       allow write: if isAdmin();
     }
 
-    match /clients/{client}/{collection}/{docId} {
+    match /clients/{client}/meta/{docId} {
       allow read: if inClient(client);
-      allow write: if canWrite(client);
+      allow write: if isAdmin();
+    }
+
+    match /clients/{client}/{collection}/{docId} {
+      allow read: if collection != 'meta' && canRead(client);
+      allow create: if collection != 'meta' && canCreate(client);
+      allow update: if collection != 'meta' && canUpdate(client);
+      allow delete: if collection != 'meta' && canDelete(client);
+
+      // trozos de los archivos (PDF, logos y fotos)
+      match /chunks/{part} {
+        allow read: if collection in ['files', 'assets'] && canRead(client);
+        allow create: if collection in ['files', 'assets'] && canCreate(client);
+        allow update: if collection in ['files', 'assets'] && canUpdate(client);
+        allow delete: if collection in ['files', 'assets'] && canDelete(client);
+      }
     }
 
     // Todo lo demás, cerrado.

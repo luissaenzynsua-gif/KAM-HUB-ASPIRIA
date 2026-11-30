@@ -99,7 +99,7 @@ body.is-cliente tr[onclick*="openPvEdit"]{cursor:default}
 .exp-opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:#fff;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
 .exp-opt:hover{border-color:var(--navy);background:#F8F9FB}.exp-opt b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:2px}.exp-opt .faint{display:block;font-size:12px;line-height:1.4}
 .exp-ic{flex:none;width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#fff;background:#1D7A46}
-.exp-ic.pdf{background:#C23B3B}
+.exp-ic.pdf{background:#C23B3B}.exp-ic.zip{background:#0D1B4B}
 .btn-google{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:#fff;font:inherit;font-size:14px;font-weight:600;color:#1f1f1f;cursor:pointer;transition:border-color .15s,background .15s}
 .btn-google:hover{border-color:var(--navy);background:#F8F9FB}.btn-google:disabled{opacity:.6;cursor:default}
 .login .hint{font-size:11.5px;color:var(--faint);margin-top:16px;text-align:center}
@@ -279,7 +279,14 @@ body.is-cliente .ops-only{display:none!important} /* avisos operativos internos 
 .asset .a-body{padding:11px 13px}
 .asset .a-name{font-weight:600;font-size:12.5px}
 .asset .a-meta{font-size:10px;color:var(--faint);margin-top:2px;text-transform:uppercase;letter-spacing:.12em;font-weight:600}
-.a-dl{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:var(--r-sm);background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--navy)}
+.asset .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px;background:#fff}
+.asset .thumb.has-img .thumb-t{display:none}
+.asset .a-act{display:flex;gap:12px;margin-top:8px}
+.asset .linkbtn,.linkbtn.danger{background:none;border:0;padding:0;font:inherit;font-size:12px;font-weight:600;color:var(--navy);text-decoration:underline;cursor:pointer}
+.linkbtn.danger{color:var(--rose-ink)}
+body.is-cliente .asset .a-act{display:none!important}
+.bk-prev:empty{display:none}.bk-prev img{max-height:110px;max-width:100%;margin:0 auto 10px;display:block;object-fit:contain}
+.a-dl{z-index:1;position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:var(--r-sm);background:rgba(255,255,255,.92);display:grid;place-items:center;color:var(--navy)}
 
 /* chat */
 .chat-wrap{display:flex;flex-direction:column;height:calc(100vh - 220px);max-height:660px}
@@ -658,7 +665,7 @@ const userClients=u=>u?Object.keys(CLIENTS).filter(id=>u.clients==="*"||(u.clien
 const canEnterClient=(u,id)=>!!CLIENTS[id]&&CLIENTS[id].on&&userClients(u).includes(id);
 /* ============ USUARIOS ============ */
 /* Usuarios autorizados. Sistema cerrado: solo entran los correos de esta lista con su clave.
-   Roles: admin (ve y gestiona todo) · kam (operador: su cartera + dashboard general) · cliente (solo lectura, vista consolidada).
+   Roles: admin (ve y gestiona todo) · kam (operador: solo su cartera, también en el servidor) · cliente (solo lectura, vista consolidada).
    Provisional hasta el backend (Sprint 3): la clave se valida en el navegador, no sustituye a Firebase Auth. */
 const USERS={
   "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*"},
@@ -1214,7 +1221,7 @@ function openSeasonDetail(n){const t=TEMPORADAS.find(x=>x.n===n);if(!t)return;co
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button><button class="btn btn-primary" onclick="closeModal();crmF={...CRM_DEF,tipo:'estac',temp:'${esc(t.n)}'};go('crm')">Gestionar en CRM</button></div>`;openModal();}
 let dashFilter={kam:"",brand:"",from:"",to:""};
 /* Un KAM solo ve su propia gestión: el filtro de KAM queda fijado a su usuario */
-const dashKam=()=>dashFilter.kam; // el Dashboard principal es general para todos los roles (programa completo)
+const dashKam=()=>seesAll()?dashFilter.kam:USER.kam; // admin y cliente: programa completo (con filtro por KAM) · KAM: solo su cartera
 function refreshDash(){dashFilter.kam=$("#dfKam")?$("#dfKam").value:"";dashFilter.brand=$("#dfBrand")?$("#dfBrand").value:"";dashFilter.from=$("#dfFrom")?$("#dfFrom").value:"";dashFilter.to=$("#dfTo")?$("#dfTo").value:"";$("#content").innerHTML=VIEWS.dashboard();}
 function resetDash(){dashFilter={kam:"",brand:"",from:"",to:""};$("#content").innerHTML=VIEWS.dashboard();}
 function ganttChart(promos){
@@ -1293,7 +1300,7 @@ VIEWS.dashboard=()=>{
   <!-- filtros -->
   <div class="card pad" style="margin-bottom:18px">
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
-      <div style="display:flex;flex-direction:column;gap:4px"><label class="f-label">KAM</label><select class="input" id="dfKam" onchange="refreshDash()"><option value="">Todos los KAM</option>${kamOpts.map(k=>`<option ${dashFilter.kam===k?'selected':''}>${k}</option>`).join("")}</select></div>
+      ${seesAll()?`<div style="display:flex;flex-direction:column;gap:4px"><label class="f-label">KAM</label><select class="input" id="dfKam" onchange="refreshDash()"><option value="">Todos los KAM</option>${kamOpts.map(k=>`<option ${dashFilter.kam===k?'selected':''}>${k}</option>`).join("")}</select></div>`:""}
       <div style="display:flex;flex-direction:column;gap:4px"><label class="f-label">Marca</label><select class="input" id="dfBrand" onchange="refreshDash()"><option value="">Todas las marcas</option>${baseBrands.map(b=>`<option ${dashFilter.brand===b.n?'selected':''}>${h(b.n)}</option>`).join("")}</select></div>
       <div style="display:flex;flex-direction:column;gap:4px"><label class="f-label">Desde</label><input class="input" type="date" id="dfFrom" value="${dashFilter.from}" onchange="refreshDash()"/></div>
       <div style="display:flex;flex-direction:column;gap:4px"><label class="f-label">Hasta</label><input class="input" type="date" id="dfTo" value="${dashFilter.to}" onchange="refreshDash()"/></div>
@@ -1962,7 +1969,7 @@ function crmFilterDesc(){const f=crmF,out=[];const v=CRM_VIEWS.find(x=>x[0]===f.
   if(f.q)out.push(`Búsqueda: «${f.q}»`);return out.join(" · ");}
 /* Menú de exportación común: todo botón «Exportar» abre esta ventana con sus opciones (call = código JS a ejecutar) */
 function exportMenu(title,note,opts){
-  const opt=([call,ic,t,d])=>`<button type="button" class="exp-opt" onclick="closeModal();${call}"><span class="exp-ic ${ic==="PDF"?"pdf":""}">${ic}</span><span><b>${t}</b><span class="faint">${d}</span></span></button>`;
+  const opt=([call,ic,t,d])=>`<button type="button" class="exp-opt" onclick="closeModal();${call}"><span class="exp-ic ${ic==="PDF"?"pdf":ic==="ZIP"?"zip":""}">${ic}</span><span><b>${t}</b><span class="faint">${d}</span></span></button>`;
   $("#modal").className="modal";
   $("#modal").innerHTML=modalHead(title)+`<div class="modal-body">${note?`<div class="faint" style="font-size:12.5px;margin-bottom:12px">${note}</div>`:""}${opts.map(opt).join("")}</div>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button></div>`;openModal();}
@@ -1975,14 +1982,16 @@ function openCrmExport(){const rows=crmRows();if(!rows.length)return toast("No h
 function openComExport(){exportMenu("Exportar comercios","",[
   ["exportMarcas()","XLS","Excel · Comercios (vista actual)","Una fila por comercio con los filtros y la búsqueda aplicados: PDV, códigos, convenio, programas e incentivos."],
   ["exportClientes()","XLS","Excel · Contactos","Contacto, cargo, celular, email, salud y convenio de cada comercio."],
-  ["exportConvenios()","XLS","Excel · Convenios","Convenio, comercio, contacto y vigencia."]]);}
+  ["exportConvenios()","XLS","Excel · Convenios","Convenio, comercio, contacto y vigencia."],
+  ["downloadConveniosZip()","ZIP","PDF · Convenios y adendas (ZIP)","Los PDF subidos de estos comercios, en un solo archivo."]]);}
 function openPvExport(){exportMenu("Exportar puntos de venta","Se exporta lo que ves en pantalla, con los filtros aplicados.",[
   ["exportPuntos()","XLS","Excel · Puntos de venta (vista actual)","Una fila por PDV: dirección, distrito, códigos POS, capacitador, promociones y MSI."]]);}
 function openPromoExport(){exportMenu("Exportar promociones","",[
   ["exportPromociones()","XLS","Excel · Promociones (todas)","Campañas e incentivos juntos: material, vigencia y puntos de venta."],
   ["exportCampanas()","XLS","Excel · Solo campañas","Nombre, promoción, incentivo, material y vigencia."],
   ["exportIncentivos()","XLS","Excel · Solo incentivos","Incentivo, vigencia, puntos de venta y T&C."]]);}
-function openConvExport(){exportMenu("Exportar convenios","",[
+function openConvExport(){exportMenu("Exportar convenios",seesAll()?"Incluye los convenios de todas las carteras.":"Incluye los convenios de tu cartera.",[
+  ["downloadConveniosZip()","ZIP","PDF · Convenios y adendas (ZIP)","Descarga en un solo archivo los PDF subidos, nombrados por comercio."],
   ["exportConvenios()","XLS","Excel · Convenios","Convenio, comercio, contacto, vigencia y estado del archivo."]]);}
 const JSPDF_URL="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",JSPDF_SRI="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk";
 const AUTOTABLE_URL="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js",AUTOTABLE_SRI="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3";
@@ -2210,7 +2219,7 @@ VIEWS.biblioteca=()=>{
   const tcol={Logo:"#0D1B4B",Foto:"#00796A","Gráfica":"#1C5CAB"};
   const convBrands=[...new Set(conv.map(c=>c.brand))].sort();
   return `<div class="row between page-h"><div><h2>Biblioteca</h2><p>Convenios que se depositan automáticamente al registrar un comercio, y un banco de logos y fotos por marca</p></div>
-  <div class="row gap8">${bibTab==='convenios'?`<button class="btn btn-ghost" onclick="openConvExport()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar</button>`:""}<button class="btn btn-primary" onclick="${bibTab==='convenios'?'openConvenioModal()':'openBankModal()'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>${bibTab==='convenios'?'Subir convenio':'Subir logo o foto'}</button></div></div>
+  <div class="row gap8">${`<button class="btn btn-ghost" onclick="${bibTab==='convenios'?'openConvExport()':'openBankExport()'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar</button>`}<button class="btn btn-primary" onclick="${bibTab==='convenios'?'openConvenioModal()':'openBankModal()'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>${bibTab==='convenios'?'Subir convenio':'Subir logo o foto'}</button></div></div>
   <div class="filterbar"><div class="seg"><button class="${bibTab==='convenios'?'on':''}" onclick="bibTab='convenios';go('biblioteca')">Convenios</button><button class="${bibTab==='banco'?'on':''}" onclick="bibTab='banco';go('biblioteca')">Banco de logos & fotos</button></div></div>
   ${bibTab==='convenios'?`
     <div class="filterbar" style="margin-top:0">
@@ -2219,8 +2228,19 @@ VIEWS.biblioteca=()=>{
       <span class="chip c-slate"><span class="d"></span>${conv.length} convenios</span>
     </div>
     <div class="card"><div class="tbl-wrap"><table class="table" style="min-width:620px"><thead><tr><th>Convenio</th><th>Marca</th><th>Contacto</th><th>Vigencia</th><th>Archivo</th><th></th></tr></thead>
-    <tbody id="convRows">${conv.length?conv.map(c=>`<tr data-brand="${esc(c.brand)}"><td><div class="t-brand"><div class="t-logo" style="width:30px;height:30px;font-size:9px;background:var(--navy)">${c.type}</div><span class="t-name">${h(c.name)}</span></div></td><td>${h(c.brand)}</td><td class="muted">${c.contact||"—"}</td><td class="tnum" style="font-size:12.5px">${fmtDate(c.vigencia)}</td><td>${c.file?'<span class="chip c-emerald">✓ Subido</span>':'<span class="chip c-rose">✕ Pendiente</span>'}</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${c.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Descargar</button></td></tr>`).join(""):emptyRow(6,"Sin convenios. Se depositan al registrar un comercio en Comercial o al adjuntarlos desde un contacto en CRM.")}</tbody></table></div></div>`
-  :`<div class="asset-grid">${bank.length?bank.map(a=>`<div class="asset"><div class="thumb" style="background:${tcol[a.kind]||'#0D1B4B'}">${a.type}<button class="a-dl" title="Descargar" onclick="event.stopPropagation();toast('Descargando ${esc(a.name)}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg></button></div><div class="a-body"><div class="a-name">${a.name}</div><div class="a-meta">${a.brand} · ${a.kind}</div></div></div>`).join(""):emptyState("Banco vacío","Sube logos y fotos por marca")}</div>`}`;
+    <tbody id="convRows">${conv.length?conv.map(c=>`<tr data-brand="${esc(c.brand)}"><td><div class="t-brand"><div class="t-logo" style="width:30px;height:30px;font-size:9px;background:var(--navy)">${c.type}</div><span class="t-name">${h(c.name)}</span></div></td><td>${h(c.brand)}</td><td class="muted">${c.contact||"—"}</td><td class="tnum" style="font-size:12.5px">${fmtDate(c.vigencia)}</td><td>${fileChip(c)}</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${c.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Descargar</button></td></tr>`).join(""):emptyRow(6,"Sin convenios. Se depositan al registrar un comercio en Comercial o al adjuntarlos desde un contacto en CRM.")}</tbody></table></div></div>`
+  :`<div class="filterbar" style="margin-top:0">
+      <input class="input" id="bkSearch" placeholder="Buscar archivo…" oninput="filterBank()" style="min-width:220px"/>
+      <select class="input" id="bkBrand" onchange="filterBank()"><option value="">Todas las marcas</option>${[...new Set(bank.map(a=>a.brand))].sort().map(b=>`<option>${h(b)}</option>`).join("")}</select>
+      <select class="input" id="bkKind" onchange="filterBank()"><option value="">Todos los tipos</option><option>Logo</option><option>Foto</option><option>Gráfica</option></select>
+      <span class="chip c-slate" id="bkCount"><span class="d"></span>${plural(bank.length,"archivo","archivos")}</span>
+    </div>
+    <div class="asset-grid" id="bkGrid">${bank.length?bank.map(a=>`<div class="asset" data-brand="${attr(a.brand)}" data-kind="${attr(a.kind)}" data-search="${attr(norm(a.name+" "+a.brand))}">
+      <div class="thumb" style="background:${tcol[a.kind]||'#0D1B4B'}">${a.file?`<img data-bk="${a.id}" alt="${attr(a.name)}"/>`:""}<span class="thumb-t">${h(a.type||"")}</span>
+        <button class="a-dl" title="Descargar" aria-label="Descargar ${attr(a.name)}" onclick="event.stopPropagation();downloadBank(${a.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg></button></div>
+      <div class="a-body"><div class="a-name">${h(a.name)}</div><div class="a-meta">${h(a.brand)} · ${h(a.kind)}</div>
+        ${a.file&&USE_FB&&!a.fileSrv?`<div style="margin-top:6px">${fileChip(a)}</div>`:!a.file?'<div style="margin-top:6px"><span class="chip c-rose">✕ Sin archivo</span></div>':""}
+        <div class="a-act"><button class="linkbtn" onclick="openBankModal(${a.id})">Editar</button><button class="linkbtn danger" onclick="deleteBank(${a.id})">Eliminar</button></div></div></div>`).join(""):emptyState("Banco vacío","Sube logos y fotos por marca")}</div>`}`;
 };
 function filterConvenios(){const q=($("#convSearch").value||"").toLowerCase();const b=$("#convBrand").value;
   document.querySelectorAll("#convRows tr").forEach(r=>{const ok=(!b||r.dataset.brand===b)&&(!q||r.textContent.toLowerCase().includes(q));r.style.display=ok?"":"none"});}
@@ -2449,7 +2469,7 @@ function openCommerceDetail(id){const b=COMMERCES.find(x=>x.id===id);if(!b)retur
     <div class="sub-h">Convenios (${ci.list.length})</div>
     ${ci.list.length?ci.list.map(cv=>`<div class="row between" style="padding:9px 0;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap">
       <div style="min-width:0"><div style="font-weight:600;font-size:13px">${h(cv.name)}</div><div class="faint tnum" style="font-size:11px;margin-top:2px">Vigencia: ${fmtDate(cv.vigencia)}${cv.file?` · ${h(cv.file)}`:""}</div></div>
-      <div class="row gap8">${cv.file?`<span class="chip c-emerald">✓ Subido</span><button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${cv.id})">Descargar</button>`
+      <div class="row gap8">${cv.file?`${fileChip(cv)}<button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${cv.id})">Descargar</button>`
         :`<span class="chip c-rose">✕ Pendiente</span><label class="btn btn-ghost btn-sm" style="cursor:pointer">Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${cv.id},this,${b.id})"/></label>`}</div></div>`).join("")
       :'<span class="faint" style="font-size:12.5px">Sin convenio registrado. Usa «Editar comercio» para registrarlo y adjuntarlo.</span>'}
     <div class="sub-h">Puntos de venta (${pts.filter(pdvActive).length} activos${pts.some(p=>!pdvActive(p))?` · ${pts.filter(p=>!pdvActive(p)).length} inactivos`:""})</div>
@@ -2472,14 +2492,18 @@ function convFileDrop(current,kind="conv"){const lbl=kind==="adenda"?"adFileLbl"
     <div class="fd-t" id="${lbl}">${current?`✓ ${h(current)}`:"Arrastra o elige un archivo"}</div><div class="fd-s">${current?"Elige otro archivo para reemplazarlo":"PDF · máx. 10 MB · se guarda en Biblioteca"}</div></label>`;}
 function onConvFile(f,kind="conv"){const r=readConvFile(f);if(!r)return;if(kind==="adenda")draftAdenda=r;else draftConvFile=r;
   const l=$(kind==="adenda"?"#adFileLbl":"#cvFileLbl");if(l){l.textContent="✓ "+r.name;l.nextElementSibling.textContent="Listo para guardar";}}
-/* Archivo real: nombre + URL de sesión, y el PDF se guarda en IndexedDB para que sobreviva a la recarga */
-function setConvFile(cv,r){cv.file=r.name;cv.fileUrl=r.url;if(r.blob)fileSave("cv:"+cv.id,r.blob);}
+/* Archivo real: nombre + URL de sesión; el PDF se sube al servidor (lo ven admin, cliente y el KAM de la cartera)
+   y queda una copia en IndexedDB de este navegador */
+function setConvFile(cv,r){cv.file=r.name;cv.fileUrl=r.url;if(r.blob){fileSave("cv:"+cv.id,r.blob);if(USE_FB){cv.fileSrv=false;fileUpload(cv,r.blob);}}}
 function attachConvFile(cvId,input,brandId){const r=readConvFile(input.files[0]);if(!r)return;const cv=CONVENIOS.find(x=>x.id===cvId);if(!cv)return;
   setConvFile(cv,r);toast("Archivo subido · "+r.name);persist();if(brandId)openCommerceDetail(brandId);if(state.view==="comercial")renderComList();if(state.view==="biblioteca")go("biblioteca");}
 async function downloadConvenio(id){const cv=CONVENIOS.find(x=>x.id===id);if(!cv)return;
-  if(!cv.fileUrl&&cv.file){const blob=await fileGet("cv:"+cv.id);if(blob)cv.fileUrl=URL.createObjectURL(blob);}
-  if(cv.fileUrl){const a=document.createElement("a");a.href=cv.fileUrl;a.download=cv.file||"convenio.pdf";a.click();return;}
-  toast(cv.file?`${cv.file} · archivo de demostración`:"Este convenio aún no tiene archivo subido");}
+  if(!cv.file)return toast("Este convenio aún no tiene archivo subido");
+  let blob=null;try{blob=await convBlob(cv);}catch(e){if(e.code==="permission-denied")return toast("No tienes acceso a este convenio: pertenece a otra cartera");}
+  if(blob)return saveBlob(blob,cv.file||"convenio.pdf");
+  toast(USE_FB?`${cv.file}: el PDF quedó en el navegador de quien lo subió y aún no está en el servidor. Se sincroniza cuando esa persona vuelva a entrar; también puedes subirlo de nuevo.`:`${cv.file} · archivo de demostración`);}
+/* Estado del archivo: subido al servidor, solo en un navegador, o pendiente */
+const fileChip=cv=>!cv.file?'<span class="chip c-rose">✕ Pendiente</span>':USE_FB&&!cv.fileSrv?`<span class="chip c-amber" ${tipAttr("PDF aún no sincronizado","Está solo en el navegador de quien lo subió. Se sube al servidor cuando esa persona vuelva a entrar.")}>⚠ Sin sincronizar</span>`:'<span class="chip c-emerald">✓ Subido</span>';
 const addMonths=(iso,n)=>{const d=new Date(iso+"T00:00:00Z");d.setUTCMonth(d.getUTCMonth()+n);d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);};
 /* Un convenio dura como máximo 1 año (lo común: 3 meses) */
 function convPeriodError(desde,hasta){if(!desde||!hasta)return "Ingresa el inicio y el fin de la vigencia del convenio";if(hasta<desde)return "La vigencia termina antes de empezar";
@@ -3114,16 +3138,72 @@ function createConvenio(){clearAllErr();const brand=$("#cv_brand").value;if(!bra
     INTERACTIONS.push({...stampBy(),id:uid(),dealId:rd.id,contactId:rd.contactId||null,contactName:ct?ct.name:brand,brand,tipo:"Acuerdo",t:`Convenio renovado hasta ${fmtDate(hasta)} (subido desde la Biblioteca)`,fecha:todayISO(),next:"",etapa:"Renovado"});settlePending(rd.id);}
   closeModal();
   toast((draftConvFile?"Convenio subido a la Biblioteca":"Convenio registrado · falta subir el archivo")+(rd?" · renovación cerrada en el CRM":""));go("biblioteca");}
-function openBankModal(){const brands=mine(COMMERCES);
+/* --- Banco de logos y fotos: archivo real, compartido en vivo (mismas reglas de acceso que los convenios) --- */
+let draftBank=null;
+const BANK_TYPES={"image/png":"PNG","image/jpeg":"JPG","image/webp":"WEBP","image/svg+xml":"SVG"};
+function readBankFile(f){if(!f)return null;const ext=(f.name.split(".").pop()||"").toLowerCase();
+  const T=BANK_TYPES[f.type]||{png:"PNG",jpg:"JPG",jpeg:"JPG",webp:"WEBP",svg:"SVG"}[ext];
+  if(!T){toast("Formatos admitidos: SVG, PNG, JPG o WEBP");return null;}
+  if(f.size>5*1024*1024){toast("La imagen supera 5 MB");return null;}
+  return {name:f.name,url:URL.createObjectURL(f),blob:f,type:T};}
+function onBankFile(f){const r=readBankFile(f);if(!r)return;draftBank=r;modalDirty=true;
+  $("#bkPrev").innerHTML=`<img src="${r.url}" alt=""/>`;$("#bkFileLbl").textContent="✓ "+r.name;$("#bkFileLbl").nextElementSibling.textContent="Listo para guardar";
+  if(!$("#bk_name").value.trim())$("#bk_name").value=r.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ");}
+function openBankModal(editId){const a=editId?BANK.find(x=>x.id===editId):null;if(editId&&!a)return;draftBank=null;
+  const brands=mine(COMMERCES).slice().sort((x,y)=>x.n.localeCompare(y.n));
   $("#modal").className="modal";
-  $("#modal").innerHTML=modalHead("Subir logo o foto")+`<div class="modal-body">
-    <div class="field-row"><div class="field"><label>Comercio</label><select id="bk_brand">${brands.map(b=>`<option>${h(b.n)}</option>`).join("")}</select></div><div class="field"><label>Tipo</label><select id="bk_kind"><option>Logo</option><option>Foto</option><option>Gráfica</option></select></div></div>
-    <div class="field"><label>Nombre</label><input id="bk_name" placeholder="Ej. Logo vectorizado"/></div>
-    <label class="field" style="display:block"><span style="display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">Archivo</span>
-      <div class="filedrop"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><div class="fd-t">Arrastra o elige un archivo</div><div class="fd-s">SVG · PNG · JPG</div></div></label>
-  </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createBank()">Guardar archivo</button></div>`;openModal();
-}
-function createBank(){const brand=$("#bk_brand").value;const kind=$("#bk_kind").value;BANK.push({id:Date.now(),name:$("#bk_name").value||`${kind} ${brand}`,brand,type:kind==="Logo"?"SVG":"PNG",kind});closeModal();toast("Archivo subido al banco");go("biblioteca");}
+  $("#modal").innerHTML=modalHead(a?`Editar archivo · ${h(a.name)}`:"Subir logo o foto")+`<div class="modal-body">
+    <div class="field-row"><div class="field"><label>Comercio *</label><select id="bk_brand"><option value="">Elige el comercio…</option>${brands.map(b=>`<option ${a&&a.brand===b.n?"selected":""}>${h(b.n)}</option>`).join("")}</select></div>
+      <div class="field"><label>Tipo</label><select id="bk_kind">${["Logo","Foto","Gráfica"].map(k=>`<option ${a&&a.kind===k?"selected":""}>${k}</option>`).join("")}</select></div></div>
+    <div class="field"><label>Nombre *</label><input id="bk_name" value="${a?h(a.name):""}" placeholder="Ej. Logo vectorizado"/></div>
+    <div class="field"><label>Archivo${a?"":" *"}</label>
+      <label class="filedrop" style="display:block" ondragover="event.preventDefault();this.style.borderColor='var(--teal)'" ondragleave="this.style.borderColor=''" ondrop="event.preventDefault();this.style.borderColor='';onBankFile(event.dataTransfer.files[0])">
+        <input type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" hidden onchange="onBankFile(this.files[0])"/>
+        <div id="bkPrev" class="bk-prev">${a&&a.file?`<img data-bk="${a.id}" alt=""/>`:""}</div>
+        <div class="fd-t" id="bkFileLbl">${a&&a.file?"✓ "+h(a.file):"Arrastra o elige un archivo"}</div><div class="fd-s">${a&&a.file?"Elige otro archivo para reemplazarlo":"SVG · PNG · JPG · WEBP · máx. 5 MB"}</div></label></div>
+  </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createBank(${a?a.id:0})">${a?"Guardar cambios":"Guardar archivo"}</button></div>`;
+  openModal();if(a)loadBankThumbs();}
+function setBankFile(a,r){a.file=r.name;a.type=r.type;a.fileV=Date.now();a.fileUrl=r.url;_thumbs.delete(a.id);
+  fileSave(FK.bank.key(a),r.blob);if(USE_FB){a.fileSrv=false;fileUpload(a,r.blob,false,FK.bank);}}
+function createBank(editId){clearAllErr();const brand=$("#bk_brand").value,kind=$("#bk_kind").value,name=$("#bk_name").value.trim();
+  if(!brand)return fieldErr("#bk_brand","Elige el comercio");if(!name)return fieldErr("#bk_name","Ponle un nombre al archivo");
+  if(!editId&&!draftBank)return toast("Elige el archivo de imagen");
+  const b=COMMERCES.find(x=>x.n===brand);let a=editId?BANK.find(x=>x.id===editId):null;
+  if(a)Object.assign(a,{brand,kind,name,kam:b?b.kam:a.kam});else{a={id:uid(),brand,kind,name,kam:b?b.kam:null,type:""};BANK.push(a);}
+  if(draftBank)setBankFile(a,draftBank);draftBank=null;
+  closeModal();persist();go("biblioteca");toast(editId?"Archivo actualizado":"Archivo subido al banco");}
+function deleteBank(id){const a=BANK.find(x=>x.id===id);if(!a)return;
+  confirmBox({title:`Eliminar «${h(a.name)}»`,msg:`Se borra del banco de ${h(a.brand)} para todos los usuarios. No se puede deshacer.`,ok:"Eliminar",danger:true,
+    onOk:()=>{BANK=BANK.filter(x=>x.id!==id);_thumbs.delete(id);persist();go("biblioteca");toast("Archivo eliminado");}});}
+const bankFileName=a=>a.file||`${a.name}.${(a.type||"png").toLowerCase()}`;
+async function downloadBank(id){const a=BANK.find(x=>x.id===id);if(!a)return;if(!a.file)return toast("Este registro no tiene archivo: usa «Editar» para subirlo");
+  let b=null;try{b=await recBlob(a,FK.bank);}catch(e){if(e.code==="permission-denied")return toast("No tienes acceso a este archivo: pertenece a otra cartera");}
+  if(b)return saveBlob(b,bankFileName(a));
+  toast("El archivo aún no está en el servidor: se sincroniza cuando quien lo subió vuelva a entrar");}
+/* Miniaturas: se cargan después de pintar (copia local primero; del servidor solo la primera vez en cada navegador) */
+const _thumbs=new Map();
+function loadBankThumbs(){document.querySelectorAll("img[data-bk]").forEach(async img=>{const id=+img.dataset.bk,a=BANK.find(x=>x.id===id);if(!a)return;
+  const k=id+":"+(a.fileV||0);let u=_thumbs.get(id);
+  if(!u||u.k!==k){let b=null;try{b=await recBlob(a,FK.bank);}catch(e){}if(!b)return img.remove();
+    if(a.type==="SVG"&&b.type!=="image/svg+xml")b=new Blob([b],{type:"image/svg+xml"}); // un SVG sin tipo no se dibuja
+    if(u)URL.revokeObjectURL(u.url);u={k,url:URL.createObjectURL(b)};_thumbs.set(id,u);}
+  img.src=u.url;const t=img.closest(".thumb");if(t)t.classList.add("has-img");});}
+function filterBank(){const q=norm($("#bkSearch").value||""),br=$("#bkBrand").value,k=$("#bkKind").value;let n=0;
+  document.querySelectorAll("#bkGrid .asset").forEach(el=>{const ok=(!br||el.dataset.brand===br)&&(!k||el.dataset.kind===k)&&(!q||el.dataset.search.includes(q));el.style.display=ok?"":"none";if(ok)n++;});
+  $("#bkCount").innerHTML=`<span class="d"></span>${plural(n,"archivo","archivos")}`;}
+function openBankExport(){exportMenu("Exportar banco de logos y fotos",seesAll()?"Incluye los archivos de todas las carteras.":"Incluye los archivos de tu cartera.",[
+  ["downloadBankZip()","ZIP","Logos y fotos (ZIP)","Todos los archivos del banco en un solo ZIP, con una carpeta por comercio."]]);}
+async function downloadBankZip(){const list=mine(BANK.map(a=>({a,kam:(COMMERCES.find(b=>b.n===a.brand)||{}).kam}))).map(x=>x.a).filter(a=>a.file);
+  if(!list.length)return toast("No hay archivos en el banco para descargar");
+  const safe=x=>String(x).replace(/[\\/:*?"<>|]+/g,"_"),files=[],used=new Set();let miss=0;
+  for(let i=0;i<list.length;i++){const a=list[i];toast(`Preparando archivo ${i+1} de ${list.length}…`);
+    let b=null;try{b=await recBlob(a,FK.bank);}catch(e){}if(!b){miss++;continue;}
+    const nm=`${safe(a.brand)}/${safe(bankFileName(a))}`,dot=nm.lastIndexOf(".");let k=nm,j=2;
+    while(used.has(k.toLowerCase()))k=dot>nm.lastIndexOf("/")?`${nm.slice(0,dot)} (${j++})${nm.slice(dot)}`:`${nm} (${j++})`;used.add(k.toLowerCase());
+    files.push({name:k,data:new Uint8Array(await b.arrayBuffer())});}
+  if(!files.length)return toast("Ninguno de estos archivos está disponible todavía en el servidor");
+  saveBlob(zipStore(files),`banco_${CLIENT}_${todayISO()}.zip`);
+  toast(`${plural(files.length,"archivo descargado","archivos descargados")}${miss?` · ${miss} aún sin archivo en el servidor`:""}`);}
 
 /* --- admin: results / portfolio --- */
 function openResultsModal(){
@@ -3380,6 +3460,7 @@ function goNow(view){if(!VIEWS[view]||!canView(view))view="dashboard";state.view
   if(view==="comercial")renderComList();
   if(view==="crm")renderCrm();
   if(view==="puntos"){pvEdit=null;renderPv();}
+  if(view==="biblioteca"&&bibTab==="banco")loadBankThumbs();
 }
 const state={view:"dashboard"};
 document.addEventListener("click",e=>{const nav=e.target.closest("[data-view]");if(nav&&USER)go(nav.dataset.view)});
@@ -3441,7 +3522,8 @@ let _draftT=null;
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("#kh-confirm")){closeConfirm();return;}if($("#overlay").classList.contains("open"))askClose();});
 $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")askClose()});
 /* ============ PERSISTENCIA ============
-   Capa store sobre localStorage (datos) + IndexedDB (PDF de convenios y adendas). En el Sprint 3 se reemplaza por el backend.
+   Con Firebase: datos en Firestore (en vivo, compartidos) y PDF de convenios y adendas en Firestore por trozos (ver «PDF en el servidor»).
+   Sin Firebase (demo): localStorage (datos) + IndexedDB (PDF).
    Se guarda automáticamente después de cada interacción y al salir de la página. */
 const storeKey=()=>`kamhub:data:v3:${CLIENT}`; // un almacén por cliente
 function snapshot(){return {COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE,_uid,_tver:TEMPORADAS_VER,_demo:DEMO_DATA,_dateBase:todayISO()};}
@@ -3480,15 +3562,16 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
   DEMO_DATA=false;Object.values(SYNC_COLS).forEach(([,set])=>set([]));
   RESULTS={updatedBy:"—",updated:"—",metrics:[]};PORTFOLIO={activos:0,inactivos:0,proceso:0};GEO={provincias:[],distritos:[]};
   return new Promise((ok,ko)=>{const names=Object.keys(SYNC_COLS);let pending=names.length+1,failed=false;
-    const done=()=>{if(--pending===0&&!failed){_fbReady=true;ok();if(canWriteData())fbPersist();}}; // fbPersist crea la configuración la primera vez
+    const done=()=>{if(--pending===0&&!failed){_fbReady=true;ok();if(canWriteData()){fbPersist();fileMigrate();}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
     const fail=e=>{if(failed)return;failed=true;fbStop();ko(e);};
     names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();let first=true;
-      _fbSubs.push(fbClient().collection(n.toLowerCase()).onSnapshot(snap=>{if(CLIENT!==cid)return;let changed=false;const arr=get().slice();
+      const col=fbClient().collection(n.toLowerCase()),q=isKamUser()?col.where("kam","==",USER.kam):col;
+      _fbSubs.push(q.onSnapshot(snap=>{if(CLIENT!==cid)return;let changed=false;const arr=get().slice();
         snap.docChanges().forEach(ch=>{const id=ch.doc.id,i=arr.findIndex(x=>x&&String(x.id)===id);
           if(ch.type==="removed"){_fbCache[n].delete(id);if(i>=0){arr.splice(i,1);changed=true;}return;}
           const j=(ch.doc.data()||{}).d;if(typeof j!=="string")return;if(i>=0&&_fbCache[n].get(id)===j)return;_fbCache[n].set(id,j);
           let o;try{o=JSON.parse(j);}catch(e){return;}
-          if(i>=0){if(JSON.stringify(arr[i],STORE_REP)!==j){if(arr[i].fileUrl)o.fileUrl=arr[i].fileUrl;arr[i]=o;changed=true;}}else{arr.push(o);changed=true;}});
+          if(i>=0){if(JSON.stringify(arr[i],STORE_REP)!==j){if(arr[i].fileUrl&&arr[i].file===o.file&&arr[i].fileV===o.fileV&&!o.fileSrv===!arr[i].fileSrv)o.fileUrl=arr[i].fileUrl;arr[i]=o;changed=true;}}else{arr.push(o);changed=true;}});
         set(arr);if(first){first=false;done();}else if(changed)remoteRefresh();},
         e=>{console.error(n,e);if(first){first=false;fail(e);}else toast("Se perdió la sincronización con el servidor: recarga la página");}));});
     let cfgFirst=true;
@@ -3496,12 +3579,28 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
       if(typeof j==="string"&&j!==_fbCfg){_fbCfg=j;try{applyCfg(JSON.parse(j));}catch(e){}if(!cfgFirst)remoteRefresh();}
       if(cfgFirst){cfgFirst=false;done();}},e=>{console.error("config",e);if(cfgFirst){cfgFirst=false;fail(e);}}));});}
 const canWriteData=()=>!!USER&&USER.role!=="cliente";
+const isKamUser=()=>!!USER&&USER.role==="kam";
+/* Dueño de cada registro (campo kam en Firestore): las reglas solo dejan a cada KAM leer, crear, editar y borrar lo suyo */
+const kamByBrand=b=>{const c=COMMERCES.find(x=>x.n===b);if(c&&c.kam)return c.kam;const d=DEALS.find(x=>x.brand===b&&x.kam);return d?d.kam:null;};
+function ownerKam(n,o){switch(n){
+  case "COMMERCES":return o.kam||null;
+  case "DEALS":return dealKam(o)||null;
+  case "PUNTOS":{const b=COMMERCES.find(x=>x.id===o.brandId);return (b&&b.kam)||kamByBrand(o.brand)||o.kam||null;}
+  case "INTERACTIONS":{const d=o.dealId&&DEALS.find(x=>x.id===o.dealId);return (d&&dealKam(d))||kamByBrand(o.brand)||o.kam||null;}
+  case "TASKS":return o.kam||null;
+  default:return kamByBrand(o.brand)||o.kam||null;}}
 function fbPersist(){if(!_fbReady||!CLIENT||!fbDb||!canWriteData())return;const ops=[],by=USER.em,ts=firebase.firestore.FieldValue.serverTimestamp();
+  const kamU=isKamUser()?USER.kam:null;
   Object.entries(SYNC_COLS).forEach(([n,[get]])=>{const cache=_fbCache[n],col=fbClient().collection(n.toLowerCase()),seen=new Set();
     get().forEach(o=>{if(!o||typeof o!=="object")return;if(o.id==null)o.id=uid();const id=String(o.id);if(seen.has(id))return;seen.add(id);
-      const j=JSON.stringify(o,STORE_REP);if(cache.get(id)!==j){cache.set(id,j);ops.push(b=>b.set(col.doc(id),{d:j,kam:o.kam||null,by,ts}));}});
-    [...cache.keys()].forEach(id=>{if(!seen.has(id)){cache.delete(id);ops.push(b=>b.delete(col.doc(id)));}});});
-  const cj=JSON.stringify(cfgSnapshot());if(cj!==_fbCfg){_fbCfg=cj;ops.push(b=>b.set(fbClient().collection("meta").doc("config"),{d:cj,by,ts}));}
+      const k=ownerKam(n,o)||kamU;if((o.kam||null)!==k)o.kam=k;
+      if(kamU&&o.kam!==kamU)return; // un KAM no escribe registros de otra cartera (el servidor lo rechazaría)
+      const j=JSON.stringify(o,STORE_REP),prev=cache.get(id);if(prev!==j){cache.set(id,j);ops.push(b=>b.set(col.doc(id),{d:j,kam:o.kam||null,by,ts}));
+        // el admin reasignó la cartera: el archivo pasa al nuevo KAM
+        const K=n==="CONVENIOS"?FK.conv:n==="BANK"?FK.bank:null;if(K&&prev&&o.fileSrv){let pk=null;try{pk=JSON.parse(prev).kam||null;}catch(e){}if(pk!==(o.kam||null))fileRekam(id,K,o.kam||null);}}});
+    [...cache.keys()].forEach(id=>{if(!seen.has(id)){cache.delete(id);ops.push(b=>b.delete(col.doc(id)));if(n==="CONVENIOS")fileRemoteDelete(id,FK.conv);if(n==="BANK")fileRemoteDelete(id,FK.bank);}});});
+  const cj=JSON.stringify(cfgSnapshot());if(cj!==_fbCfg&&isAdmin()){ // la configuración del programa solo la cambia un administrador
+_fbCfg=cj;ops.push(b=>b.set(fbClient().collection("meta").doc("config"),{d:cj,by,ts}));}
   for(let i=0;i<ops.length;i+=400){const b=fbDb.batch();ops.slice(i,i+400).forEach(f=>f(b));
     b.commit().catch(e=>{console.error("guardar",e);if(!_fbWarned){_fbWarned=true;toast("No se pudieron guardar cambios en el servidor ("+(e.code||e.message)+")");}});}}
 /* Cambios de otro usuario: se repinta la vista sin interrumpir (espera a que se cierre el formulario o se termine de escribir) */
@@ -3515,11 +3614,81 @@ function idb(){return new Promise((ok,ko)=>{const r=indexedDB.open("kamhub-files
 const fileKey=k=>`${CLIENT}:${k}`;
 async function fileSave(key,blob){try{const db=await idb();db.transaction("files","readwrite").objectStore("files").put(blob,fileKey(key));}catch(e){}}
 async function fileGet(key){try{const db=await idb();return await new Promise(ok=>{const q=db.transaction("files").objectStore("files").get(fileKey(key));q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null);});}catch(e){return null;}}
+/* ---- PDF en el servidor (Firestore, plan gratuito Spark) ----
+   Firebase Storage exige el plan Blaze; por eso cada PDF se guarda en Firestore partido en trozos de ~900 KB
+   (un documento admite hasta 1 MiB): clients/{cliente}/files/{idConvenio} (nombre, tamaño, n° de trozos) y .../chunks/{i} (bytes).
+   Las reglas dejan leerlos al admin, al cliente y al KAM dueño del comercio (campo kam del convenio, que fbPersist mantiene al día).
+   IndexedDB queda como copia local: sirve sin conexión y para subir lo que se guardó antes de existir esta capa. */
+const FILE_CHUNK=900*1024,FILE_MAX_CHUNKS=Math.ceil(10*1024*1024/FILE_CHUNK);
+/* Tipos de archivo: colección en Firestore, lista de registros, clave local y orden de lectura.
+   · conv: PDF de convenios y adendas (CONVENIOS) · el servidor primero: es la versión vigente para todos.
+   · bank: logos y fotos (BANK) · la copia local primero: su clave lleva la versión (fileV), así nunca queda vieja. */
+const FK={
+  conv:{col:"files",list:()=>CONVENIOS,key:r=>"cv:"+r.id,localFirst:false,what:"el PDF",mime:"application/pdf"},
+  bank:{col:"assets",list:()=>BANK,key:r=>`bk:${r.id}:${r.fileV||0}`,localFirst:true,what:"el archivo",mime:""}};
+const fileDoc=(id,K=FK.conv)=>fbClient().collection(K.col).doc(String(id));
+const _upl=new Map(); // subidas en curso (colección:id → promesa)
+function fileUpload(rec,blob,quiet,K=FK.conv){if(!USE_FB||!fbDb||!CLIENT||!canWriteData())return Promise.resolve(false);const id=String(rec.id),uk=K.col+":"+id;
+  const p=(async()=>{const u8=new Uint8Array(await blob.arrayBuffer()),n=Math.max(1,Math.ceil(u8.length/FILE_CHUNK)),ref=fileDoc(id,K);
+    const kam=ownerKam(K===FK.conv?"CONVENIOS":"BANK",rec)||(isKamUser()?USER.kam:null);rec.kam=kam;
+    await Promise.all(Array.from({length:n},(_,i)=>ref.collection("chunks").doc(String(i)).set({kam,b:firebase.firestore.Blob.fromUint8Array(u8.subarray(i*FILE_CHUNK,(i+1)*FILE_CHUNK))})));
+    await ref.set({kam,name:rec.file||"archivo",type:blob.type||K.mime||"",size:u8.length,n,v:rec.fileV||0,by:USER.em,ts:firebase.firestore.FieldValue.serverTimestamp()});
+    for(let i=n;i<FILE_MAX_CHUNKS;i++)ref.collection("chunks").doc(String(i)).delete().catch(()=>{}); // restos de una versión anterior más larga
+    const c=K.list().find(x=>String(x.id)===id)||rec;c.fileSrv=true;persist();
+    if(state.view==="biblioteca"&&!$("#overlay").classList.contains("open"))go("biblioteca");return true;})();
+  _upl.set(uk,p);
+  return p.catch(e=>{console.error("subir archivo",e);if(!quiet)toast(`No se pudo guardar ${K.what} en el servidor (${e.code||e.message}). Queda en este navegador y se reintenta al volver a entrar.`);return false;})
+    .finally(()=>_upl.delete(uk));}
+async function fileFetch(rec,K=FK.conv){const ref=fileDoc(rec.id,K),m=await ref.get();if(!m.exists)return null;const d=m.data()||{};
+  const parts=await Promise.all(Array.from({length:d.n||0},(_,i)=>ref.collection("chunks").doc(String(i)).get().then(s=>{if(!s.exists)throw new Error("Archivo incompleto en el servidor");return s.data().b.toUint8Array();})));
+  return new Blob(parts,{type:d.type||K.mime||rec.mime||""});}
+/* El archivo de un registro, desde donde esté disponible (servidor, sesión o copia local) */
+async function recBlob(rec,K=FK.conv){const id=String(rec.id),uk=K.col+":"+id;if(_upl.has(uk))await _upl.get(uk).catch(()=>{});
+  const local=async()=>{if(rec.fileUrl){try{return await (await fetch(rec.fileUrl)).blob();}catch(e){}}return await fileGet(K.key(rec));};
+  if(K.localFirst){const l=await local();if(l)return l;}
+  if(USE_FB&&fbDb&&rec.fileSrv){try{const b=await fileFetch(rec,K);if(b){if(K.localFirst)fileSave(K.key(rec),b);return b;}}catch(e){if(e.code==="permission-denied")throw e;console.error("leer archivo",e);}}
+  if(K.localFirst)return null;
+  const loc=await local();if(loc&&USE_FB&&!rec.fileSrv&&canWriteData())fileUpload(rec,loc,true,K);return loc;}
+const convBlob=cv=>recBlob(cv,FK.conv);
+/* Al entrar: sube al servidor los archivos que este navegador tiene y el servidor todavía no */
+async function fileMigrate(){const cid=CLIENT;let n=0;
+  for(const K of Object.values(FK))for(const r of K.list().filter(x=>x&&x.file&&!x.fileSrv&&(!isKamUser()||x.kam===USER.kam))){if(CLIENT!==cid)return;const b=await fileGet(K.key(r));if(b&&await fileUpload(r,b,true,K))n++;}
+  if(n)toast(`${plural(n,"archivo sincronizado","archivos sincronizados")} con el servidor`);}
+/* Al borrar un registro se borra su archivo (sin leerlo antes: el registro ya no existe para validar el acceso) */
+/* Cambio de cartera (solo admin): el archivo y sus trozos pasan al nuevo KAM */
+async function fileRekam(id,K,kam){if(!isAdmin())return;try{const ref=fileDoc(id,K),m=await ref.get();if(!m.exists)return;const n=(m.data()||{}).n||0;
+  await Promise.all([ref.update({kam}),...Array.from({length:n},(_,i)=>ref.collection("chunks").doc(String(i)).update({kam}))]);}catch(e){console.error("cartera del archivo",e);}}
+function fileRemoteDelete(id,K=FK.conv){if(!fbDb||!CLIENT)return;const ref=fileDoc(id,K);
+  for(let i=0;i<FILE_MAX_CHUNKS;i++)ref.collection("chunks").doc(String(i)).delete().catch(()=>{});ref.delete().catch(e=>console.error("borrar archivo",e));}
+function saveBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);}
+/* ZIP sin compresión (los PDF ya vienen comprimidos): evita cargar una librería externa */
+const _crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+const crc32=u8=>{let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=_crcT[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+function zipStore(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0,cdSize=0;const D=new Date(),dt=((D.getFullYear()-1980)<<9)|((D.getMonth()+1)<<5)|D.getDate(),tm=(D.getHours()<<11)|(D.getMinutes()<<5)|(D.getSeconds()>>1);
+  files.forEach(f=>{const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const lh=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,tm,2],[12,dt,2],[14,crc,4],[18,sz,4],[22,sz,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,w])=>w===4?lh.setUint32(o,v,true):lh.setUint16(o,v,true));
+    parts.push(lh.buffer,nm,f.data);
+    const ch=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,tm,2],[14,dt,2],[16,crc,4],[20,sz,4],[24,sz,4],[28,nm.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,w])=>w===4?ch.setUint32(o,v,true):ch.setUint16(o,v,true));
+    cd.push(ch.buffer,nm);cdSize+=46+nm.length;off+=30+nm.length+sz;});
+  const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cd,end.buffer],{type:"application/zip"});}
+/* Descarga en un ZIP los PDF de los convenios y adendas que el usuario puede ver (admin y cliente: todos; KAM: su cartera) */
+async function downloadConveniosZip(){const list=mine(CONVENIOS.map(c=>({c,kam:(COMMERCES.find(b=>b.n===c.brand)||{}).kam}))).map(x=>x.c).filter(c=>c.file);
+  if(!list.length)return toast("No hay convenios con PDF para descargar");
+  const files=[],used=new Set();let miss=0;
+  for(let i=0;i<list.length;i++){const cv=list[i];toast(`Preparando PDF ${i+1} de ${list.length}…`);
+    let b=null;try{b=await convBlob(cv);}catch(e){}if(!b){miss++;continue;}
+    let nm=`${cv.brand} - ${cv.file}`.replace(/[\\/:*?"<>|]+/g,"_");if(!/\.pdf$/i.test(nm))nm+=".pdf";
+    let k=nm,j=2;while(used.has(k.toLowerCase()))k=nm.replace(/\.pdf$/i,` (${j++}).pdf`);used.add(k.toLowerCase());
+    files.push({name:k,data:new Uint8Array(await b.arrayBuffer())});}
+  if(!files.length)return toast("Ninguno de estos PDF está disponible todavía en el servidor");
+  saveBlob(zipStore(files),`convenios_${CLIENT}_${todayISO()}.zip`);
+  toast(`${plural(files.length,"PDF descargado","PDF descargados")}${miss?` · ${miss} aún sin PDF en el servidor`:""}`);}
 async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=await idb();const st=db.transaction("files","readwrite").objectStore("files");
   st.openCursor().onsuccess=e=>{const cur=e.target.result;if(!cur)return;if(String(cur.key).startsWith(pre))cur.delete();cur.continue();};}catch(e){}}
 /* Cliente: solo lectura. Envuelve las funciones que crean o modifican datos para que no actúen con ese rol,
    aunque se invoquen desde la consola, un atajo o un botón que el CSS no haya ocultado. */
-const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage"];
+const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","deleteBank","createBank","onBankFile","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
 try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
 if(USE_FB){$("#gLogin").hidden=loginMode!=="operador";$("#pwLogin").hidden=loginMode!=="cliente";fbInitAuth();}

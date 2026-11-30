@@ -27,8 +27,8 @@ El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores)
 | Usuario | Pestaña | Rol | Clientes | Qué ve |
 |---|---|---|---|---|
 | `luis.saenz@aspiriateam.com` · `stefano.agurto@aspiriateam.com` | Operador | Admin | Todos | Todo, consolidado, y gestiona todo (panel Admin incluido) |
-| `francisco.huamantinco@aspiriateam.com` (Ayacucho) | Operador | KAM | Tarjeta SIP | Su cartera (Mi día, CRM, campañas…) + dashboard general |
-| `oscar.cano@aspiriateam.com` (Juliaca) | Operador | KAM | Tarjeta SIP | Su cartera (Mi día, CRM, campañas…) + dashboard general |
+| `francisco.huamantinco@aspiriateam.com` (Ayacucho) | Operador | KAM | Tarjeta SIP | Solo su cartera: Mi día, CRM, campañas, PDV, Biblioteca, dashboards y exportables |
+| `oscar.cano@aspiriateam.com` (Juliaca) | Operador | KAM | Tarjeta SIP | Solo su cartera: Mi día, CRM, campañas, PDV, Biblioteca, dashboards y exportables |
 
 Pestaña **Cliente**: el cliente escribe solo su **usuario** (ej. `gestionsip`) y la app completa `@aspiriateam.com`. Usuario actual: `gestionsip` → `gestionsip@aspiriateam.com` (Tarjeta SIP, solo lectura). Para crear otro: (1) agregarlo a `USERS` con `role:"cliente"` y su lista `clients`, y publicar; (2) crearlo en la consola de Firebase → Authentication → Usuarios → Agregar usuario (usuario@aspiriateam.com + contraseña); (3) que un administrador entre una vez. Si olvida la contraseña, se restablece desde la consola (el buzón no existe).
 
@@ -44,11 +44,12 @@ La instancia arranca **vacía** (`DEMO_MODE=false` en `index.html`): sin comerci
 - Los capacitadores se agregan en **Panel Admin**.
 - Para una instancia de demostración, poner `DEMO_MODE=true`: vuelven los datos inventados y el botón «Restaurar datos demo».
 - Los datos se guardan en **Firestore** (proyecto `kam-hub-d7c9a`) y se sincronizan en vivo entre dispositivos y usuarios. Con mala señal se sigue trabajando y se sincroniza al volver la conexión.
-- Los PDF de convenios y adendas todavía se guardan solo en el navegador que los subió (Firebase Storage pendiente: requiere el plan Blaze).
+- Los PDF de convenios y adendas y los logos y fotos del banco se guardan en **Firestore** partidos en trozos de ~900 KB (`clients/{cliente}/files/{idConvenio}` y `clients/{cliente}/assets/{idArchivo}`, cada uno con `chunks/{i}`), así no hace falta Firebase Storage ni el plan Blaze. Los descargan el admin y el cliente (todos) y cada KAM (solo su cartera); los KAM y admin suben, editan y eliminan logos y fotos; las reglas lo exigen en el servidor. Los PDF que un navegador tenía guardados de antes se suben solos cuando esa persona vuelve a entrar.
+- Capacidad del plan gratuito (Spark): 1 GiB guardado en total y 10 GiB de descarga al mes. Con PDF de 1–2 MB alcanza para cientos de convenios; con el máximo de 10 MB, unos 80.
 
 ## Firebase
 
 - `index.html` trae la configuración web (`FIREBASE_CONFIG`); no es secreta, la seguridad la dan las reglas.
 - **Reglas:** `firestore.rules` — pegarlas en la consola → Firestore Database → Reglas → Publicar. Cada usuario solo lee y escribe los clientes de su perfil (`users/{correo}`); el rol cliente es solo lectura; operadores solo con Google verificado y contraseña solo para el rol cliente; los administradores de ASPIRIA están fijos en las reglas.
 - Estructura: `clients/{cliente}/{colección}/{id}` (un documento por registro, campo `d` con el JSON), `clients/{cliente}/meta/config` y `users/{correo}`.
-- Pendiente: el filtro por cartera de cada KAM se aplica en la app; en el servidor el límite es el cliente.
+- Cartera en el servidor: cada documento lleva su KAM dueño (campo `kam`). Las reglas solo dejan a cada KAM leer, crear, editar y borrar lo suyo (datos, PDF, logos y fotos); admin y cliente ven todo. Tras publicar estas reglas, un administrador debe entrar una vez para completar el campo `kam` en los registros antiguos.
