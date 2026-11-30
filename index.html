@@ -2176,8 +2176,17 @@ function openDealAction(dealId,o={}){
     <div class="field"><label>Fecha de la acción *</label><input id="da_fecha" type="date" max="${todayISO()}" value="${todayISO()}"/></div>
     <div id="da_nextWrap"><div class="field-row"><div class="field"><label>Próxima acción *</label><input id="da_next" placeholder="Ej. Enviar adenda firmada"/></div><div class="field"><label>Fecha próxima acción *</label><input id="da_nextdate" type="date" min="${todayISO()}"/></div></div></div>
     <div class="faint" style="font-size:11.5px" id="da_hint">La acción queda en el historial. Al cerrarla como firmada se abre el registro correspondiente (comercio, campaña o convenio renovado).</div>
-  </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createDealAction()">Guardar acción</button></div>`;
+  </div><div class="modal-foot">${fixed?`<button class="btn btn-danger" style="margin-right:auto" onclick="confirmDeleteDeal(${fixed.id})">Borrar gestión</button>`:""}<button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createDealAction()">Guardar acción</button></div>`;
   openModal();if(fixed){onDealPick(o.etapa);}}
+/* Borrar una gestión del CRM (creada por error o duplicada): se van también su historial y el contacto que se creó con ella */
+function confirmDeleteDeal(id){const d=DEALS.find(x=>x.id===id);if(!d)return;
+  if(!isAdmin()&&dealKam(d)!==USER.kam){toast("Solo puedes borrar gestiones de tu cartera");return;}
+  const nAcc=INTERACTIONS.filter(i=>i.dealId===id).length;
+  confirmBox({title:`¿Seguro que quieres borrar «${h(d.brand)}»?`,msg:`Se borra esta gestión (${h(DEAL_TIPOS[dealTipo(d)].l)} · ${h(d.etapa)})${nAcc?` y ${plural(nAcc,"acción de su historial","acciones de su historial")}`:""} para todos los usuarios. No se puede deshacer.`,ok:"Sí, borrar",cancel:"No, volver",danger:true,
+    onOk:()=>{DEALS=DEALS.filter(x=>x.id!==id);INTERACTIONS=INTERACTIONS.filter(i=>i.dealId!==id);
+      // el contacto creado con el prospecto se borra si nadie más lo usa y la marca no es un comercio afiliado
+      if(d.contactId&&!DEALS.some(x=>x.contactId===d.contactId)&&!INTERACTIONS.some(i=>i.contactId===d.contactId)&&!COMMERCES.some(c=>c.n===d.brand))CONTACTS=CONTACTS.filter(c=>c.id!==d.contactId);
+      persist();closeModal();toast("Gestión borrada");go(state.view);}});}
 function daFilter(){const q=norm($("#da_q").value);[...$("#da_deal").options].forEach(o=>{o.hidden=!!q&&!norm(o.textContent).includes(q);});}
 function onDealPick(etapa){const d=DEALS.find(x=>x.id===+$("#da_deal").value);if(!d||!$("#da_etapa"))return;const cfg=tipoCfg(d);
   $("#da_etapa").innerHTML=cfg.etapas.map(e=>`<option ${e===(etapa||d.etapa)?"selected":""}>${e}</option>`).join("");
@@ -3688,7 +3697,7 @@ async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=
   st.openCursor().onsuccess=e=>{const cur=e.target.result;if(!cur)return;if(String(cur.key).startsWith(pre))cur.delete();cur.continue();};}catch(e){}}
 /* Cliente: solo lectura. Envuelve las funciones que crean o modifican datos para que no actúen con ese rol,
    aunque se invoquen desde la consola, un atajo o un botón que el CSS no haya ocultado. */
-const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","deleteBank","createBank","onBankFile","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage"];
+const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","deleteBank","createBank","onBankFile","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage","confirmDeleteDeal"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
 try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
 if(USE_FB){$("#gLogin").hidden=loginMode!=="operador";$("#pwLogin").hidden=loginMode!=="cliente";fbInitAuth();}
