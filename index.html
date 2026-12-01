@@ -377,6 +377,10 @@ button.season-row:hover{background:var(--bg)}
 .season-today{position:absolute;top:-3px;bottom:-3px;width:2px;background:#0D1B4B;opacity:.5}
 @media (max-width:720px){.season-row{grid-template-columns:110px 1fr 70px;gap:8px}}
 .tyc-warn{font-size:11.5px;margin-top:6px;color:var(--amber-ink)}
+.legal-box{background:var(--bg);border:1px solid var(--line)}
+.legal-box .lg-in{background:var(--amber-soft);border-color:#F2D3A6}
+.legal-box #f_tyc{line-height:1.55;font-size:12.5px}
+.legal-ex{font-size:12px;line-height:1.55;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;margin-top:10px}
 /* errores en el campo */
 .inp-err{border-color:#D94F4F!important;box-shadow:0 0 0 3px rgba(217,79,79,.14)!important}
 .has-err>label{color:var(--rose-ink)}
@@ -781,9 +785,26 @@ const TEMPORADAS_V1=["Campaña Back to School","Campaña Día de la Madre","Camp
 let TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));
 let CAMPAIGN_NAMES=TEMPORADAS.map(t=>t.n); // compatibilidad con el generador demo
 const isTemporada=n=>TEMPORADAS.some(t=>t.n===n);
-/* T&C estándar: sin fechas (la vigencia sale de la campaña). El KAM completa los campos entre [corchetes] */
-const TYC_DEF="Promoción válida pagando con [medio de pago / tarjeta] en [productos o categorías participantes]. Beneficio: [cupón, % de descuento o cuotas sin intereses]. Monto mínimo de compra: S/ [monto]. Máximo [N] beneficio(s) por cliente. Aplica en [canal: tiendas participantes / web]. Stock mínimo: [unidades] unidades. No acumulable con otras promociones. Vigencia según las fechas de la campaña.";
-let TYC_TEMPLATE=TYC_DEF;
+/* ---- Legal oficial de las campañas (fórmula del cliente · 4 escenarios: con/sin QR × fechas exactas/texto libre) ----
+   Legal = medios de pago (según QR) + vigencia + detalle del aliado + cierre. Los textos fijos los edita el admin por programa.
+   Lo que falta se muestra entre [corchetes] y no deja guardar la campaña. */
+const LEGAL_DEFS={
+  sip:{qr:"Promoción válida pagando con Tarjeta de Crédito Sip, Tarjeta de Débito Sip, y desde la app de Sip, escaneando el QR. También para pagos con Tarjeta de crédito oh! y Tarjeta de débito oh!pay.",
+    sinqr:"Promoción válida pagando con Tarjeta de Crédito Sip y Tarjeta de Débito Sip. También para pagos con Tarjeta de Crédito oh! y Tarjeta de Débito oh!pay.",
+    cierre:"Imagen referencial. Para mayor información sobre Términos, Condiciones y Tarifario de la Tarjeta Sip vigente en https://www.sip.pe"},
+  _:{qr:"Promoción válida pagando con [medios de pago con QR].",sinqr:"Promoción válida pagando con [medios de pago sin QR].",cierre:"Imagen referencial. [Texto de cierre y web de términos y condiciones]"}};
+const legalDef=()=>({...(LEGAL_DEFS[CLIENT]||LEGAL_DEFS._)});
+let LEGAL=legalDef();
+const MESES_ES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const legalClean=s=>String(s||"").replace(/\s+/g," ").trim();
+const legalSent=s=>{s=legalClean(s);return s&&!/[.!?]$/.test(s)?s+".":s;};
+const legalFecha=iso=>`${iso.slice(8,10)} de ${MESES_ES[+iso.slice(5,7)-1]} del ${iso.slice(0,4)}`;
+const legalDetalle=s=>legalClean(s).replace(/\s*imagen referencial\.?$/i,""); // el cierre ya lo incluye
+const legalEscenario=l=>l?`${l.qr?"Con QR":"Sin QR"} · ${l.vig==="texto"?"fechas no específicas":"fechas específicas"}`:"";
+function buildLegal(l,ini,fin,L=LEGAL){
+  const vig=l.vig==="texto"?`Válido ${legalClean(l.txt).replace(/^v[aá]lid[oa]\s+/i,"").replace(/[.\s]+$/,"")||"[vigencia, ej. todos los lunes de mayo]"}.`
+    :`Válida desde el ${ini?legalFecha(ini):"[fecha de inicio]"} hasta el ${fin?legalFecha(fin):"[fecha de fin]"}.`;
+  return [legalSent(l.qr?L.qr:L.sinqr),vig,legalSent(legalDetalle(l.det))||"[detalle de la promoción y restricciones del aliado]",legalClean(L.cierre)].filter(Boolean).join(" ");}
 const tycPlaceholders=s=>(String(s||"").match(/\[[^\]]+\]/g)||[]);
 /* Códigos de comercio = POS: Niubiz (9 dígitos) o Mastercard (6 dígitos) */
 const codeType=c=>/^\d{9}$/.test(c)?"Niubiz":/^\d{6}$/.test(c)?"Mastercard":"";
@@ -2411,10 +2432,13 @@ VIEWS.admin=()=>{
       <div id="cnList">${TEMPORADAS.map((t,i)=>`<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span style="font-weight:600;font-size:13px">${h(t.n)} <span class="faint tnum" style="font-weight:400">· ${t.ini.slice(3)}/${t.ini.slice(0,2)} → ${t.fin.slice(3)}/${t.fin.slice(0,2)}</span></span><button class="pos-del" style="width:28px;height:28px" title="Quitar" onclick="removeTemporada(${i})"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join("")||'<span class="faint">Sin temporadas</span>'}</div>
       <div class="row gap8" style="margin-top:12px;flex-wrap:wrap"><input class="input" id="tpName" placeholder="Ej. Campaña Día de la Madre" style="flex:1;min-width:160px"/><input class="input" id="tpIni" type="date" title="Inicio"/><input class="input" id="tpFin" type="date" title="Fin"/><button class="btn btn-primary btn-sm" onclick="addTemporada()">Agregar</button></div>
     </div>
-    <div class="card pad"><div class="h-title" style="margin-bottom:6px">T&amp;C estándar de campañas</div>
-      <div class="faint" style="font-size:11.5px;margin-bottom:10px">Aparece por defecto en cada campaña nueva. Sin fechas: la vigencia sale de la campaña. Escribe entre [corchetes] los datos que el KAM debe completar; no se puede crear la campaña con corchetes pendientes.</div>
-      <textarea class="input" id="tycTpl" rows="7" style="width:100%;font-family:inherit;line-height:1.5">${h(TYC_TEMPLATE)}</textarea>
-      <div class="row gap8" style="margin-top:10px"><button class="btn btn-primary btn-sm" onclick="saveTycTemplate()">Guardar plantilla</button><button class="btn btn-ghost btn-sm" onclick="TYC_TEMPLATE=TYC_DEF;go('admin');toast('Plantilla restablecida')">Restablecer</button><span class="faint" style="font-size:11px">${tycPlaceholders(TYC_TEMPLATE).length} campos a completar</span></div>
+    <div class="card pad"><div class="h-title" style="margin-bottom:6px">Legal oficial de campañas</div>
+      <div class="faint" style="font-size:11.5px;margin-bottom:10px">Textos fijos del legal del programa. Al crear una campaña, el KAM elige con o sin QR y la vigencia, y escribe el detalle del aliado: el legal se arma solo con estas piezas.</div>
+      <div class="field"><label>Medios de pago · con QR</label><textarea class="input" id="lgA_qr" rows="3" style="width:100%;font-family:inherit;line-height:1.5" oninput="legalAdminPreview()">${h(LEGAL.qr)}</textarea></div>
+      <div class="field"><label>Medios de pago · sin QR</label><textarea class="input" id="lgA_sinqr" rows="3" style="width:100%;font-family:inherit;line-height:1.5" oninput="legalAdminPreview()">${h(LEGAL.sinqr)}</textarea></div>
+      <div class="field" style="margin-bottom:0"><label>Cierre</label><textarea class="input" id="lgA_cierre" rows="2" style="width:100%;font-family:inherit;line-height:1.5" oninput="legalAdminPreview()">${h(LEGAL.cierre)}</textarea></div>
+      <div class="legal-ex" id="lgA_ex">${legalExHtml(LEGAL)}</div>
+      <div class="row gap8" style="margin-top:10px"><button class="btn btn-primary btn-sm" onclick="saveLegalCfg()">Guardar textos</button><button class="btn btn-ghost btn-sm" onclick="LEGAL=legalDef();go('admin');toast('Textos del legal restablecidos')">Restablecer</button></div>
     </div>
     <div class="card pad"><div class="row between" style="margin-bottom:12px"><div class="h-title">Capacitadores</div><span class="chip c-slate"><span class="d"></span>${EJECUTIVOS.length}</span></div>
       <div class="faint" style="font-size:11.5px;margin-bottom:12px">Se asignan a cada punto de venta para capacitación y visitas. Se usan en Puntos de venta, en el registro de comercios y en la plantilla Excel.</div>
@@ -2982,7 +3006,7 @@ function openCampaignDetail(id){const c=CAMPAIGNS.find(x=>x.id===id);const dl=da
     </div>
     <div style="margin-top:14px"><div class="dl">Incentivo / Cupón</div><div style="margin-top:4px;background:var(--brand-soft);border-radius:11px;padding:11px 13px;font-weight:600;font-size:13px">${h(c.inc)}${c.cupon&&c.cupon!=="—"&&c.cupon!=="Automático"&&c.cupon!==c.inc?` · <b style="color:var(--blue-ink)">${h(c.cupon)}</b>`:""}</div></div>
     <div style="margin-top:14px"><div class="dl">Material específico</div><div style="margin-top:4px;font-size:12.5px;line-height:1.6;color:var(--muted)">${h(c.material)||"—"}</div></div>
-    <div style="margin-top:14px"><div class="dl">Términos y condiciones</div><div style="margin-top:4px;font-size:12.5px;line-height:1.6;color:var(--muted)">${h(c.tyc)||"—"}</div></div>
+    <div style="margin-top:14px"><div class="row between"><div class="dl">Legal oficial (T&amp;C)${c.legal?` · ${legalEscenario(c.legal)}`:""}</div>${c.tyc?`<button class="btn btn-ghost btn-sm" onclick="copyText(CAMPAIGNS.find(x=>x.id===${c.id}).tyc,'Legal copiado')">Copiar</button>`:""}</div><div style="margin-top:4px;font-size:12.5px;line-height:1.6;color:var(--muted)">${h(c.tyc)||"—"}</div></div>
     <div style="margin-top:14px"><div class="dl" style="margin-bottom:6px">Puntos de venta donde aplica</div>${(c.pos||[]).map(p=>`<span class="mini-tag">${h(p)}</span>`).join("")||'<span class="faint">Todos</span>'}</div>
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button><span style="flex:1"></span><button class="btn btn-ghost" onclick="window.print()">Imprimir</button>${promoActions("c",c)}</div>`;openModal();
@@ -3001,6 +3025,8 @@ function openCampaignModal(prefill,opts={}){
   const brands=mine(COMMERCES).slice().sort((a,b)=>a.n.localeCompare(b.n));draftAdenda=null;
   const src=opts.editId?CAMPAIGNS.find(x=>x.id===opts.editId):opts.dupId?CAMPAIGNS.find(x=>x.id===opts.dupId):null;
   const edit=!!opts.editId;campEditId=edit?src.id:0;
+  // Legal: campañas nuevas arrancan Con QR + fechas exactas · campañas antiguas (sin datos de legal) conservan su texto como editado a mano
+  lgSrc=src&&src.legal?{...src.legal}:{qr:true,vig:"fechas",txt:"",det:""};tycManual=!!src&&(!src.legal||!!src.tycManual);
   const est=src?!!src.estacional:!!opts.temporada,temp=src&&src.estacional?src.nombre:opts.temporada;
   const brandSel=src?src.brand:prefill;
   const opt=b=>{const ci=convInfo(b.n);return `<option value="${h(b.n)}" ${brandSel===b.n?'selected':''}>${h(b.n)} — ${ci.has?`${ci.estado}${ci.vig?" hasta "+fmtDate(ci.vig):""}`:"sin convenio"}</option>`;};
@@ -3015,8 +3041,17 @@ function openCampaignModal(prefill,opts={}){
     <input type="hidden" id="f_deal" value="${opts.dealId||""}"/>
     <div class="field"><label>Promoción o beneficio *</label><input id="f_promo" placeholder="Ej. iPhone 15 con cupón de s/200" value="${h(src&&src.promo!=="—"?src.promo:"")}"/></div>
     <div class="field-row"><div class="field"><label>Canal</label><select id="f_canal">${["Web + InStore","Web","InStore"].map(x=>`<option ${src&&src.canal===x?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>Incentivo / Cupón</label><input id="f_inc" placeholder="Ej. DESC80" value="${h(src&&src.inc!=="Por definir"?src.inc:"")}"/></div></div>
-    <div class="field-row"><div class="field"><label>Fecha inicio *</label><input id="f_ini" type="date" oninput="campDatesTouched=true"/></div><div class="field"><label>Fecha fin *</label><input id="f_fin" type="date" oninput="campDatesTouched=true"/></div></div>
-    <div class="field"><label>Términos y condiciones * <span class="faint" style="font-weight:600;text-transform:none;letter-spacing:0">· completa los campos entre [corchetes]</span></label><textarea id="f_tyc" rows="5" oninput="tycHint()">${h(src?src.tyc:TYC_TEMPLATE)}</textarea><div id="tycHint" class="tyc-warn"></div></div>
+    <div class="field-row"><div class="field"><label>Fecha inicio *</label><input id="f_ini" type="date" oninput="campDatesTouched=true;legalSync()"/></div><div class="field"><label>Fecha fin *</label><input id="f_fin" type="date" oninput="campDatesTouched=true;legalSync()"/></div></div>
+    <div class="sub-h">Legal oficial (T&amp;C)</div>
+    <div class="card pad legal-box">
+      <div class="field-row"><div class="field"><label>Medio de pago</label><div class="seg" id="lg_qr"><button type="button" onclick="setLegal('qr',true)">Con QR</button><button type="button" onclick="setLegal('qr',false)">Sin QR</button></div></div>
+        <div class="field"><label>Vigencia en el legal</label><div class="seg" id="lg_vig"><button type="button" onclick="setLegal('vig','fechas')">Fechas exactas</button><button type="button" onclick="setLegal('vig','texto')">Texto libre</button></div></div></div>
+      <div class="field" id="lg_txtWrap"><label>Vigencia (texto) * <span class="faint" style="font-weight:600;text-transform:none;letter-spacing:0">· va después de «Válido»</span></label><input id="lg_txt" class="lg-in" placeholder="Ej. todos los lunes de mayo y junio" value="${h(lgSrc.txt)}" oninput="legalSync()"/></div>
+      <div class="faint" id="lg_vigHint" style="font-size:11.5px;margin:-4px 0 12px">Toma la fecha de inicio y fin de arriba.</div>
+      <div class="field"><label>Detalle de la promoción y restricciones del aliado *</label><textarea id="lg_det" class="lg-in" rows="4" placeholder="Ej. 1/4 pollo + papas fritas a S/9.90. Stock: 12,000 unidades. Válido solo para llevar. No válido en feriados." oninput="legalSync()">${h(lgSrc.det)}</textarea></div>
+      <div class="field" style="margin-bottom:0"><div class="row between" style="margin-bottom:6px;gap:8px;flex-wrap:wrap"><label style="margin:0">Legal oficial * <span class="faint" style="font-weight:600;text-transform:none;letter-spacing:0">· se arma solo · puedes editarlo</span></label><span class="row gap8"><span id="lg_state"></span><button type="button" class="btn btn-ghost btn-sm" id="lg_regen" onclick="regenLegal()">Regenerar</button><button type="button" class="btn btn-ghost btn-sm" onclick="copyText($('#f_tyc').value,'Legal copiado')">Copiar</button></span></div>
+        <textarea id="f_tyc" rows="6" oninput="onTycEdit()">${h(src?src.tyc:"")}</textarea><div id="tycHint" class="tyc-warn"></div></div>
+    </div>
     <div class="sub-h">Material específico</div>
     <div class="card pad" style="background:var(--bg);border:1px solid var(--line)">
       <div class="field" style="margin-bottom:0"><label>Piezas / material requerido</label><textarea id="f_material" rows="2" placeholder="Ej. Banner web 1080x1080, faldón de góndola, sticker de vitrina…">${h(src&&src.material)}</textarea></div>
@@ -3026,19 +3061,19 @@ function openCampaignModal(prefill,opts={}){
     <div id="posChecks" style="max-height:180px;overflow:auto"></div>
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createCampaign()">${edit?"Guardar cambios":"Guardar campaña"}</button></div>`;
-  openModal();campEst=est;campDatesTouched=false;onCampBrand(true);
+  openModal();campEst=est;campDatesTouched=false;legalUi();onCampBrand(true);
   if(edit){$("#f_ini").value=src.ini;$("#f_fin").value=src.fin;campDatesTouched=true;}else setCampTipo(est,true);
   if(src){const set=new Set(src.pos||[]);if(set.size)document.querySelectorAll(".posck").forEach(x=>x.checked=set.has(x.value));}
-  tycHint();modalDirty=false;
+  legalSync();modalDirty=false;
 }
 /* Fechas sugeridas (estacional = ventana de la temporada · convenio = hoy → 3 meses dentro del convenio). No pisan fechas que el usuario ya escribió */
 function setCampTipo(est,init){campEst=est;document.querySelectorAll("#f_tipoSeg button").forEach((b,i)=>b.classList.toggle("on",(i===1)===est));
   $("#f_tempWrap").style.display=est?"":"none";$("#f_adWrap").style.display=est?"":"none";
   if(!campDatesTouched){if(est)onCampTemp();else{const ci=convInfo($("#f_brand").value),ini=todayISO();let fin=addMonths(ini,3);if(ci.vig&&ci.vig<fin)fin=ci.vig;$("#f_ini").value=ini;$("#f_fin").value=fin;}}
-  campHint();}
+  legalSync();campHint();}
 function onCampTemp(user){const t=TEMPORADAS.find(x=>x.n===$("#f_temp").value);if(!t)return;let d=seasonDates(t);
   if(new Date(d.fin)<TODAY){const y=TODAY.getFullYear()+1;d={ini:`${y}-${t.ini}`,fin:`${y}-${t.fin}`};}
-  if(user||!campDatesTouched){$("#f_ini").value=d.ini;$("#f_fin").value=d.fin;if(user)toast(`Fechas de ${t.n.replace("Campaña ","")}: ${fmtDate(d.ini)} → ${fmtDate(d.fin)}`);}}
+  if(user||!campDatesTouched){$("#f_ini").value=d.ini;$("#f_fin").value=d.fin;legalSync();if(user)toast(`Fechas de ${t.n.replace("Campaña ","")}: ${fmtDate(d.ini)} → ${fmtDate(d.fin)}`);}}
 function campHint(){const ci=convInfo($("#f_brand").value);
   $("#f_tipoHint").innerHTML=campEst?"Se registra con una adenda simple por la vigencia de la campaña. La gestión queda en el CRM como «Adenda firmada».":ci.has?`Debe estar dentro de la vigencia del convenio: ${ci.vig?"hasta "+fmtDate(ci.vig):"sin fecha"} · ${convChip(ci)}`:'<span class="down">Elige un comercio con convenio.</span>';}
 function onCampBrand(init){const brand=$("#f_brand").value;const b=COMMERCES.find(x=>x.n===brand);
@@ -3058,11 +3093,14 @@ function createCampaign(){clearAllErr();
   const inc=$("#f_inc").value.trim(),ini=$("#f_ini").value,fin=$("#f_fin").value,tyc=$("#f_tyc").value.trim(),promo=$("#f_promo").value.trim();
   const e=promoRulesErr(brand,ini,fin,campEst,"#f_");if(e)return fieldErr(e[0],e[1]);
   if(!promo)return fieldErr("#f_promo","Describe la promoción o beneficio");
-  const ph=tycPlaceholders(tyc);if(!tyc)return fieldErr("#f_tyc","Completa los términos y condiciones");if(ph.length)return fieldErr("#f_tyc",`Completa los T&C: ${ph.join(" ")}`);
+  const lg=legalData();
+  if(!tycManual&&lg.vig==="texto"&&!legalClean(lg.txt))return fieldErr("#lg_txt","Escribe la vigencia que va en el legal");
+  if(!tycManual&&!legalDetalle(lg.det))return fieldErr("#lg_det","Escribe el detalle de la promoción y las restricciones del aliado");
+  const ph=tycPlaceholders(tyc);if(!tyc)return fieldErr("#f_tyc","Completa el legal oficial");if(ph.length)return fieldErr("#f_tyc",`Completa el legal: ${ph.join(" ")}`);
   const temporada=campEst?$("#f_temp").value:"";if(campEst&&!temporada)return fieldErr("#f_temp","Elige la temporada");
   const pos=[...document.querySelectorAll(".posck:checked")].map(x=>x.value);
   if(document.querySelectorAll(".posck").length&&!pos.length)return fieldErr("#posChecks","Elige al menos un punto de venta");
-  const fields={cat:$("#f_cat").value,promo,canal:$("#f_canal").value,inc:inc||"Por definir",cupon:inc||"—",material:$("#f_material").value.trim(),ini,fin,tyc,pos};
+  const fields={cat:$("#f_cat").value,promo,canal:$("#f_canal").value,inc:inc||"Por definir",cupon:inc||"—",material:$("#f_material").value.trim(),ini,fin,tyc,legal:lg,tycManual,pos};
   if(campEditId){const c=CAMPAIGNS.find(x=>x.id===campEditId);Object.assign(c,fields);
     if(c.estacional){const ad=CONVENIOS.find(x=>x.id===c.adendaId);if(ad){ad.desde=ini;ad.vigencia=fin;if(draftAdenda)setConvFile(ad,draftAdenda);}}
     closeModal();go("campanas");toast(`Campaña actualizada · ${brand}`,{action:"Ver",onAction:()=>openCampaignDetail(c.id)});return;}
@@ -3081,7 +3119,26 @@ function createCampaign(){clearAllErr();
   toast(campEst?`Campaña estacional creada · adenda ${draftAdenda?"subida":"pendiente de archivo"}`:"Promoción del convenio creada",{action:"Ver campaña",onAction:()=>openCampaignDetail(c.id)});
 }
 let campEst=false,draftAdenda=null;
-function tycHint(){const ph=tycPlaceholders($("#f_tyc").value);$("#tycHint").textContent=ph.length?`Falta completar ${ph.length} campo${ph.length!==1?"s":""}: ${ph.join(" ")}`:"";}
+/* Legal en el formulario: los datos (QR, vigencia, detalle) arman el texto en vivo. Si el KAM lo edita a mano, ya no se pisa hasta «Regenerar» */
+let lgSrc={qr:true,vig:"fechas",txt:"",det:""},tycManual=false;
+const legalData=()=>({qr:lgSrc.qr,vig:lgSrc.vig,txt:$("#lg_txt")?$("#lg_txt").value.trim():"",det:$("#lg_det")?$("#lg_det").value.trim():""});
+const legalNow=()=>buildLegal(legalData(),$("#f_ini").value,$("#f_fin").value);
+function legalUi(){document.querySelectorAll("#lg_qr button").forEach((b,i)=>b.classList.toggle("on",(i===0)===!!lgSrc.qr));
+  document.querySelectorAll("#lg_vig button").forEach((b,i)=>b.classList.toggle("on",(i===1)===(lgSrc.vig==="texto")));
+  $("#lg_txtWrap").style.display=lgSrc.vig==="texto"?"":"none";$("#lg_vigHint").style.display=lgSrc.vig==="texto"?"none":"";}
+function setLegal(k,v){lgSrc[k]=v;legalUi();modalDirty=true;legalSync();}
+function legalSync(){if(!$("#f_tyc")||!$("#lg_det"))return;if(!tycManual)$("#f_tyc").value=legalNow();tycHint();}
+function onTycEdit(){tycManual=$("#f_tyc").value.trim()!==legalNow();tycHint();}
+function regenLegal(){const go_=()=>{tycManual=false;legalSync();toast("Legal regenerado desde los datos");};
+  if(!tycManual)return go_();confirmBox({title:"Regenerar el legal",msg:"Se reemplaza el texto que editaste a mano por el que arman los datos del formulario.",ok:"Regenerar",cancel:"Volver",onOk:go_});}
+function tycHint(){const t=$("#f_tyc").value,ph=tycPlaceholders(t),d=$("#lg_det").value,w=[];
+  if(ph.length)w.push(`Falta completar: ${ph.join(" ")}`);
+  if(/\d{1,2}\/\d{1,2}\/\d{2,4}|\b\d{1,2} de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/i.test(d))w.push("El detalle menciona fechas: verifica que coincidan con la vigencia");
+  if(/promoci[oó]n v[aá]lida pagando con/i.test(d))w.push("El detalle repite los medios de pago: ya van al inicio del legal");
+  $("#tycHint").textContent=w.join(" · ");
+  $("#lg_state").innerHTML=tycManual?'<span class="chip c-amber"><span class="d"></span>Editado a mano</span>':'<span class="chip c-sky"><span class="d"></span>Automático</span>';}
+function copyText(t,msg){if(!t)return toast("No hay texto para copiar");
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(msg||"Copiado"),()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast(msg||"Copiado");}catch(e){toast("No se pudo copiar")}a.remove();});}
 /* --- Incentivos a la fuerza de venta: mismas reglas que las campañas (fechas, convenio, T&C) --- */
 const INC_TYC_DEF="Incentivo para los asesores de venta de [tiendas participantes]. Meta: [número de transacciones o monto]. Premio: [premio y forma de entrega]. Aplica solo a transacciones financiadas aprobadas y no anuladas. Se liquida al cierre del periodo. Vigencia según las fechas del incentivo.";
 let incEditId=0;
@@ -3241,7 +3298,10 @@ function addTemporada(){const n=($("#tpName").value||"").trim(),ini=$("#tpIni").
   if(TEMPORADAS.some(t=>norm(t.n)===norm(n)))return toast("Esa temporada ya existe");
   TEMPORADAS.push({n,ini:ini.slice(5),fin:fin.slice(5)});toast("Temporada agregada");go("admin");}
 function removeTemporada(i){const t=TEMPORADAS[i];if(CAMPAIGNS.some(c=>c.nombre===t.n)||DEALS.some(d=>d.temporada===t.n))return toast("No se puede quitar: tiene campañas o gestiones registradas");TEMPORADAS.splice(i,1);go("admin");}
-function saveTycTemplate(){const v=$("#tycTpl").value.trim();if(!v)return toast("La plantilla no puede quedar vacía");TYC_TEMPLATE=v;toast("Plantilla de T&C guardada");go("admin");}
+const legalAdminVals=()=>({qr:$("#lgA_qr").value.trim(),sinqr:$("#lgA_sinqr").value.trim(),cierre:$("#lgA_cierre").value.trim()});
+const legalExHtml=L=>{const ini=todayISO();return `<b style="color:var(--ink)">Ejemplo · con QR y fechas exactas:</b> ${h(buildLegal({qr:true,vig:"fechas",det:"1/4 pollo + papas fritas a S/9.90. Válido solo para llevar."},ini,addMonths(ini,1),L))}`;};
+function legalAdminPreview(){const el=$("#lgA_ex");if(el)el.innerHTML=legalExHtml(legalAdminVals());}
+function saveLegalCfg(){const v=legalAdminVals();if(!v.qr||!v.sinqr)return toast("Completa los medios de pago con y sin QR");LEGAL=v;toast("Textos del legal guardados");go("admin");}
 
 /* --- admin reset --- */
 function confirmReset(mode){
@@ -3256,7 +3316,7 @@ function emptyData(){DEMO_DATA=false;COMMERCES=[];PUNTOS=[];CAMPAIGNS=[];INCENTI
   RESULTS={updatedBy:"—",updated:"—",metrics:[]};PORTFOLIO={activos:0,inactivos:0,proceso:0};GEO={provincias:[],distritos:[]};}
 function doReset(mode){
   if(mode==="empty"){emptyData();toast("Datos borrados · listo para un nuevo cliente");}
-  else{TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));TYC_TEMPLATE=TYC_DEF;fileClear();seedData();RESULTS={updatedBy:"Admin",updated:todayISO(),metrics:[{label:"Transacciones",value:"5.240",unit:"trx",delta:"+18% MoM",dir:"up"},{label:"Trx promedio",value:"S/ 182",unit:"",delta:"+4% MoM",dir:"up"},{label:"% Activos",value:"82%",unit:"",delta:"+3 pts",dir:"up"},{label:"Crecimiento MoM",value:"18%",unit:"",delta:"vs 12% Q1",dir:"up"}]};PORTFOLIO={activos:1256,inactivos:153,proceso:8};GEO={provincias:[["Lima",1080],["Chiclayo",52],["Piura",48],["Trujillo",44],["Arequipa",41],["Cusco",19]],distritos:[["Santiago de Surco",111],["Miraflores",100],["Independencia",75],["San Miguel",69],["La Molina",57],["San Juan de Lurigancho",56]]};toast("Datos demo restaurados");}
+  else{TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));LEGAL=legalDef();fileClear();seedData();RESULTS={updatedBy:"Admin",updated:todayISO(),metrics:[{label:"Transacciones",value:"5.240",unit:"trx",delta:"+18% MoM",dir:"up"},{label:"Trx promedio",value:"S/ 182",unit:"",delta:"+4% MoM",dir:"up"},{label:"% Activos",value:"82%",unit:"",delta:"+3 pts",dir:"up"},{label:"Crecimiento MoM",value:"18%",unit:"",delta:"vs 12% Q1",dir:"up"}]};PORTFOLIO={activos:1256,inactivos:153,proceso:8};GEO={provincias:[["Lima",1080],["Chiclayo",52],["Piura",48],["Trujillo",44],["Arequipa",41],["Cusco",19]],distritos:[["Santiago de Surco",111],["Miraflores",100],["Independencia",75],["San Miguel",69],["La Molina",57],["San Juan de Lurigancho",56]]};toast("Datos demo restaurados");}
   persist();closeModal();go("admin");
 }
 
@@ -3322,18 +3382,18 @@ function exportMarcas(all){const list=all?mine(COMMERCES):filteredCommerces();
   toast(`${rows.length} marca${rows.length!==1?"s":""} exportada${rows.length!==1?"s":""}`);}
 /* Campañas & Incentivos: una fila por promoción. En la vista respeta los filtros activos (tipo, estado, mes, categoría, canal, búsqueda);
    desde el panel Admin exporta toda la base. kind: "Campaña" | "Incentivo" | undefined (ambos). */
-const PROMO_COLS=["Tipo","Nombre","Marca","Categoría","KAM","Canal","Beneficio al cliente","Incentivo","Cupón","Material en PDV","Inicio","Fin","Días restantes","Estado","PDV participantes","Detalle de PDV","Responsable","Términos y condiciones"];
+const PROMO_COLS=["Tipo","Nombre","Marca","Categoría","KAM","Canal","Beneficio al cliente","Incentivo","Cupón","Material en PDV","Inicio","Fin","Días restantes","Estado","PDV participantes","Detalle de PDV","Responsable","Escenario legal","Detalle del aliado","Legal oficial (T&C)"];
 function promoExportRow(c,isC){const pdv=c.pos&&c.pos.length?c.pos:[],all=!pdv.length,tot=PUNTOS.filter(p=>p.brand===c.brand&&pdvActive(p)).length,dl=daysLeft(c.fin),est=promoEstado(c);
   return [isC?(c.estacional?"Campaña estacional":"Campaña de convenio"):"Incentivo a la fuerza de ventas",isC?(c.nombre||""):(c.inc||""),c.brand,c.cat,c.kam,isC?(c.canal||""):"Fuerza de ventas",
     isC?(c.promo||""):"",c.inc||"",isC?(c.cupon||""):"",isC?(c.material||""):"",c.ini,c.fin,est==="Activa"||est==="Por vencer"?dl:"",est,
-    all?tot:pdv.length,all?"Todos los PDV de la marca":pdv.join(" | "),c.resp||c.kam||"",c.tyc||""];}
+    all?tot:pdv.length,all?"Todos los PDV de la marca":pdv.join(" | "),c.resp||c.kam||"",isC&&c.legal?legalEscenario(c.legal)+(c.tycManual?" · editado a mano":""):"",isC&&c.legal?legalDetalle(c.legal.det):"",c.tyc||""];}
 function visiblePromos(kind){const vis=[...document.querySelectorAll("#campRows tr[data-id]")].filter(r=>r.style.display!=="none");
   if(vis.length||document.querySelector("#campRows")){const ids=new Set(vis.map(r=>r.dataset.tipo+":"+r.dataset.id));
     return [...mine(CAMPAIGNS).filter(c=>ids.has("Campaña:"+c.id)).map(c=>[c,true]),...mine(INCENTIVOS).filter(c=>ids.has("Incentivo:"+c.id)).map(c=>[c,false])].filter(([c,isC])=>!kind||(kind==="Campaña")===isC);}
   return [...(kind!=="Incentivo"?mine(CAMPAIGNS).map(c=>[c,true]):[]),...(kind!=="Campaña"?mine(INCENTIVOS).map(c=>[c,false]):[])];}
 function exportPromos(kind,file,sheet){const list=visiblePromos(kind);if(!list.length)return toast("No hay promociones para exportar con los filtros actuales");
   list.sort((a,b)=>(b[0].ini||"").localeCompare(a[0].ini||""));
-  downloadSheet(file,PROMO_COLS,list.map(([c,isC])=>promoExportRow(c,isC)),{sheet,freezeCols:2,wrap:[6,7,9,15,17],widths:[24,30,20,15,24,16,36,30,13,30,12,12,10,13,11,40,24,60]});
+  downloadSheet(file,PROMO_COLS,list.map(([c,isC])=>promoExportRow(c,isC)),{sheet,freezeCols:2,wrap:[6,7,9,15,18,19],widths:[24,30,20,15,24,16,36,30,13,30,12,12,10,13,11,40,24,26,50,80]});
   toast(`${list.length} promoci${list.length!==1?"ones exportadas":"ón exportada"}`);}
 function exportPromociones(){exportPromos(undefined,"promociones.xlsx","Promociones");}
 function exportCampanas(){exportPromos("Campaña","campanas.xlsx","Campañas");}
@@ -3432,7 +3492,7 @@ function showClientPicker(){const ids=userClients(USER);document.title="KAM HUB 
     :`<div class="client-empty" style="grid-column:1/-1">Tu usuario no tiene un programa asignado. Solicítalo al administrador de tu cuenta.</div>`;
   $("#clientScreen").classList.remove("hidden");}
 /* Carga los datos del cliente activo (cada cliente tiene su propio almacén) */
-function loadClientData(){KAMS=kamsOf(CLIENT);TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));TYC_TEMPLATE=TYC_DEF;
+function loadClientData(){KAMS=kamsOf(CLIENT);TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));LEGAL=legalDef();
   EJECUTIVOS=DEMO_MODE?["Rosa Medina","Jorge Paredes","Lucía Torres","Martín Castro"]:[];
   if(USE_FB)return fbStart(); // datos compartidos del cliente (Firestore)
   if(!loadStore()){if(DEMO_MODE)seedData();else emptyData();persist();}return Promise.resolve();}
@@ -3535,13 +3595,13 @@ $("#overlay").addEventListener("click",e=>{if(e.target.id==="overlay")askClose()
    Sin Firebase (demo): localStorage (datos) + IndexedDB (PDF).
    Se guarda automáticamente después de cada interacción y al salir de la página. */
 const storeKey=()=>`kamhub:data:v3:${CLIENT}`; // un almacén por cliente
-function snapshot(){return {COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE,_uid,_tver:TEMPORADAS_VER,_demo:DEMO_DATA,_dateBase:todayISO()};}
+function snapshot(){return {COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,LEGAL,_uid,_tver:TEMPORADAS_VER,_demo:DEMO_DATA,_dateBase:todayISO()};}
 let _persistWarned=false;
 function persist(){if(USE_FB)return fbPersist();if(!CLIENT)return;try{localStorage.setItem(storeKey(),JSON.stringify(snapshot(),(k,v)=>k==="fileUrl"?undefined:v));}
   catch(e){if(!_persistWarned){_persistWarned=true;toast("No se pudieron guardar los cambios en este navegador");}}}
 function loadStore(){if(!CLIENT)return false;try{const s=JSON.parse(localStorage.getItem(storeKey())||"null");if(!s||!Array.isArray(s.COMMERCES))return false;
   if(!DEMO_MODE&&s._demo!==false)return false; // instancia real: la demo guardada en este navegador se descarta
-  ({COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE}=s);
+  ({COMMERCES,PUNTOS,CAMPAIGNS,INCENTIVOS,CONTACTS,INTERACTIONS,TASKS,CALLS,CONVENIOS,BANK,DEALS,TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO}=s);LEGAL=s.LEGAL&&s.LEGAL.qr?s.LEGAL:legalDef();
   _uid=Math.max(_uid,s._uid||0);
   DEMO_DATA=s._demo!==false;if(DEMO_DATA)shiftDates(daysBetween(s._dateBase||DEMO_BASE,todayISO())); // demo: se mueve a hoy · datos reales: intactos
   if((s._tver||1)<TEMPORADAS_VER){const isDef=n=>TEMPORADAS_DEF.some(d=>d.n===n),used=n=>CAMPAIGNS.some(c=>c.nombre===n)||DEALS.some(d=>d.temporada===n);
@@ -3558,13 +3618,13 @@ const STORE_REP=(k,v)=>k==="fileUrl"?undefined:v;
 const SYNC_COLS={COMMERCES:[()=>COMMERCES,v=>{COMMERCES=v}],PUNTOS:[()=>PUNTOS,v=>{PUNTOS=v}],CAMPAIGNS:[()=>CAMPAIGNS,v=>{CAMPAIGNS=v}],
   INCENTIVOS:[()=>INCENTIVOS,v=>{INCENTIVOS=v}],CONTACTS:[()=>CONTACTS,v=>{CONTACTS=v}],INTERACTIONS:[()=>INTERACTIONS,v=>{INTERACTIONS=v}],
   TASKS:[()=>TASKS,v=>{TASKS=v}],CALLS:[()=>CALLS,v=>{CALLS=v}],CONVENIOS:[()=>CONVENIOS,v=>{CONVENIOS=v}],BANK:[()=>BANK,v=>{BANK=v}],DEALS:[()=>DEALS,v=>{DEALS=v}]};
-const cfgSnapshot=()=>({TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,TYC_TEMPLATE,_tver:TEMPORADAS_VER});
+const cfgSnapshot=()=>({TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,LEGAL,_tver:TEMPORADAS_VER});
 let _fbSubs=[],_fbCache={},_fbCfg=null,_fbReady=false,_remoteDirty=false,_rrT=null,_fbWarned=false;
 const fbClient=()=>fbDb.collection("clients").doc(CLIENT);
 function fbStop(){_fbSubs.forEach(un=>{try{un();}catch(e){}});_fbSubs=[];_fbReady=false;_fbCache={};_fbCfg=null;_remoteDirty=false;}
 function applyCfg(c){if(!c||typeof c!=="object")return;
   if(Array.isArray(c.TEMPORADAS))TEMPORADAS=c.TEMPORADAS;if(Array.isArray(c.EJECUTIVOS))EJECUTIVOS=c.EJECUTIVOS;
-  if(c.RESULTS)RESULTS=c.RESULTS;if(c.PORTFOLIO)PORTFOLIO=c.PORTFOLIO;if(typeof c.TYC_TEMPLATE==="string")TYC_TEMPLATE=c.TYC_TEMPLATE;
+  if(c.RESULTS)RESULTS=c.RESULTS;if(c.PORTFOLIO)PORTFOLIO=c.PORTFOLIO;if(c.LEGAL&&c.LEGAL.qr)LEGAL=c.LEGAL;
   if((c._tver||1)<TEMPORADAS_VER){const isDef=n=>TEMPORADAS_DEF.some(d=>d.n===n),used=n=>CAMPAIGNS.some(x=>x.nombre===n)||DEALS.some(d=>d.temporada===n);
     const keep=TEMPORADAS.filter(t=>!isDef(t.n)&&(!TEMPORADAS_V1.includes(t.n)||used(t.n)));TEMPORADAS=[...TEMPORADAS_DEF.map(t=>({...t})),...keep];}}
 function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexión con el servidor"));const cid=CLIENT;
