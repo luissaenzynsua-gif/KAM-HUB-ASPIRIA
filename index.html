@@ -76,7 +76,7 @@ input,select,textarea{font-family:inherit;color:var(--ink)}
 .login-tabs button.on{background:var(--navy);color:#fff}
 .login #loginHint{margin-top:0;min-height:38px}
 /* Cliente (solo lectura): oculta las acciones de edición; la capa JS (RO_FNS) bloquea el resto */
-body.is-cliente button[onclick*="openCommerceModal"],body.is-cliente button[onclick*="openBulkImportModal"],body.is-cliente button[onclick*="openConvenioModal"],body.is-cliente button[onclick*="openBankModal"],body.is-cliente button[onclick*="openPvEdit"],body.is-cliente button[onclick*="deactivatePdv"],body.is-cliente button[onclick*="reactivatePdv"],body.is-cliente button[onclick*="openCampaignModal"],body.is-cliente button[onclick*="openIncentiveModal"],body.is-cliente button[onclick*="openDealAction"],body.is-cliente button[onclick*="openRenewModal"],body.is-cliente button[onclick*="cancelPromo"],body.is-cliente button[onclick*="createRenewals"],body.is-cliente button[onclick*="openNewDeal"],body.is-cliente .filedrop,body.is-cliente label.btn:has(input[type=file]),body.is-cliente input[type=file]{display:none!important}
+body.is-cliente button[onclick*="openCommerceModal"],body.is-cliente button[onclick*="openBulkImportModal"],body.is-cliente button[onclick*="openConvenioModal"],body.is-cliente button[onclick*="openBankModal"],body.is-cliente button[onclick*="openPvEdit"],body.is-cliente button[onclick*="deactivatePdv"],body.is-cliente button[onclick*="reactivatePdv"],body.is-cliente button[onclick*="openCampaignModal"],body.is-cliente button[onclick*="openIncentiveModal"],body.is-cliente button[onclick*="openDealAction"],body.is-cliente button[onclick*="openDealEdit"],body.is-cliente button[onclick*="openRenewModal"],body.is-cliente button[onclick*="cancelPromo"],body.is-cliente button[onclick*="createRenewals"],body.is-cliente button[onclick*="openNewDeal"],body.is-cliente .filedrop,body.is-cliente label.btn:has(input[type=file]),body.is-cliente input[type=file]{display:none!important}
 body.is-cliente button.switch{pointer-events:none}
 body.is-cliente tr[onclick*="openPvEdit"]{cursor:default}
 .role-cliente{background:var(--blue);color:#fff}
@@ -557,7 +557,8 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .crm-mcard .mc-name{font-weight:700;font-size:14px;color:var(--navy)}
 .crm-mcard .mc-sub{font-size:12px;color:var(--faint)}
 .crm-mcard .mc-next{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;flex-wrap:wrap}
-.crm-mcard .mc-act{margin-top:10px;width:100%;justify-content:center}
+.crm-mcard .mc-acts{display:flex;gap:8px;margin-top:10px}
+.crm-mcard .mc-act{flex:1;justify-content:center}
 .crm-mempty{padding:32px 16px;text-align:center}
 .nd-sec{font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--teal-ink);margin:16px 0 10px;display:flex;align-items:center;gap:10px}
 .nd-sec::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -675,10 +676,13 @@ const USERS={
   "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*"},
   "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,clients:"*"},
   "francisco.huamantinco@aspiriateam.com":{name:"Francisco Huamantinco",role:"kam",kam:"Francisco Huamantinco",zona:"Ayacucho",clients:["sip"]},
-  "oscar.cano@aspiriateam.com":{name:"Oscar Cano",role:"kam",kam:"Oscar Cano",zona:"Juliaca",clients:["sip"]},
+  "brian.huaquipaco@aspiriateam.com":{name:"Brian Huaquipaco",role:"kam",kam:"Brian Huaquipaco",zona:"Juliaca",clients:["sip"]},
   // Cliente (solo lectura): ingresa con usuario y contraseña creados por ASPIRIA en Firebase → Authentication
   "gestionsip@aspiriateam.com":{name:"Gestión SIP",role:"cliente",kam:null,clients:["sip"]}
 };
+/* Relevo de KAM: la cartera del que sale pasa al que entra. Se aplica cuando un administrador abre el programa
+   (los KAM no pueden leer la cartera ajena). */
+const KAM_RELEVOS={"Oscar Cano":"Brian Huaquipaco"};
 const LOGIN_DOMAIN="aspiriateam.com"; // el cliente escribe solo su usuario (ej. gestionsip) y se completa @aspiriateam.com
 const loginEmailOf=v=>{v=(v||"").trim().toLowerCase();return v&&!v.includes("@")?v+"@"+LOGIN_DOMAIN:v;};
 Object.entries(USERS).forEach(([em,u])=>u.em=em);
@@ -1915,13 +1919,13 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
   if(T==="estac")C.push(["<th>Campaña · adenda</th>",campCell]);
   C.push([th("last","Última acción"),lastCell],[th("next","Próxima acción"),nextCell]);
   if(T==="afil")C.push([th("salud","Salud"),saludCell]);
-  if(!isClient())C.push(["<th></th>",r=>`<button class="icon-btn" style="width:30px;height:30px" title="Registrar acción" aria-label="Registrar acción" onclick="event.stopPropagation();openDealAction(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>`]);
+  if(!isClient())C.push(["<th></th>",r=>`<button class="icon-btn" style="width:30px;height:30px" title="Editar gestión" aria-label="Editar gestión" onclick="event.stopPropagation();openDealEdit(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>`]);
   const wl=cfg?cfg.wonL.toLowerCase():"ganadas",ll=cfg?cfg.lostL.toLowerCase():"perdidas";
   // celular: tarjetas con lo esencial (marca, etapa, próxima acción) y «Registrar acción»
   $("#crmMobile").innerHTML=rows.length?rows.map(r=>`<div class="crm-mcard ${r.nextSt==="overdue"?"alert":""}" onclick="openDealDetail(${r.d.id})">
       <div class="mc-top"><div class="t-logo" style="width:34px;height:34px;font-size:12px;flex:none">${h(initials(r.d.brand))}</div><div style="min-width:0;flex:1"><div class="mc-name">${h(r.d.brand)}</div><div class="mc-sub">${r.m.contact?h(r.m.contact.name):"Sin contacto"} · ${h(r.cat)}${seesAll()?" · "+h(r.kam):""}</div></div>${stageChip(r.d.etapa)}</div>
       <div class="mc-next">${nextCell(r)}</div>
-      ${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button>`:""}
+      ${isClient()?"":`<div class="mc-acts"><button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealEdit(${r.d.id})">Editar datos</button>${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button>`:""}</div>`}
     </div>`).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")} · la gestión completa (filtros e indicadores) está en la versión de escritorio</div>`
     :`<div class="crm-mempty"><div style="font-weight:600">Sin gestiones en esta vista</div><div class="faint" style="margin-top:4px;font-size:12.5px">${isClient()?"Cambia la vista o los filtros.":"Crea una con «Nueva gestión»."}</div></div>`;
   $("#crmTable").innerHTML=rows.length?`<div class="tbl-wrap"><table class="table crm-table"><thead><tr>${C.map(c=>c[0]).join("")}</tr></thead>
@@ -2112,7 +2116,7 @@ function openDealDetail(id){const d=DEALS.find(x=>x.id===id);if(!d)return;const 
     <div class="sub-h">Historial de la gestión (${inters.length})</div>
     <div style="position:relative;padding-left:24px">${inters.length?inters.map(timelineItem).join(""):'<span class="faint">Sin acciones registradas aún</span>'}</div>
   </div>
-  <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button>${closeBtn}</div>`;openModal();
+  <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button><button class="btn btn-ghost" onclick="closeModal();openDealEdit(${id})">Editar datos</button>${closeBtn}</div>`;openModal();
 }
 /* --- Nueva gestión: prospecto (afiliación), renovación o campaña estacional --- */
 function openNewDeal(tipo){tipo=tipo||(crmF.tipo==="all"?"afil":crmF.tipo);const brands=mine(COMMERCES).slice().sort((a,b)=>a.n.localeCompare(b.n));
@@ -2208,6 +2212,46 @@ function confirmDeleteDeal(id){const d=DEALS.find(x=>x.id===id);if(!d)return;
       // el contacto creado con el prospecto se borra si nadie más lo usa y la marca no es un comercio afiliado
       if(d.contactId&&!DEALS.some(x=>x.contactId===d.contactId)&&!INTERACTIONS.some(i=>i.contactId===d.contactId)&&!COMMERCES.some(c=>c.n===d.brand))CONTACTS=CONTACTS.filter(c=>c.id!==d.contactId);
       persist();closeModal();toast("Gestión borrada");go(state.view);}});}
+/* --- Editar gestión (lápiz): completar o corregir los datos que faltaron al crearla (contacto, categoría, marca, próxima acción).
+   No cambia la etapa ni deja historial: eso se hace con «Registrar acción». */
+function openDealEdit(id){const d=DEALS.find(x=>x.id===id);if(!d)return;
+  if(!isAdmin()&&dealKam(d)!==USER.kam){toast("Solo puedes editar gestiones de tu cartera");return;}
+  const t=dealTipo(d),cfg=tipoCfg(d),m=dealMeta(d),c=m.contact||{},open=!(d.etapa===cfg.won||d.etapa===cfg.lost),prospect=t==="afil"&&!isCommerce(d.brand);
+  const miss=[!m.contact&&"contacto",m.contact&&!c.tel&&"celular",m.contact&&!c.email&&"email"].filter(Boolean);
+  $("#modal").className="modal";
+  $("#modal").innerHTML=modalHead(`Editar gestión · ${h(d.brand)}`)+`<div class="modal-body">
+    <div class="row gap8" style="margin-bottom:12px;flex-wrap:wrap"><span class="chip c-slate"><span class="d"></span>${h(cfg.l)}${d.temporada?" · "+h(d.temporada):""}</span>${stageChip(d.etapa)}${miss.length?`<span class="chip c-amber"><span class="d"></span>Falta: ${miss.join(", ")}</span>`:""}</div>
+    ${prospect?`<div class="field-row"><div class="field"><label>Marca *</label><input id="de_brand" value="${h(d.brand)}" autocomplete="off"/></div><div class="field"><label>Categoría</label><select id="de_cat">${CATS.map(x=>`<option ${x===d.cat?"selected":""}>${x}</option>`).join("")}</select></div></div>
+      ${isAdmin()?`<div class="field"><label>KAM responsable</label><select id="de_kam">${[...new Set([...KAMS.map(k=>k.n),dealKam(d)].filter(Boolean))].map(k=>`<option ${k===dealKam(d)?"selected":""}>${h(k)}</option>`).join("")}</select></div>`:""}`:""}
+    <div class="nd-sec">Contacto${m.contact?"":" (aún sin registrar)"}</div>
+    <div class="field-row"><div class="field"><label>Nombre</label><input id="de_cname" value="${h(c.name||"")}" placeholder="Nombre y apellido"/></div><div class="field"><label>Cargo</label><input id="de_crole" value="${h(c.role||"")}" placeholder="Ej. Gerente comercial"/></div></div>
+    <div class="field-row"><div class="field"><label>Celular</label><input id="de_ctel" type="tel" inputmode="tel" autocomplete="off" value="${h(c.tel||"")}" placeholder="+51 9…"/></div><div class="field"><label>Email</label><input id="de_cmail" type="email" inputmode="email" autocapitalize="off" value="${h(c.email||"")}" placeholder="correo@marca.pe"/></div></div>
+    ${open?`<div class="nd-sec">Próxima acción</div><div class="field-row"><div class="field"><label>Próxima acción *</label><input id="de_next" value="${h(d.next||"")}"/></div><div class="field"><label>Fecha *</label><input id="de_nextdate" type="date" min="${todayISO()}" value="${h(d.nextDate||"")}"/></div></div>`:""}
+    <div class="faint" style="font-size:11.5px">Para cambiar la etapa o dejar constancia de lo que hiciste, usa «Registrar acción».</div>
+  </div><div class="modal-foot"><button class="btn btn-danger" style="margin-right:auto" onclick="confirmDeleteDeal(${id})">Borrar</button><button class="btn btn-ghost" onclick="askClose()">Cancelar</button>${open?`<button class="btn btn-ghost" onclick="closeModal();openDealAction(${id})">Registrar acción</button>`:""}<button class="btn btn-primary" onclick="saveDealEdit(${id})">Guardar cambios</button></div>`;openModal();}
+function saveDealEdit(id){clearAllErr();const d=DEALS.find(x=>x.id===id);if(!d)return;const cfg=tipoCfg(d),open=!(d.etapa===cfg.won||d.etapa===cfg.lost);
+  const v=s=>$(s)?$(s).value.trim():"";
+  const brand=$("#de_brand")?v("#de_brand"):d.brand;if(!brand)return fieldErr("#de_brand","Ingresa el nombre de la marca");
+  if(brand!==d.brand){if(COMMERCES.some(b=>norm(b.n)===norm(brand)))return fieldErr("#de_brand",`${brand} ya está afiliada`);
+    if(DEALS.some(x=>x.id!==id&&dealTipo(x)==="afil"&&norm(x.brand)===norm(brand)&&!["Convenio firmado","Perdido"].includes(x.etapa)))return fieldErr("#de_brand",`${brand} ya tiene una gestión de afiliación abierta`);}
+  const cn=v("#de_cname"),cr=v("#de_crole"),tel=v("#de_ctel"),em=v("#de_cmail");
+  if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return fieldErr("#de_cmail","Revisa el email");
+  const ct=dealMeta(d).contact;
+  if(!ct&&!cn&&(cr||tel||em))return fieldErr("#de_cname","Indica el nombre del contacto");
+  if(ct&&!cn)return fieldErr("#de_cname","El contacto necesita un nombre");
+  let next=d.next,nd=d.nextDate;
+  if(open){next=v("#de_next");nd=v("#de_nextdate");if(!next)return fieldErr("#de_next","Toda gestión abierta necesita su próxima acción");
+    if(!nd)return fieldErr("#de_nextdate","Indica la fecha de la próxima acción");if(nd!==d.nextDate&&nd<todayISO())return fieldErr("#de_nextdate","La próxima acción no puede estar en el pasado");}
+  const old=d.brand;
+  if(brand!==old){d.brand=brand;INTERACTIONS.forEach(i=>{if(i.dealId===id)i.brand=brand;});}
+  if($("#de_cat"))d.cat=$("#de_cat").value;
+  if($("#de_kam"))d.kam=$("#de_kam").value;
+  if(ct){if(brand!==old&&ct.brand===old)ct.brand=brand;Object.assign(ct,{name:cn,role:cr||ct.role||"Contacto comercial",tel,email:em});
+    if(!d.contactId)d.contactId=ct.id;INTERACTIONS.forEach(i=>{if(i.contactId===ct.id)i.contactName=cn;});}
+  else if(cn){const cid=uid();CONTACTS.push({id:cid,brand,name:cn,role:cr||"Contacto comercial",tel,email:em,salud:60,convenio:""});d.contactId=cid;
+    INTERACTIONS.forEach(i=>{if(i.dealId===id){i.contactId=cid;i.contactName=cn;}});}
+  if(open){d.next=next;d.nextDate=nd;}
+  persist();closeModal();toast(`Datos actualizados · ${brand}`);go(state.view);}
 function daFilter(){const q=norm($("#da_q").value);[...$("#da_deal").options].forEach(o=>{o.hidden=!!q&&!norm(o.textContent).includes(q);});}
 function onDealPick(etapa){const d=DEALS.find(x=>x.id===+$("#da_deal").value);if(!d||!$("#da_etapa"))return;const cfg=tipoCfg(d);
   $("#da_etapa").innerHTML=cfg.etapas.map(e=>`<option ${e===(etapa||d.etapa)?"selected":""}>${e}</option>`).join("");
@@ -3631,7 +3675,7 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
   DEMO_DATA=false;Object.values(SYNC_COLS).forEach(([,set])=>set([]));
   RESULTS={updatedBy:"—",updated:"—",metrics:[]};PORTFOLIO={activos:0,inactivos:0,proceso:0};GEO={provincias:[],distritos:[]};
   return new Promise((ok,ko)=>{const names=Object.keys(SYNC_COLS);let pending=names.length+1,failed=false;
-    const done=()=>{if(--pending===0&&!failed){_fbReady=true;ok();if(canWriteData()){fbPersist();fileMigrate();}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
+    const done=()=>{if(--pending===0&&!failed){_fbReady=true;if(isAdmin())applyKamRelevos();ok();if(canWriteData()){fbPersist();fileMigrate();}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
     const fail=e=>{if(failed)return;failed=true;fbStop();ko(e);};
     names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();let first=true;
       const col=fbClient().collection(n.toLowerCase()),q=isKamUser()?col.where("kam","==",USER.kam):col;
@@ -3647,6 +3691,9 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
     _fbSubs.push(fbClient().collection("meta").doc("config").onSnapshot(doc=>{if(CLIENT!==cid)return;const j=doc.exists?(doc.data()||{}).d:null;
       if(typeof j==="string"&&j!==_fbCfg){_fbCfg=j;try{applyCfg(JSON.parse(j));}catch(e){}if(!cfgFirst)remoteRefresh();}
       if(cfgFirst){cfgFirst=false;done();}},e=>{console.error("config",e);if(cfgFirst){cfgFirst=false;fail(e);}}));});}
+/* Pasa los registros del KAM que salió al que lo reemplaza (KAM_RELEVOS); fbPersist los sube con su nuevo dueño */
+function applyKamRelevos(){let n=0;Object.values(SYNC_COLS).forEach(([get])=>get().forEach(o=>{if(o&&KAM_RELEVOS[o.kam]){o.kam=KAM_RELEVOS[o.kam];n++;}}));
+  if(n)console.info(`Relevo de KAM: ${n} registros reasignados`);}
 const canWriteData=()=>!!USER&&USER.role!=="cliente";
 const isKamUser=()=>!!USER&&USER.role==="kam";
 /* Dueño de cada registro (campo kam en Firestore): las reglas solo dejan a cada KAM leer, crear, editar y borrar lo suyo */
@@ -3757,7 +3804,7 @@ async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=
   st.openCursor().onsuccess=e=>{const cur=e.target.result;if(!cur)return;if(String(cur.key).startsWith(pre))cur.delete();cur.continue();};}catch(e){}}
 /* Cliente: solo lectura. Envuelve las funciones que crean o modifican datos para que no actúen con ese rol,
    aunque se invoquen desde la consola, un atajo o un botón que el CSS no haya ocultado. */
-const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","deleteBank","createBank","onBankFile","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage","confirmDeleteDeal"];
+const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","deleteBank","createBank","onBankFile","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage","confirmDeleteDeal","openDealEdit","saveDealEdit"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
 try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
 if(USE_FB){$("#gLogin").hidden=loginMode!=="operador";$("#pwLogin").hidden=loginMode!=="cliente";fbInitAuth();}

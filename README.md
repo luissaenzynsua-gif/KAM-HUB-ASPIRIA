@@ -28,7 +28,7 @@ El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores)
 |---|---|---|---|---|
 | `luis.saenz@aspiriateam.com` · `stefano.agurto@aspiriateam.com` | Operador | Admin | Todos | Todo, consolidado, y gestiona todo (panel Admin incluido) |
 | `francisco.huamantinco@aspiriateam.com` (Ayacucho) | Operador | KAM | Tarjeta SIP | Solo su cartera: Mi día, CRM, campañas, PDV, Biblioteca, dashboards y exportables |
-| `oscar.cano@aspiriateam.com` (Juliaca) | Operador | KAM | Tarjeta SIP | Solo su cartera: Mi día, CRM, campañas, PDV, Biblioteca, dashboards y exportables |
+| `brian.huaquipaco@aspiriateam.com` (Juliaca; reemplaza a Oscar Cano, su cartera pasa a Brian vía `KAM_RELEVOS`) | Operador | KAM | Tarjeta SIP | Solo su cartera: Mi día, CRM, campañas, PDV, Biblioteca, dashboards y exportables |
 
 Pestaña **Cliente**: el cliente escribe solo su **usuario** (ej. `gestionsip`) y la app completa `@aspiriateam.com`. Usuario actual: `gestionsip` → `gestionsip@aspiriateam.com` (Tarjeta SIP, solo lectura). Para crear otro: (1) agregarlo a `USERS` con `role:"cliente"` y su lista `clients`, y publicar; (2) crearlo en la consola de Firebase → Authentication → Usuarios → Agregar usuario (usuario@aspiriateam.com + contraseña); (3) que un administrador entre una vez. Si olvida la contraseña, se restablece desde la consola (el buzón no existe).
 
