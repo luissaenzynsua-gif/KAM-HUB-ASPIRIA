@@ -751,8 +751,16 @@ const CIUDADES={
 const CIUDAD_LIST=Object.keys(CIUDADES);
 const DISTRITOS=CIUDAD_LIST.flatMap(c=>CIUDADES[c]);
 const DIST_CIUDAD=Object.fromEntries(CIUDAD_LIST.flatMap(c=>CIUDADES[c].map(d=>[d,c])));
-const ciudadDe=d=>DIST_CIUDAD[d]||"Lima";
-const zonaDe=c=>c==="Lima"||c==="Callao"?"lima":"prov"; // Lima y Callao / Provincias
+/* Ciudades de trabajo: solo donde hay KAM (su «zona» en la lista de usuarios: hoy Ayacucho y Juliaca). Son las únicas que se ofrecen
+   al registrar o importar un PDV; si mañana entra un KAM con otra ciudad, aparece sola. La geografía completa queda para leer datos antiguos. */
+const CIUDADES_ACTIVAS=()=>{const z=[...new Set(Object.values(USERS).map(u=>u.zona).filter(c=>c&&CIUDADES[c]))].sort((a,b)=>a.localeCompare(b));return z.length?z:CIUDAD_LIST;};
+const DISTRITOS_ACTIVOS=()=>CIUDADES_ACTIVAS().flatMap(c=>CIUDADES[c]);
+const ciudadDe=d=>DIST_CIUDAD[d]||CIUDADES_ACTIVAS()[0];
+const zonaDe=c=>c||""; // la zona de un PDV es su ciudad (Ayacucho, Juliaca…)
+/* Ciudad por defecto de un PDV nuevo: la del KAM; si no tiene, la primera ciudad de trabajo */
+const ciudadDefault=kam=>{const u=Object.values(USERS).find(x=>x.kam===kam&&x.zona&&CIUDADES[x.zona]);return u?u.zona:CIUDADES_ACTIVAS()[0];};
+/* Opciones de ciudad: las de trabajo + la actual del registro (si es antigua, no se pierde) */
+const ciudadOpts=cur=>[...new Set([...CIUDADES_ACTIVAS(),...(cur&&CIUDADES[cur]?[cur]:[])])];
 /* Ubicación oficial (INEI) de cada ciudad: [departamento, provincia]. Todos los distritos de la lista pertenecen a esa provincia. */
 const CIUDAD_UBIGEO={"Lima":["Lima","Lima"],"Callao":["Callao","Callao"],"Arequipa":["Arequipa","Arequipa"],"Trujillo":["La Libertad","Trujillo"],
   "Chiclayo":["Lambayeque","Chiclayo"],"Piura":["Piura","Piura"],"Cusco":["Cusco","Cusco"],"Huancayo":["Junín","Huancayo"],"Ica":["Ica","Ica"],
@@ -1585,7 +1593,7 @@ VIEWS.puntos=()=>{const all=pvRows();
     <div class="crm-filters">
       ${seesAll()?sel("pvKam","kam","KAM",uniq("kam").map(k=>[k,k])):""}
       ${sel("pvEjec","ejec","Capacitador",[...EJECUTIVOS.map(e=>[e,e]),["__none","Sin asignar"]])}
-      ${sel("pvCiudad","ciudad","Ciudad",uniq("ciudad").map(c=>[c,c]))}
+      ${sel("pvCiudad","ciudad","Provincia",uniq("ciudad").map(c=>[c,c]))}
       ${sel("pvDistrito","distrito","Distrito",uniq("distrito").map(d=>[d,d]))}
       ${sel("pvUbic","ubic","Ubicación",[["cc","Centro comercial"],["calle","Calle / avenida"]])}
       ${sel("pvCc","cc","C.C.",ccs.map(c=>[c,c]))}
@@ -1595,7 +1603,7 @@ VIEWS.puntos=()=>{const all=pvRows();
       ${sel("pvFlag","flag","Código POS",[["nocode","Sin código de comercio"],["dup","Código repetido en otro PDV"]])}
       ${sel("pvEstado","estado","Estado",[["act","Activos"],["inact","Inactivos"]])}
       ${sel("pvMsi","msi","MSI",[["on","MSI activo"],["off","Excluido manualmente"],["na","Marca no afiliada"],["nooff","Sin MSI (todos)"]])}
-      <label class="crm-fw" style="margin-left:auto;background:var(--bg)"><span>Agrupar</span><select id="pvGroupSel" onchange="pvGroup=this.value;pvCollapsed.clear();renderPv()">${[["brand","Marca"],["distrito","Distrito"],["cc","Centro comercial"],["ejecutivo","Capacitador"],["ciudad","Ciudad"],["","Sin agrupar"]].map(([v,l])=>`<option value="${v}" ${pvGroup===v?"selected":""}>${l}</option>`).join("")}</select></label>
+      <label class="crm-fw" style="margin-left:auto;background:var(--bg)"><span>Agrupar</span><select id="pvGroupSel" onchange="pvGroup=this.value;pvCollapsed.clear();renderPv()">${[["brand","Marca"],["distrito","Distrito"],["cc","Centro comercial"],["ejecutivo","Capacitador"],["ciudad","Provincia"],["","Sin agrupar"]].map(([v,l])=>`<option value="${v}" ${pvGroup===v?"selected":""}>${l}</option>`).join("")}</select></label>
     </div>
     <div id="pvTable"></div>
   </div>`;};
@@ -1604,7 +1612,9 @@ function togglePvF(k,v){setPvF(k,pvF[k]===v?"":v);}
 
 function renderPv(){if(!$("#pvTable"))return;
   const rows=pvFiltered(),base=pvFiltered("zona"),T=rows.length;
-  const lima=rows.filter(p=>p.zona==="lima").length,prov=T-lima,cc=rows.filter(isCC).length;
+  const cc=rows.filter(isCC).length;
+  // ciudades de trabajo (+ cualquier otra que aparezca en los datos), con su número de PDV
+  const cityList=[...new Set([...CIUDADES_ACTIVAS(),...base.map(p=>p.ciudad)])].filter(Boolean),cityN=c=>rows.filter(p=>p.ciudad===c).length,CITY_TONE=["#2B80D4","#00A68F","#7A5BD0","#E08A1E"];
   const dists=new Set(rows.map(p=>p.distrito)).size,ciudades=new Set(rows.map(p=>p.ciudad)).size,ccN=new Set(rows.filter(isCC).map(p=>norm(p.cc))).size;
   const noCode=rows.filter(p=>!p.codes.length).length,dupN=rows.filter(p=>p.dupCodes.length).length,noEj=rows.filter(p=>!p.ejecutivo).length,brands=new Set(rows.map(p=>p.brand)).size;
   const promoN=rows.filter(p=>p.promos>0).length,msiN=rows.filter(p=>p.msiOn).length,bothN=rows.filter(p=>p.promos>0&&p.msiOn).length,bothOn=pvF.promo==="con"&&pvF.msi==="on",msiEx=rows.filter(p=>p.msiElig&&!p.msiOn).length;
@@ -1612,8 +1622,7 @@ function renderPv(){if(!$("#pvTable"))return;
   const st=(l,v,sub,on,act,tone)=>`<button class="crm-stat ${on?"on":""}" onclick="${act}">${tone?`<i style="background:${tone}"></i>`:""}<div class="dl">${l}</div><div class="crm-stat-v">${v}</div><div class="faint" style="font-size:11px">${sub}</div></button>`;
   $("#pvStats").innerHTML=
      st("Puntos de venta",T,`${plural(brands,"marca","marcas")} · ${plural(dists,"distrito","distritos")}`,Object.keys(PV_DEF).every(k=>!pvF[k]),"pvF={...PV_DEF};go('puntos')","#0D1B4B")
-    +st("Lima y Callao",lima,`${pctOf(lima,T)}% del total`,pvF.zona==="lima","setPvF('zona',pvF.zona==='lima'?'':'lima')","#2B80D4")
-    +st("Provincias",prov,`${pctOf(prov,T)}% · ${plural(new Set(rows.filter(p=>p.zona==="prov").map(p=>p.ciudad)).size,"ciudad","ciudades")}`,pvF.zona==="prov","setPvF('zona',pvF.zona==='prov'?'':'prov')","#00A68F")
+    +cityList.slice(0,3).map((c,i)=>st(c,cityN(c),`${pctOf(cityN(c),T)}% del total`,pvF.zona===c,`setPvF('zona',pvF.zona==='${esc(c)}'?'':'${esc(c)}')`,CITY_TONE[i%4])).join("")
     +st("Con promoción activa",promoN,`${pctOf(promoN,T)}% · campaña o incentivo vigente`,pvF.promo==="con"&&!bothOn,"togglePvF('promo','con')","#00A68F")
     +st("Con meses sin intereses",msiN,`${pctOf(msiN,T)}%${msiEx?` · ${msiEx} excluidos`:""}`,pvF.msi==="on"&&!bothOn,"togglePvF('msi','on')","#2B80D4")
     +st("Con ambos programas",bothN,`${pctOf(bothN,T)}% · promoción + MSI activos`,bothOn,"togglePvBoth()","#0D1B4B");
@@ -1622,8 +1631,8 @@ function renderPv(){if(!$("#pvTable"))return;
     return top.map(([l,v,val])=>`<button class="pv-bar ${pvF[key]===(val??l)?"on":""}" onclick="togglePvF('${key}','${esc(val??l)}')" ${tipAttr(l,`${plural(v,unitS,unitP)} · ${pctOf(v,T)}% del total`)}><span class="pv-bar-l"><span>${h(l)}</span><b class="tnum">${v}</b></span><span class="pv-bar-t"><i style="width:${v/mx*100}%;background:${typeof color==="function"?color(l):color}"></i></span></button>`).join("")
       +(data.length>max?`<div class="faint" style="font-size:11px;margin-top:4px">+${data.length-max} más · usa los filtros</div>`:"");};
   const count=(arr,f)=>Object.entries(arr.reduce((m,p)=>{const k=f(p);if(k)m[k]=(m[k]||0)+1;return m},{})).sort((a,b)=>b[1]-a[1]);
-  const byProv=pvF.zona==="prov"||(!lima&&prov);
-  const geo=byProv?count(rows,p=>p.ciudad):count(rows,p=>p.distrito);
+  const byProv=false; // cobertura siempre por distrito: las ciudades ya están en los indicadores y pestañas
+  const geo=count(rows,p=>p.distrito);
   const ccList=count(rows.filter(isCC),p=>p.cc);
   const ejList=[...count(rows,p=>p.ejecutivo),...(noEj?[["Sin asignar",noEj,"__none"]]:[])];
   $("#pvCharts").innerHTML=`
@@ -1637,8 +1646,7 @@ function renderPv(){if(!$("#pvTable"))return;
     <div class="card pad"><div class="row between" style="margin-bottom:12px"><div class="h-title">Carga por capacitador</div><span class="faint" style="font-size:11px">PDV asignados</span></div>
       ${ejList.length?cbars(ejList,"ejec",l=>l==="Sin asignar"?"#E08A1E":"#00A68F","PDV","PDV"):'<span class="faint">Sin datos</span>'}</div>`;
   // pestañas de zona
-  const zl=base.filter(p=>p.zona==="lima").length;
-  $("#pvZona").innerHTML=[["","Todos",base.length],["lima","Lima y Callao",zl],["prov","Provincias",base.length-zl]].map(([k,l,n])=>`<button class="${pvF.zona===k?"on":""}" onclick="setPvF('zona','${k}')">${l}<span class="tnum">${n}</span></button>`).join("");
+  $("#pvZona").innerHTML=[["","Todos",base.length],...cityList.map(c=>[c,c,base.filter(p=>p.ciudad===c).length])].map(([k,l,n])=>`<button class="${pvF.zona===k?"on":""}" onclick="setPvF('zona','${k}')">${l}<span class="tnum">${n}</span></button>`).join("");
   // tabla
   rows.sort((a,b)=>a.brand.localeCompare(b.brand)||a.ciudad.localeCompare(b.ciudad)||a.distrito.localeCompare(b.distrito)||a.dir.localeCompare(b.dir));
   const showBrand=pvGroup!=="brand"; // agrupado por marca: la marca ya está en el encabezado del grupo
@@ -1649,7 +1657,7 @@ function renderPv(){if(!$("#pvTable"))return;
       <td><span class="pv-chev ${open?"on":""}">›</span></td>
       ${showBrand?`<td><div class="t-name">${h(p.brand)}</div><div class="t-cat">${h(p.cat)}</div></td>`:""}
       <td><div class="row gap8" style="flex-wrap:nowrap">${isCC(p)?'<span class="chip c-violet" style="padding:2px 6px">C.C.</span>':`<span class="mini-tag" style="margin:0">${h(p.via)}</span>`}<span style="font-weight:500">${h(p.dir)}</span></div>${p.activo?"":`<div><span class="chip c-slate" title="${h(p.inactivoMotivo||"")}">Inactivo desde ${fmtDate(p.inactivoDesde)}</span></div>`}</td>
-      <td><div>${h(p.distrito)}</div><div class="t-cat">${h(p.ciudad)}${p.zona==="prov"?" · provincia":""}</div></td>
+      <td><div>${h(p.distrito)}</div><div class="t-cat">${h(p.ciudad)}</div></td>
       <td>${p.codes.length?p.codes.map(codeTag).join(""):'<span class="chip c-amber">Sin código</span>'}${p.dupCodes.length?`<div><span class="chip c-amber" title="El mismo POS figura en otro PDV: puede haber rotado">⚠ ${p.dupCodes.join(", ")} repetido</span></div>`:""}</td>
       ${seesAll()?`<td>${kamPill(p.kam)}</td>`:""}
       <td>${p.ejecutivo?`<span style="font-size:12.5px">${h(p.ejecutivo)}</span>`:'<span class="chip c-amber">Sin asignar</span>'}</td>
@@ -1665,7 +1673,7 @@ function renderPv(){if(!$("#pvTable"))return;
         ${col?"":`<tbody>${ps.map(row).join("")}</tbody>`}`;}).join("");}
   else body=`<tbody>${rows.slice(0,pvLimit).map(row).join("")}</tbody>`;
   $("#pvTable").innerHTML=T?`<div class="tbl-wrap"><table class="table pv-table">${head}${body}
-    <tfoot><tr><td colspan="${cols}" style="font-size:12px"><b>${plural(T,"punto de venta","puntos de venta")}</b><span class="faint"> · ${lima} en Lima y Callao · ${prov} en provincias · ${promoN} con promoción · ${msiN} con MSI · ${bothN} con ambos · ${cc} en C.C.${noCode?` · ${noCode} sin código`:""}${dupN?` · ${dupN} con código repetido`:""}${noEj?` · ${noEj} sin capacitador`:""}</span>
+    <tfoot><tr><td colspan="${cols}" style="font-size:12px"><b>${plural(T,"punto de venta","puntos de venta")}</b><span class="faint"> · ${cityList.filter(cityN).map(c=>`${cityN(c)} en ${h(c)}`).join(" · ")} ·${promoN} con promoción · ${msiN} con MSI · ${bothN} con ambos · ${cc} en C.C.${noCode?` · ${noCode} sin código`:""}${dupN?` · ${dupN} con código repetido`:""}${noEj?` · ${noEj} sin capacitador`:""}</span>
       ${!pvGroup&&T>pvLimit?` <button class="btn btn-ghost btn-sm" style="margin-left:10px" onclick="pvLimit+=200;renderPv()">Mostrar ${Math.min(200,T-pvLimit)} más</button>`:""}</td></tr></tfoot></table></div>`
     :`<div style="padding:44px;text-align:center"><div style="font-weight:600">Sin puntos de venta para estos filtros</div><div class="faint" style="margin-top:4px">Usa «Limpiar filtros» o registra PDV desde Comercial.</div></div>`;}
 /* Cruce: PDV con promoción activa y MSI activo a la vez */
@@ -1688,7 +1696,7 @@ function pvEditor(){const d=pvDraft;
     <div class="pv-ed-grid">
       <div class="field"><label>Vía</label><select onchange="pvDraft.via=this.value">${VIAS.map(v=>`<option ${v===d.via?"selected":""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>Dirección</label><input value="${h(d.dir)}" oninput="pvDraft.dir=this.value" placeholder="Ej. Jockey Plaza, Tienda 245"/></div>
-      <div class="field"><label>Ciudad</label><select onchange="pvDraft.ciudad=this.value;pvDraft.distrito=CIUDADES[this.value][0];renderPv()">${CIUDAD_LIST.map(c=>`<option ${c===d.ciudad?"selected":""}>${c}</option>`).join("")}</select></div>
+      <div class="field"><label>Provincia</label><select onchange="pvDraft.ciudad=this.value;pvDraft.distrito=CIUDADES[this.value][0];renderPv()">${ciudadOpts(d.ciudad).map(c=>`<option ${c===d.ciudad?"selected":""}>${c}</option>`).join("")}</select></div>
       <div class="field"><label>Distrito</label><select onchange="pvDraft.distrito=this.value">${CIUDADES[d.ciudad].map(x=>`<option ${x===d.distrito?"selected":""}>${x}</option>`).join("")}</select></div>
       <div class="field"><label>Capacitador</label><select onchange="pvDraft.ejecutivo=this.value"><option value="">Sin asignar</option>${EJECUTIVOS.map(e=>`<option ${e===d.ejecutivo?"selected":""}>${h(e)}</option>`).join("")}</select></div>
     </div>
@@ -1718,14 +1726,14 @@ function savePvEdit(){const p=PUNTOS.find(x=>x.id===pvEdit);if(!p)return;const d
   pvEdit=null;pvDraft=null;toast(dup.length?`Guardado · aviso: ${dup.join(", ")} también figura en otro PDV (posible rotación de POS)`:"Punto de venta actualizado · también en Comercial");renderPv();}
 function exportPuntos(){const rows=pvFiltered();if(!rows.length)return toast("No hay puntos de venta en esta vista");
   // Una fila por punto de venta con toda su información: marca, ubicación, códigos, programas, beneficios, incentivos y convenio
-  downloadSheet("puntos_de_venta.xlsx",["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Capacitador","Zona","Departamento","Provincia","Ciudad","Distrito","Ubicación","Centro comercial","Vía","Dirección","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","MSI de la marca","MSI en el PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
+  downloadSheet("puntos_de_venta.xlsx",["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Capacitador","Provincia","Distrito","Ubicación","Centro comercial","Vía","Dirección","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","MSI de la marca","MSI en el PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
     rows.map(p=>{const b=COMMERCES.find(x=>x.id===p.brandId)||{},camps=p.promoList.filter(c=>CAMPAIGNS.includes(c)),incs=p.promoList.filter(c=>INCENTIVOS.includes(c));
-      return [p.brand,b.razonSocial||"",b.ruc||"",p.cat,b.sub||"",b.modalidad||"",p.kam,p.ejecutivo||"",p.zona==="lima"?"Lima y Callao":"Provincias",...ubigeoDe(p.ciudad),p.ciudad,p.distrito,isCC(p)?"Centro comercial":"Calle / avenida",p.cc,p.via,p.dir,
+      return [p.brand,b.razonSocial||"",b.ruc||"",p.cat,b.sub||"",b.modalidad||"",p.kam,p.ejecutivo||"",p.ciudad,p.distrito,isCC(p)?"Centro comercial":"Calle / avenida",p.cc,p.via,p.dir,
         p.codes.join(", "),p.codes.filter(c=>codeType(c)==="Niubiz").join(", "),p.codes.filter(c=>codeType(c)==="Mastercard").join(", "),p.dupCodes.join(", "),
         b.msi?`MSI · ${(b.msiPlazos||[]).join(", ")} meses`:"No afiliada",p.msiOn?"Activo":p.msiElig?"Excluido":"",
         camps.length,camps.map(c=>c.nombre||c.promo).join(" | "),incs.length,incs.map(c=>c.inc).join(" | "),
         p.ci.estado,p.ci.vig||"",p.ci.has?(p.ci.uploaded?"Sí":"Pendiente"):"",p.activo?"Activo":"Inactivo",p.inactivoDesde||"",p.inactivoMotivo||""];}),
-    {sheet:"Puntos de venta",freezeCols:1,wrap:[17,24,26]});}
+    {sheet:"Puntos de venta",freezeCols:1,wrap:[14,21,23]});}
 
 /* ---- CAMPAÑAS & INCENTIVOS ---- */
 VIEWS.campanas=()=>{
@@ -1836,7 +1844,7 @@ function validateDeal(id){const d=DEALS.find(x=>x.id===id);if(!d||!isClient()||!
 function unvalidateDeal(id){const d=DEALS.find(x=>x.id===id);if(!d||!isClient())return;
   confirmBox({title:"Quitar validación",msg:`¿Quitas la validación de <b>${h(d.brand)}</b>? Volverá a quedar pendiente de validar.`,ok:"Quitar validación",danger:true,
     onOk:()=>{closeModal();valSave(id,null);toast(`${d.brand} · validación quitada`);}});}
-const geoLabel=g=>g[0]?`${g[0]} · prov. ${g[1]} (${g[2]})`:"Sin zona"; // g = kamGeo(kam)
+const geoLabel=g=>g[0]||"Sin zona"; // solo la ciudad del KAM (Juliaca, Ayacucho…); sin provincia ni departamento oficiales
 let crmF={...CRM_DEF};
 let crmSort={k:"next",dir:1};
 const STALE_DAYS=14;
@@ -1880,7 +1888,7 @@ function crmMatch(r,f,skip){const q=f.q.trim().toLowerCase();
     &&(!f.conv||(f.conv==="alerta"?["Por vencer","Vencido"].includes(r.ci.estado):f.conv==="pendiente"?r.ci.has&&!r.ci.uploaded:r.ci.estado===f.conv))
     &&(!f.next||(f.next==="week"?["today","week"].includes(r.nextSt):r.nextSt===f.next))
     &&(!f.salud||(f.salud==="alta"?r.salud>=70:f.salud==="media"?r.salud>=45&&r.salud<70:r.salud<45))
-    &&(!q||[r.d.brand,r.m.contact&&r.m.contact.name,r.kam,...r.geo,r.d.next,r.cat,r.b.razonSocial,r.d.temporada].join(" ").toLowerCase().includes(q));}
+    &&(!q||[r.d.brand,r.m.contact&&r.m.contact.name,r.kam,r.zona,r.d.next,r.cat,r.b.razonSocial,r.d.temporada].join(" ").toLowerCase().includes(q));}
 const CONV_ORDER=["Vencido","Por vencer","Sin vigencia","Sin convenio","Vigente"];
 const CRM_SORTS={brand:r=>r.d.brand.toLowerCase(),etapa:r=>r.m.cfg.etapas.indexOf(r.d.etapa),kam:r=>r.kam,conv:r=>CONV_ORDER.indexOf(r.ci.estado),temp:r=>r.d.temporada||"",
   val:r=>r.tipo!=="afil"?"0":r.val?"2"+r.val.fecha:"1",
@@ -1975,7 +1983,7 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
   if(T==="all")C.push(["<th>Gestión</th>",r=>`<span class="chip c-slate">${h(DEAL_TIPOS[r.tipo].l)}</span>`]);
   if(T==="estac"||T==="all")C.push([th("temp","Temporada"),r=>r.d.temporada?`<span style="font-size:12.5px">${h(r.d.temporada.replace("Campaña ",""))}</span>`:'<span class="faint">—</span>']);
   C.push([th("etapa","Etapa"),r=>isClient()?`${stageChip(r.d.etapa)}<div class="crm-pct"><i style="width:${r.pct}%;background:${ETAPA_COLOR[r.d.etapa]}"></i></div>`:`<span onclick="event.stopPropagation()"><select class="stage-sel" style="--sc:${ETAPA_COLOR[r.d.etapa]}" onchange="quickStage(${r.d.id},this.value,this)" aria-label="Cambiar etapa">${r.m.cfg.etapas.map(e=>`<option ${e===r.d.etapa?"selected":""}>${e}</option>`).join("")}</select></span><div class="crm-pct"><i style="width:${r.pct}%;background:${ETAPA_COLOR[r.d.etapa]}"></i></div>`]);
-  if(seesAll())C.push([th("kam","KAM"),r=>kamPill(r.kam)+(r.zona?`<div class="t-cat">${h(r.zona)} · prov. ${h(r.geo[1])}</div>`:"")]);
+  if(seesAll())C.push([th("kam","KAM"),r=>kamPill(r.kam)+(r.zona?`<div class="t-cat">${h(r.zona)}</div>`:"")]);
   if(T==="renov")C.push([th("conv","Convenio actual"),convCell]);
   if(T==="estac")C.push(["<th>Campaña · adenda</th>",campCell]);
   C.push([th("last","Última acción"),lastCell],[th("next","Próxima acción"),nextCell]);
@@ -2060,7 +2068,7 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
   const nLoc=P?Math.max(1,...rows.filter(af).map(r=>pd(r).locs.length)):0;
   const locCols=Array.from({length:nLoc},(_,k)=>[`Local ${k+1} · Maps`,r=>{const l=af(r)&&pd(r).locs[k];return l?safeUrl(l.maps)||(l.n?"(sin link)":""):"";},P,"link"]);
   const C=[["Marca",r=>r.d.brand],["Gestión",r=>DEAL_TIPOS[r.tipo].l,T==="all"],["Temporada",r=>r.d.temporada||"",T==="estac"||T==="all"],["Categoría",r=>r.cat],
-    ["KAM",r=>r.kam],["Ciudad",r=>r.geo[0]],["Provincia",r=>r.geo[1]],["Departamento",r=>r.geo[2]],
+    ["KAM",r=>r.kam],["Provincia",r=>r.geo[0]],
     ["Etapa",r=>r.d.etapa],["% avance",r=>r.pct],["Estado",r=>r.open?"Abierta":"Cerrada"],
     ["Validación del cliente",r=>af(r)?(r.val?"Validado":"Pendiente"):"No aplica",P],["Fecha de validación",r=>r.val?r.val.fecha:"",P],
     ["Facebook",r=>af(r)?yn(pd(r).fb):"",P],["Seguidores Facebook",r=>af(r)&&pd(r).fb&&pd(r).fbSeg!=null?pd(r).fbSeg:"",P],
@@ -2079,7 +2087,7 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
 /* Exportar: Excel (gestiones / historial) o informe PDF de la vista actual */
 const CRM_NEXT_L={overdue:"Vencida",today:"Hoy",week:"Hoy y 7 días",later:"Más adelante",none:"Sin acción"},CRM_SALUD_L={alta:"Alta",media:"Media",baja:"Baja"},CRM_CONV_L={alerta:"Por vencer o vencido",pendiente:"Archivo pendiente"};
 function crmFilterDesc(){const f=crmF,out=[];const v=CRM_VIEWS.find(x=>x[0]===f.view);if(v)out.push("Vista: "+viewLabel(v,f.tipo));
-  if(f.zona)out.push("Provincia: "+(f.zona==="-"?"Sin zona asignada":geoLabel([f.zona,...ubigeoDe(f.zona).reverse()])));
+  if(f.zona)out.push("Provincia: "+(f.zona==="-"?"Sin zona asignada":f.zona));
   [["kam","KAM"],["val","Validación",{si:"Validados por el cliente",no:"Pendientes de validar"}],["etapa","Etapa"],["temp","Temporada"],["conv","Convenio",CRM_CONV_L],["next","Acción",CRM_NEXT_L],["salud","Salud",CRM_SALUD_L],["cat","Categoría"]].forEach(([k,l,m])=>{if(f[k])out.push(l+": "+((m&&m[f[k]])||f[k]));});
   if(f.q)out.push(`Búsqueda: «${f.q}»`);return out.join(" · ");}
 /* Menú de exportación común: todo botón «Exportar» abre esta ventana con sus opciones (call = código JS a ejecutar) */
@@ -2151,7 +2159,7 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
   // detalle: una fila por prospecto (sin historial por acción). Primero sus datos (validación, redes, locales, Maps); luego contacto y acciones
   const nxt={overdue:"Vencida",today:"Hoy",week:"Próx. 7 días",later:"Programada",nodate:"Sin fecha",none:"Sin acción"};
   const P=T==="afil"||T==="all",af=r=>r.tipo==="afil";
-  const kamZ=k=>{const [c,p,d]=kamGeo(k);return k+(c?`\n${c} (prov. ${p})`:"");};
+  const kamZ=k=>{const c=kamGeo(k)[0];return k+(c?`\n${c}`:"");};
   const PC=[["Marca",r=>r.d.brand+"\n"+r.cat+(r.d.temporada?"\n"+r.d.temporada:""),{fontStyle:"bold",cellWidth:30}],
     ...(seesAll()?[["KAM",r=>kamZ(r.kam),{cellWidth:27}]]:[]),
     ["Etapa",r=>r.d.etapa,{cellWidth:21}],
@@ -2707,7 +2715,7 @@ function openCommerceDetail(id){const b=COMMERCES.find(x=>x.id===id);if(!b)retur
         :`<span class="chip c-rose">✕ Pendiente</span><label class="btn btn-ghost btn-sm" style="cursor:pointer">Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${cv.id},this,${b.id})"/></label>`}</div></div>`).join("")
       :'<span class="faint" style="font-size:12.5px">Sin convenio registrado. Usa «Editar comercio» para registrarlo y adjuntarlo.</span>'}
     <div class="sub-h">Puntos de venta (${pts.filter(pdvActive).length} activos${pts.some(p=>!pdvActive(p))?` · ${pts.filter(p=>!pdvActive(p)).length} inactivos`:""})</div>
-    ${pts.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;${pdvActive(p)?"":"opacity:.6"}"><div class="row between"><span style="font-weight:600">${h(p.via)} ${h(p.dir)}${pdvActive(p)?"":` <span class="chip c-slate">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`}</span><span class="mini-tag">${h(p.distrito)}${(p.ciudad||"Lima")!=="Lima"?" · "+h(p.ciudad):""}</span></div><div class="faint" style="font-size:11px;margin-top:3px">${p.codigos?`POS: ${h(p.codigos)} · `:"Sin código · "}${p.ejecutivo?`Capacitador: ${h(p.ejecutivo)}`:"Sin capacitador"}${b.msi?(p.msi!==false?" · MSI activo":" · MSI excluido"):""}</div></div>`).join("")||'<span class="faint" style="font-size:12.5px">Sin puntos registrados</span>'}
+    ${pts.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;${pdvActive(p)?"":"opacity:.6"}"><div class="row between"><span style="font-weight:600">${h(p.via)} ${h(p.dir)}${pdvActive(p)?"":` <span class="chip c-slate">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`}</span><span class="mini-tag">${h(p.distrito)}${(p.ciudad||ciudadDe(p.distrito))!==p.distrito?" · "+h(p.ciudad||ciudadDe(p.distrito)):""}</span></div><div class="faint" style="font-size:11px;margin-top:3px">${p.codigos?`POS: ${h(p.codigos)} · `:"Sin código · "}${p.ejecutivo?`Capacitador: ${h(p.ejecutivo)}`:"Sin capacitador"}${b.msi?(p.msi!==false?" · MSI activo":" · MSI excluido"):""}</div></div>`).join("")||'<span class="faint" style="font-size:12.5px">Sin puntos registrados</span>'}
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button><button class="btn btn-ghost" onclick="openCommerceModal(${b.id})">Editar comercio</button><button class="btn btn-primary" onclick="closeModal();openCampaignModal('${esc(b.n)}')">Nueva campaña</button></div>`;openModal();
 }
@@ -2760,7 +2768,7 @@ function openCommerceModal(editId,opts={}){
   const ct=b?CONTACTS.find(c=>c.brand===b.n):deal?CONTACTS.find(c=>c.id===deal.contactId||c.brand===deal.brand):null;const[cn,...ca]=(ct?ct.name:"").split(" ");
   const cv=b?convInfo(b.n).main:null;
   if(!$("#overlay").classList.contains("open"))comOrigin=state.view;
-  draftPuntos=b?PUNTOS.filter(p=>p.brandId===b.id).map(p=>({via:p.via,dir:p.dir,ciudad:p.ciudad||ciudadDe(p.distrito),distrito:p.distrito,codigos:p.codigos,ejecutivo:p.ejecutivo||"",msi:p.msi!==false,orig:pdvLabel(p),...(pdvActive(p)?{}:{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo})})):[{via:"Av.",dir:"",ciudad:"Lima",distrito:"Miraflores",codigos:"",ejecutivo:"",msi:false}];
+  draftPuntos=b?PUNTOS.filter(p=>p.brandId===b.id).map(p=>({via:p.via,dir:p.dir,ciudad:p.ciudad||ciudadDe(p.distrito),distrito:p.distrito,codigos:p.codigos,ejecutivo:p.ejecutivo||"",msi:p.msi!==false,orig:pdvLabel(p),...(pdvActive(p)?{}:{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo})})):(()=>{const c=ciudadDefault((deal&&dealKam(deal))||(USER&&USER.kam));return [{via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:false}];})();
   draftFields=b?(b.fields||[]).map(f=>({type:f.type||"Texto",label:f.label,value:f.value})):[];
   draftConvFile=null;
   draftMsi={on:!!(b&&b.msi),desde:(b&&b.msiDesde)||"",plazos:(b&&b.msiPlazos&&b.msiPlazos.length)?b.msiPlazos.slice():[3,6,12]};
@@ -2781,7 +2789,7 @@ function openCommerceModal(editId,opts={}){
     <div class="field-row"><div class="field"><label>Nombre comercial *</label><input id="c_n" ${b?'data-edit="1"':""} placeholder="Ej. Ishop" value="${v(b?b.n:deal&&deal.brand)}"/></div><div class="field"><label>Categoría</label><select id="c_cat" onchange="$('#c_subWrap').style.display=this.value==='Experiencias'?'':'none'">${CATS.map(c=>`<option ${c===cat?'selected':''}>${c}</option>`).join("")}</select></div></div>
     <div class="field" id="c_subWrap" style="display:${cat==="Experiencias"?"":"none"}"><label>Tipo de experiencia</label><select id="c_sub">${EXP_SUBS.map(s=>`<option ${b&&b.sub===s?'selected':''}>${s}</option>`).join("")}</select></div>
     <div class="field-row"><div class="field"><label>Razón social</label><input id="c_rs" placeholder="Ej. Ishop Perú S.A.C." value="${v(b&&b.razonSocial)}"/></div><div class="field"><label>RUC</label><input id="c_ruc" inputmode="numeric" placeholder="20512345678" maxlength="11" value="${v(b&&b.ruc)}"/></div></div>
-    <div class="field"><label>KAM responsable</label><select id="c_kam" ${!isAdmin()?"disabled":""}>${KAMS.map(k=>`<option ${(b?k.n===b.kam:deal&&isAdmin()?k.n===dealKam(deal):(!isAdmin()&&k.n===USER.kam))?'selected':''}>${k.n}</option>`).join("")}</select></div>
+    <div class="field"><label>KAM responsable</label><select id="c_kam" ${!isAdmin()?"disabled":""} onchange="syncPdvCity()">${KAMS.map(k=>`<option ${(b?k.n===b.kam:deal&&isAdmin()?k.n===dealKam(deal):(!isAdmin()&&k.n===USER.kam))?'selected':''}>${k.n}</option>`).join("")}</select></div>
     <div class="sub-h">Contacto comercial</div>
     <div class="field-row"><div class="field"><label>Nombre</label><input id="c_cnom" placeholder="Nombre" value="${v(cn)}"/></div><div class="field"><label>Apellido</label><input id="c_cape" placeholder="Apellido" value="${v(ca.join(" "))}"/></div></div>
     <div class="field-row-3"><div class="field"><label>Cargo</label><input id="c_ccargo" placeholder="Ej. Gerente comercial" value="${v(ct&&ct.role)}"/></div><div class="field"><label>Celular</label><input id="c_ctel" placeholder="51999888777" value="${v(ct&&ct.tel)}"/></div><div class="field"><label>Email</label><input id="c_cmail" type="email" placeholder="correo@marca.pe" value="${v(ct&&ct.email)}"/></div></div>
@@ -2816,7 +2824,7 @@ function openCommerceModal(editId,opts={}){
     <div class="step" data-step="4" hidden><div id="comReview"></div></div>
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><span style="flex:1"></span><button class="btn btn-ghost" id="stepBack" onclick="goStep(curStep-1)">← Atrás</button><button class="btn btn-ghost" id="stepNext" onclick="goStep(curStep+1)">Siguiente →</button><button class="btn btn-primary" id="stepSave" onclick="saveCommerce(${b?b.id:0})">${b?"Guardar cambios":"Guardar comercio"}</button></div>`;
-  renderPos();renderFields();openModal();curStep=1;goStep(1,true);
+  renderPos();renderFields();openModal();curStep=1;goStep(1,true);if(!b)syncPdvCity();
 }
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?"hace un momento":m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} días`;};
 /* Cambiar la gestión de origen completa los datos sin borrar lo ya escrito */
@@ -2853,7 +2861,7 @@ function validateComStep(s){clearAllErr();const editId=$("#c_n").dataset.edit?CO
 /* Resumen antes de guardar */
 function renderComReview(){const pdv=draftPuntos.filter(p=>p.dir.trim()),codes=pdv.flatMap(p=>codesOf(p.codigos)),ix=codeIndex(),editId=$("#c_n").dataset.edit?COMMERCES.find(x=>x.n===$("#c_n").defaultValue)?.id:0;
   const dups=[...new Set(codes.filter((c,i)=>codes.indexOf(c)!==i||(ix.get(c)||[]).some(x=>x.brandId!==editId)))];
-  const lima=pdv.filter(p=>zonaDe(p.ciudad||ciudadDe(p.distrito))==="lima").length,sinCod=pdv.filter(p=>!codesOf(p.codigos).length).length;
+  const porCiudad=Object.entries(pdv.reduce((m,p)=>{const c=p.ciudad||ciudadDe(p.distrito);m[c]=(m[c]||0)+1;return m;},{})).map(([c,n])=>`${n} en ${h(c)}`).join(" · "),sinCod=pdv.filter(p=>!codesOf(p.codigos).length).length;
   const desde=$("#c_cvdesde").value,hasta=$("#c_cvvig").value,meses=desde&&hasta?Math.round((new Date(hasta)-new Date(desde))/864e5/30.4):0;
   const conv=draftConvFile||(!!$("#c_n").dataset.edit&&convInfo($("#c_n").defaultValue).uploaded);
   const row=(l,v,warn)=>`<div class="rev-row ${warn?"warn":""}"><span>${l}</span><b>${v}</b></div>`;
@@ -2863,7 +2871,7 @@ function renderComReview(){const pdv=draftPuntos.filter(p=>p.dir.trim()),codes=p
     ${row("KAM",h($("#c_kam").value))}${row("Contacto",h(($("#c_cnom").value+" "+$("#c_cape").value).trim())||"—")}
     ${row("Convenio",`${h($("#c_cvname").value)||"—"} · ${desde?fmtDate(desde):"—"} → ${hasta?fmtDate(hasta):"—"}${meses?` (${meses} meses)`:""}`)}${row("Archivo del convenio",conv?"✓ Subido":"✕ Pendiente",!conv)}
     ${row("Meses sin intereses",$("#c_msi").checked?`Sí · plazos ${[...document.querySelectorAll(".msiPl:checked")].map(x=>x.value).join(", ")} · ${pdv.filter(p=>p.msi!==false).length}/${pdv.length} PDV`:"No")}
-    ${row("Puntos de venta",`${pdv.length} · ${lima} en Lima y Callao · ${pdv.length-lima} en provincias`)}
+    ${row("Puntos de venta",`${pdv.length}${porCiudad?" · "+porCiudad:""}`)}
     ${row("Códigos POS",`${codes.length} · ${codes.filter(c=>codeType(c)==="Niubiz").length} Niubiz · ${codes.filter(c=>codeType(c)==="Mastercard").length} Mastercard`,sinCod>0)}
     ${warns.length?`<div class="rev-warn"><b>Antes de guardar</b>${warns.map(w=>`<div>⚠ ${w}</div>`).join("")}<div class="faint" style="margin-top:6px">Puedes guardar igual: estos pendientes no bloquean el registro.</div></div>`:`<div class="rev-ok">✓ Todo listo para guardar</div>`}`;}
 /* Borrador del alta (por usuario, en este navegador) */
@@ -2882,8 +2890,8 @@ function renderPos(){$("#posList").innerHTML=draftPuntos.map((p,i)=>{const ciuda
   <div class="pos-num"><span>Punto de venta ${i+1}${p.activo===false?` <span class="chip c-slate" style="margin-left:6px">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`:""}</span><button class="pos-del" title="Quitar punto de venta" aria-label="Quitar punto de venta ${i+1}" onclick="draftPuntos.splice(${i},1);renderPos();modalDirty=true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="pos-row" style="grid-template-columns:.8fr 1.8fr 1fr 1.3fr">
     <select aria-label="Vía" onchange="draftPuntos[${i}].via=this.value">${VIAS.map(v=>`<option ${v===p.via?'selected':''}>${v}</option>`).join("")}</select>
-    <input aria-label="Dirección" placeholder="Ej. Los Jazmines 254 · Jockey Plaza, Tienda 245" value="${h(p.dir)}" oninput="draftPuntos[${i}].dir=this.value"/>
-    <select aria-label="Ciudad" onchange="draftPuntos[${i}].ciudad=this.value;draftPuntos[${i}].distrito=CIUDADES[this.value][0];renderPos()">${CIUDAD_LIST.map(c=>`<option ${c===ciudad?'selected':''}>${c}</option>`).join("")}</select>
+    <input aria-label="Dirección" placeholder="Ej. Moquegua 210 · Real Plaza, Tienda 12" value="${h(p.dir)}" oninput="draftPuntos[${i}].dir=this.value"/>
+    <select aria-label="Provincia" onchange="draftPuntos[${i}].ciudad=this.value;draftPuntos[${i}].distrito=CIUDADES[this.value][0];renderPos()">${ciudadOpts(ciudad).map(c=>`<option ${c===ciudad?'selected':''}>${c}</option>`).join("")}</select>
     <select aria-label="Distrito" onchange="draftPuntos[${i}].distrito=this.value">${CIUDADES[ciudad].map(d=>`<option ${d===p.distrito?'selected':''}>${d}</option>`).join("")}</select>
   </div>
   <div class="pos-row" style="grid-template-columns:1.5fr 1fr auto;margin-bottom:0">
@@ -2894,7 +2902,11 @@ function renderPos(){$("#posList").innerHTML=draftPuntos.map((p,i)=>{const ciuda
 </div>`;}).join("")||'<div class="faint" style="font-size:12.5px;margin-bottom:10px">Sin puntos de venta.</div>';}
 let draftMsi={on:false,desde:"",plazos:[3,6,12]};
 function setDraftMsi(on){draftMsi.on=on;const dd=$("#c_msidesde");if(on&&dd&&!dd.value)dd.value=TODAY.toISOString().slice(0,10);draftPuntos.forEach(p=>p.msi=on);const f=$("#msiFields");if(f)f.style.display=on?"":"none";renderPos();}
-function addPunto(){draftPuntos.push({via:"Av.",dir:"",ciudad:"Lima",distrito:"Miraflores",codigos:"",ejecutivo:"",msi:draftMsi.on});renderPos()}
+/* Los PDV aún sin dirección siguen la provincia del KAM elegido (si el admin cambia de KAM, cambian con él) */
+function syncPdvCity(){if(!$("#c_kam"))return;const c=ciudadDefault($("#c_kam").value);let ch=false;
+  draftPuntos.forEach(p=>{if(!p.dir.trim()&&p.ciudad!==c){p.ciudad=c;p.distrito=CIUDADES[c][0];ch=true;}});if(ch)renderPos();}
+/* PDV nuevo: arranca en la provincia del KAM elegido (Juliaca, Ayacucho…), nunca en Lima */
+function addPunto(){const c=ciudadDefault($("#c_kam")?$("#c_kam").value:(USER&&USER.kam));draftPuntos.push({via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:draftMsi.on});renderPos()}
 function renderFields(){$("#fieldList").innerHTML=draftFields.map((f,i)=>`<div class="pos-row" style="grid-template-columns:1fr 1.4fr auto">
   <select onchange="draftFields[${i}].type=this.value">${["Texto","Número","Desplegable"].map(t=>`<option ${t===f.type?'selected':''}>${t}</option>`).join("")}</select>
   <input placeholder="Nombre del campo (ej. Segmento)" value="${h(f.label)}" oninput="draftFields[${i}].label=this.value"/>
@@ -2966,7 +2978,7 @@ function styleHeader(row,n,allReq){for(let i=1;i<=n;i++){const c=row.getCell(i);
   c.alignment={vertical:"middle"};c.border={bottom:{style:"medium",color:{argb:"FF00C4AA"}}};}row.height=22;}
 /* Hoja «Listas» protegida: fuente única de los valores válidos */
 async function addListas(wb){const ws=wb.addWorksheet("Listas",{properties:{tabColor:{argb:"FF8896AA"}}});
-  const lists=[["Vías",VIAS],["Ciudades",CIUDAD_LIST],["Distritos",DISTRITOS],["Ciudad del distrito",DISTRITOS.map(ciudadDe)],["Capacitadores",EJECUTIVOS],["Sí / No",["Sí","No"]],["Categorías",CATS],["Tipo de experiencia",EXP_SUBS],["KAM responsable",isAdmin()?KAMS.map(k=>k.n):[USER.kam]],["Modalidad",MODALIDADES]];const ref={};
+  const lists=[["Vías",VIAS],["Ciudades",CIUDADES_ACTIVAS()],["Distritos",DISTRITOS_ACTIVOS()],["Ciudad del distrito",DISTRITOS_ACTIVOS().map(ciudadDe)],["Capacitadores",EJECUTIVOS],["Sí / No",["Sí","No"]],["Categorías",CATS],["Tipo de experiencia",EXP_SUBS],["KAM responsable",isAdmin()?KAMS.map(k=>k.n):[USER.kam]],["Modalidad",MODALIDADES]];const ref={};
   lists.forEach(([t,vals],i)=>{const c=colL(i);ws.getCell(`${c}1`).value=t;vals.forEach((v,j)=>{ws.getCell(`${c}${j+2}`).value=v;});ws.getColumn(i+1).width=26;ref[t]=`Listas!$${c}$2:$${c}$${vals.length+1}`;});
   styleHeader(ws.getRow(1),lists.length,true);
   await ws.protect("",{selectLockedCells:true,selectUnlockedCells:true});return ref;}
@@ -2989,9 +3001,9 @@ function vRequired(ws,col,nCols){const c=colL(col);
   ws.addConditionalFormatting({ref:rng(c),rules:[{type:"expression",formulae:[`AND(${c}2="",COUNTA($A2:$${colL(nCols-1)}2)>0)`],style:BAD_FILL}]});}
 function pdvValidations(ws,off,ref,nCols){
   vList(ws,off,ref["Vías"],"Vía",`Elige: ${VIAS.join(", ")}`);
-  vRule(ws,off+1,{type:"textLength",operator:"between",formulae:[3,150],promptTitle:"Dirección",prompt:"Sin la vía. Ej.: Larco 743 · Jockey Plaza, Tienda 245",errorTitle:"Dirección no válida",error:"Escribe la dirección (3 a 150 caracteres) sin repetir la vía."});
-  vList(ws,off+2,ref["Ciudades"],"Ciudad","Lima, Callao o provincia. Si la dejas vacía se deduce del distrito");
-  vList(ws,off+3,ref["Distritos"],"Distrito","Distrito de la ciudad elegida");
+  vRule(ws,off+1,{type:"textLength",operator:"between",formulae:[3,150],promptTitle:"Dirección",prompt:"Sin la vía. Ej.: Moquegua 210 · Real Plaza, Tienda 12",errorTitle:"Dirección no válida",error:"Escribe la dirección (3 a 150 caracteres) sin repetir la vía."});
+  vList(ws,off+2,ref["Ciudades"],"Provincia",`${CIUDADES_ACTIVAS().join(" o ")}. Si la dejas vacía se deduce del distrito`);
+  vList(ws,off+3,ref["Distritos"],"Distrito","Distrito de la provincia elegida");
   const cC=colL(off+2),cD=colL(off+3); // rojo si el distrito no pertenece a la ciudad
   ws.addConditionalFormatting({ref:rng(cD),rules:[{type:"expression",formulae:[`AND(${cD}2<>"",${cC}2<>"",COUNTIFS(${ref["Distritos"]},${cD}2,${ref["Ciudad del distrito"]},${cC}2)=0)`],style:BAD_FILL}]});
   ws.getColumn(off+5).numFmt="@";
@@ -3018,7 +3030,7 @@ async function downloadPdvTemplate(){try{const EJ=await loadExcelJS();const wb=n
   instrWS(wb,"KAM HUB · ASPIRIA — Plantilla de puntos de venta",["CÓMO LLENARLA",
     "1. Completa la hoja «Puntos de venta»: una fila por dirección. Las columnas en azul oscuro (*) son obligatorias.",
     "2. Vía: elige de la lista (Av., C.C., Ca., Jr., Mz., Lote, Psje.). En Dirección no repitas la vía.",
-    "3. Ciudad: Lima, Callao o provincia (Arequipa, Trujillo, Chiclayo, Piura, Cusco, Huancayo, Ica, Iquitos). Distrito: debe pertenecer a esa ciudad; si no coincide se pinta de rojo. Si dejas Ciudad vacía, se deduce del distrito.",
+    `3. Provincia (columna Ciudad): solo ${CIUDADES_ACTIVAS().join(" o ")}. Distrito: debe pertenecer a esa provincia; si no coincide se pinta de rojo. Si la dejas vacía, se deduce del distrito.`,
     "4. Capacitador: opcional, elige de la lista.",
     "5. MSI activo en el PDV: «No» excluye el PDV de meses sin intereses. Vacío = sigue la afiliación de la marca.",
     "6. Códigos POS: Niubiz tiene 9 dígitos y Mastercard 6. Varios se separan con coma. Si un código ya existe en otro PDV se importa con aviso (el POS pudo rotar). Las direcciones repetidas se omiten.","",...TPL_TIPS,"",
@@ -3039,7 +3051,7 @@ async function downloadBulkTemplate(){try{const EJ=await loadExcelJS();const wb=
     "7. Meses sin intereses: «Sí» afilia la marca y todos sus PDV. En la hoja Puntos de venta usa «No» en «MSI activo en el PDV» para excluir los que no puedan ejecutarlo.","",...TPL_TIPS,"",
     "EJEMPLO · COMERCIOS","Pardos Chicken | Pardos S.A.C. | 20512345670 | Restaurantes | (vacío) | Valentina Herrera Campos | Tienda",
     "Joinnus | Joinnus Perú S.A.C. | 20587654320 | Experiencias | Eventos | Andrea Quiroz Palacios | Ecommerce","",
-    "EJEMPLO · PUNTOS DE VENTA","Pardos Chicken | Av. | Benavides 730 | Lima | Miraflores | 123456789 | Rosa Medina","Pardos Chicken | C.C. | Mall Aventura Trujillo | Trujillo | Trujillo | 654321 | Jorge Paredes"]);
+    "EJEMPLO · PUNTOS DE VENTA","Pardos Chicken | Jr. | Moquegua 210 | Juliaca | Juliaca | 123456789 | Rosa Medina","Pardos Chicken | Av. | Mariscal Cáceres 455 | Ayacucho | Ayacucho | 654321 | Jorge Paredes"]);
   const ref=await addListas(wb);const nB=BRAND_COLS.length;
   // Comercios
   vRule(wc,0,{type:"textLength",operator:"between",formulae:[2,80],promptTitle:"Nombre comercial",prompt:"Nombre con el que se conoce la marca",errorTitle:"Nombre no válido",error:"Entre 2 y 80 caracteres."});
@@ -3074,8 +3086,9 @@ const toISO=v=>{if(!v)return "";if(v instanceof Date)return isNaN(v)?null:v.toIS
 /* Valida una fila de PDV; seen = Set de "dir|distrito" ya existentes para evitar duplicados */
 function validatePdv(r,seen,sheet,errors,warns){
   const via=canon(VIAS,r.via,VIA_ALIAS),distrito=canon(DISTRITOS,r.distrito,DIST_ALIAS),dir=r.dir.replace(/\s+/g," ");let ok=true;
-  const ciudad=r.ciudad?canon(CIUDAD_LIST,r.ciudad):null,ejecutivo=r.ejecutivo?canon(EJECUTIVOS,r.ejecutivo):"";
-  if(r.ciudad&&!ciudad){errors.push({hoja:sheet,fila:r._row,msg:`Ciudad «${r.ciudad}» no válida (usa: ${CIUDAD_LIST.join(", ")})`});ok=false;}
+  const ciudad=r.ciudad?canon(CIUDADES_ACTIVAS(),r.ciudad):null,ejecutivo=r.ejecutivo?canon(EJECUTIVOS,r.ejecutivo):"";
+  if(r.ciudad&&!ciudad){errors.push({hoja:sheet,fila:r._row,msg:`Provincia «${r.ciudad}» no válida: solo trabajamos en ${CIUDADES_ACTIVAS().join(" y ")}`});ok=false;}
+  if(!r.ciudad&&distrito&&!CIUDADES_ACTIVAS().includes(ciudadDe(distrito))){errors.push({hoja:sheet,fila:r._row,msg:`El distrito «${distrito}» no está en ${CIUDADES_ACTIVAS().join(" ni en ")}`});ok=false;}
   if(ciudad&&distrito&&ciudadDe(distrito)!==ciudad){errors.push({hoja:sheet,fila:r._row,msg:`El distrito «${distrito}» no pertenece a ${ciudad}`});ok=false;}
   const msiV=r.msi?canon(["Sí","No"],r.msi,{"si":"Sí","s":"Sí","x":"Sí","1":"Sí","n":"No","0":"No"}):"";
   if(r.msi&&!msiV){errors.push({hoja:sheet,fila:r._row,msg:`«MSI activo» debe ser Sí o No (vino «${r.msi}»)`});ok=false;}
