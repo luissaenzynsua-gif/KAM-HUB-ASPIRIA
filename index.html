@@ -565,6 +565,20 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .pf-check{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:12px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink)}
 .pf-check input{width:20px;height:20px;accent-color:var(--teal);margin:0;flex:none}
 .pf-check:has(input:checked){border-color:var(--teal);background:#E9F8F5}
+.pf-nets{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.pf-net .pf-check{margin-bottom:8px}
+.pf-loc{display:grid;grid-template-columns:auto 1fr 1.3fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.pf-loc-n{font-size:11px;font-weight:700;color:var(--faint);white-space:nowrap;min-width:46px}
+.pf-loc input{width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r-sm);font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}
+.pf-loc input:focus{outline:none;border-color:var(--teal)}
+.pf-add{margin:2px 0 6px}
+@media (max-width:640px){
+  .pf-nets{grid-template-columns:1fr;gap:0}
+  .pf-loc{grid-template-columns:1fr auto;padding:10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg)}
+  .pf-loc .pf-loc-n{grid-column:1}.pf-loc .pos-del{grid-column:2;grid-row:1}
+  .pf-loc .pf-ln,.pf-loc .pf-lm{grid-column:1 / -1;font-size:16px}
+  .pf-add{width:100%;justify-content:center;padding:12px}
+}
 @media (max-width:860px){.de-foot .btn-primary{flex:2 1 auto}}
 .crm-mempty{padding:32px 16px;text-align:center}
 .nd-sec{font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--teal-ink);margin:16px 0 10px;display:flex;align-items:center;gap:10px}
@@ -2041,13 +2055,18 @@ const crmFileTag=()=>`${CLIENT||"crm"}_${crmF.tipo}_${todayISO()}`;
    Primero lo que identifica y califica al prospecto (validación, redes, seguidores, locales, Maps); después contacto y acciones. */
 function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
   const T=crmF.tipo,P=T==="afil"||T==="all",nextLbl={overdue:"Vencida",today:"Hoy",week:"Próximos 7 días",later:"Más adelante",nodate:"Sin fecha",none:"Sin acción"};
-  const af=r=>r.tipo==="afil";
+  const af=r=>r.tipo==="afil",pd=r=>pdata(r.d),yn=v=>v==null?"":v?"Sí":"No";
+  // una columna por local con su link de Maps (tantas como el prospecto con más locales), para que cada link sea clicable
+  const nLoc=P?Math.max(1,...rows.filter(af).map(r=>pd(r).locs.length)):0;
+  const locCols=Array.from({length:nLoc},(_,k)=>[`Local ${k+1} · Maps`,r=>{const l=af(r)&&pd(r).locs[k];return l?safeUrl(l.maps)||(l.n?"(sin link)":""):"";},P,"link"]);
   const C=[["Marca",r=>r.d.brand],["Gestión",r=>DEAL_TIPOS[r.tipo].l,T==="all"],["Temporada",r=>r.d.temporada||"",T==="estac"||T==="all"],["Categoría",r=>r.cat],
     ["KAM",r=>r.kam],["Ciudad",r=>r.geo[0]],["Provincia",r=>r.geo[1]],["Departamento",r=>r.geo[2]],
     ["Etapa",r=>r.d.etapa],["% avance",r=>r.pct],["Estado",r=>r.open?"Abierta":"Cerrada"],
     ["Validación del cliente",r=>af(r)?(r.val?"Validado":"Pendiente"):"No aplica",P],["Fecha de validación",r=>r.val?r.val.fecha:"",P],
-    ["Redes sociales",r=>af(r)&&r.d.redes!=null?(r.d.redes?"Sí":"No"):"",P],["Seguidores",r=>af(r)&&r.d.redes&&r.d.seguidores!=null?r.d.seguidores:"",P],
-    ["Cantidad de locales",r=>af(r)&&r.d.locales!=null?r.d.locales:"",P],["Link de Google Maps",r=>af(r)?safeUrl(r.d.maps):"",P],
+    ["Facebook",r=>af(r)?yn(pd(r).fb):"",P],["Seguidores Facebook",r=>af(r)&&pd(r).fb&&pd(r).fbSeg!=null?pd(r).fbSeg:"",P],
+    ["Instagram",r=>af(r)?yn(pd(r).ig):"",P],["Seguidores Instagram",r=>af(r)&&pd(r).ig&&pd(r).igSeg!=null?pd(r).igSeg:"",P],
+    ["Cantidad de locales",r=>af(r)&&pd(r).locs.length?pd(r).locs.length:"",P],["Locales",r=>af(r)?pd(r).locs.map((l,i)=>l.n||"Local "+(i+1)).join(" | "):"",P],
+    ...locCols,
     ["Contacto",r=>r.m.contact?r.m.contact.name:""],["Cargo",r=>r.m.contact?r.m.contact.role||"":""],["Celular",r=>r.m.contact?r.m.contact.tel||"":""],["Email",r=>r.m.contact?r.m.contact.email||"":""],
     ["Última acción",r=>r.last?r.last.tipo+" · "+r.last.t:"Sin acciones"],["Fecha última acción",r=>r.last?r.last.fecha:""],["Días sin acciones",r=>r.idle==null?"":r.idle],
     ["Próxima acción",r=>r.open?r.d.next||"":""],["Fecha próxima acción",r=>r.open?r.d.nextDate||"":""],["Estado próxima acción",r=>r.open?nextLbl[r.nextSt]||"":"Cerrada"],
@@ -2055,8 +2074,8 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
     ["Convenio",r=>r.ci.estado,T!=="afil"],["Vigencia convenio",r=>r.ci.vig||"",T!=="afil"],["Promociones activas",r=>r.promos,T!=="afil"],
     ["Salud %",r=>r.salud,T==="afil"],["Validado por",r=>r.val?r.val.byName||r.val.by||"":"",P],["Fecha de creación",r=>r.d.creado||""],["N° de acciones",r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").length]
   ].filter(c=>c[2]!==false);
-  const head=C.map(c=>c[0]),mi=head.indexOf("Link de Google Maps");
-  downloadSheet(`crm_gestiones_${crmFileTag()}.xlsx`,head,rows.map(r=>C.map(c=>c[1](r))),{sheet:"Gestiones",freezeCols:1,links:mi>=0?[mi]:[]});}
+  const head=C.map(c=>c[0]),links=C.map((c,k)=>c[3]==="link"?k:-1).filter(k=>k>=0);
+  downloadSheet(`crm_gestiones_${crmFileTag()}.xlsx`,head,rows.map(r=>C.map(c=>c[1](r))),{sheet:"Gestiones",freezeCols:1,links});}
 /* Exportar: Excel (gestiones / historial) o informe PDF de la vista actual */
 const CRM_NEXT_L={overdue:"Vencida",today:"Hoy",week:"Hoy y 7 días",later:"Más adelante",none:"Sin acción"},CRM_SALUD_L={alta:"Alta",media:"Media",baja:"Baja"},CRM_CONV_L={alerta:"Por vencer o vencido",pendiente:"Archivo pendiente"};
 function crmFilterDesc(){const f=crmF,out=[];const v=CRM_VIEWS.find(x=>x[0]===f.view);if(v)out.push("Vista: "+viewLabel(v,f.tipo));
@@ -2137,9 +2156,11 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
     ...(seesAll()?[["KAM",r=>kamZ(r.kam),{cellWidth:27}]]:[]),
     ["Etapa",r=>r.d.etapa,{cellWidth:21}],
     ...(P?[["Validación",r=>af(r)?(r.val?"Validado\n"+fmtDate(r.val.fecha):"Pendiente"):"-",{cellWidth:18}],
-      ["Redes",r=>af(r)&&r.d.redes!=null?(r.d.redes?"Sí"+(r.d.seguidores!=null?"\n"+nfInt(r.d.seguidores)+" seg.":""):"No"):"-",{cellWidth:17}],
-      ["Locales",r=>af(r)&&r.d.locales!=null?String(r.d.locales):"-",{cellWidth:13,halign:"center"}],
-      ["Maps",r=>af(r)&&safeUrl(r.d.maps)?"Ver mapa":"-",{cellWidth:14}]]:[]),
+      ["Facebook",r=>{const p=pdata(r.d);return af(r)?netTxt(p.fb,p.fbSeg).replace(" seguidores"," seg.")||"-":"-";},{cellWidth:17}],
+      ["Instagram",r=>{const p=pdata(r.d);return af(r)?netTxt(p.ig,p.igSeg).replace(" seguidores"," seg.")||"-":"-";},{cellWidth:17}],
+      ["Locales",r=>af(r)&&pdata(r.d).locs.length?String(pdata(r.d).locs.length):"-",{cellWidth:13,halign:"center"}],
+      // una línea por local con link («Local 2»); cada línea es un enlace a su mapa
+      ["Maps",r=>{if(!af(r))return "-";const l=pdata(r.d).locs.map((x,i)=>safeUrl(x.maps)?"Local "+(i+1):"").filter(Boolean);return l.length?l.join("\n"):"-";},{cellWidth:15}]]:[]),
     ["Contacto",r=>{const c=r.m.contact;return c?c.name+(c.tel?"\n"+c.tel:""):"Sin contacto";},{cellWidth:28}],
     ["Última acción",r=>r.last?`${r.last.tipo} · ${fmtDate(r.last.fecha)}\n${truncate(r.last.t,90)}`:"Sin acciones",{}],
     ["Próxima acción",r=>r.open?(r.d.next||"Sin próxima acción")+(r.d.nextDate?"\n"+fmtDate(r.d.nextDate):""):(r.d.lostReason?"Cerrada · "+r.d.lostReason:"Cerrada"),{}],
@@ -2154,9 +2175,11 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
       if(d.column.index===ei){d.cell.styles.textColor=hexRGB(ETAPA_COLOR[raw]).map(v=>Math.round(v*.72));d.cell.styles.fontStyle="bold";}
       if(d.column.index===si&&STC[raw]){d.cell.styles.textColor=STC[raw];d.cell.styles.fontStyle="bold";}
       if(d.column.index===vi&&String(raw).startsWith("Validado")){d.cell.styles.textColor=[0,122,106];d.cell.styles.fontStyle="bold";}
-      if(d.column.index===mi&&raw==="Ver mapa"){d.cell.styles.textColor=[0,122,106];d.cell.styles.fontStyle="bold";}},
-    // el link de Maps queda clicable dentro del PDF
-    didDrawCell:d=>{if(d.section!=="body"||d.column.index!==mi||mi<0)return;const u=safeUrl(rows[d.row.index].d.maps);if(u&&rows[d.row.index].tipo==="afil")doc.link(d.cell.x,d.cell.y,d.cell.width,d.cell.height,{url:u});}});
+      if(d.column.index===mi&&raw!=="-"){d.cell.styles.textColor=[0,122,106];d.cell.styles.fontStyle="bold";}},
+    // cada «Local N» de la columna Maps queda clicable dentro del PDF (un enlace por línea)
+    didDrawCell:d=>{if(d.section!=="body"||mi<0||d.column.index!==mi)return;const r=rows[d.row.index];if(!af(r))return;const locs=pdata(r.d).locs;
+      const lh=d.cell.styles.fontSize*doc.getLineHeightFactor()/doc.internal.scaleFactor,y0=d.cell.y+d.cell.padding("top");
+      (d.cell.text||[]).forEach((ln,k)=>{const m=/^Local (\d+)$/.exec(String(ln).trim()),u=m&&locs[+m[1]-1]?safeUrl(locs[+m[1]-1].maps):"";if(u)doc.link(d.cell.x,y0+k*lh,d.cell.width,lh,{url:u});});}});
   // encabezado de páginas siguientes y pie con numeración
   const np=doc.getNumberOfPages(),gen=pdfTxt(`Generado por ${USER?USER.name:""} · ${now.toLocaleString("es-PE")} · KAM HUB · ASPIRIA`);
   for(let i=1;i<=np;i++){doc.setPage(i);
@@ -2181,10 +2204,12 @@ function openDealDetail(id){const d=DEALS.find(x=>x.id===id);if(!d)return;const 
       <div><div class="dl">Responsable</div><div class="dv">${h(m.kam||'—')}</div></div>
       <div><div class="dl">Contacto</div><div class="dv" style="font-size:13px">${contact?h(contact.name)+' · '+h(contact.role):'Sin asignar'}</div></div>
       ${contact?`<div><div class="dl">Teléfono</div><div class="dv tnum" style="font-size:13px">${h(contact.tel)}</div></div><div><div class="dl">Email</div><div class="dv" style="font-size:12.5px">${h(contact.email)}</div></div>`:''}
-      ${t==="afil"?`<div><div class="dl">Redes sociales</div><div class="dv" style="font-size:13px">${d.redes?`Sí${d.seguidores!=null?` · ${nfInt(d.seguidores)} seguidores`:""}`:'<span class="faint">No registrado</span>'}</div></div>
-      <div><div class="dl">Cantidad de locales</div><div class="dv tnum" style="font-size:13px">${d.locales!=null?nfInt(d.locales):'<span class="faint">—</span>'}</div></div>
-      <div><div class="dl">Ubicación</div><div class="dv" style="font-size:13px">${safeUrl(d.maps)?`<a href="${h(safeUrl(d.maps))}" target="_blank" rel="noopener noreferrer" style="color:var(--teal-ink);font-weight:600">Abrir en Google Maps ↗</a>`:'<span class="faint">Sin link de Maps</span>'}</div></div>`:""}
+      ${t==="afil"?(()=>{const p=pdata(d),nt=(on,seg)=>netTxt(on,seg)||'<span class="faint">No registrado</span>';
+        return `<div><div class="dl">Facebook</div><div class="dv" style="font-size:13px">${nt(p.fb,p.fbSeg)}</div></div>
+      <div><div class="dl">Instagram</div><div class="dv" style="font-size:13px">${nt(p.ig,p.igSeg)}</div></div>`;})():""}
     </div>
+    ${t==="afil"?(()=>{const p=pdata(d);return `<div style="margin-top:14px"><div class="dl">Locales (${p.locs.length})</div>${p.locs.length?`<div class="pf-dlocs">${p.locs.map((l,i)=>{const u=safeUrl(l.maps);
+      return `<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line);gap:10px"><span style="font-size:13px"><b>Local ${i+1}</b>${l.n?` · ${h(l.n)}`:""}</span>${u?`<a href="${h(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal-ink);font-weight:600;font-size:12.5px;white-space:nowrap">Abrir en Maps ↗</a>`:'<span class="faint" style="font-size:12px">Sin link</span>'}</div>`;}).join("")}</div>`:'<div class="faint" style="margin-top:4px;font-size:12.5px">Sin locales registrados</div>'}</div>`;})():""}
     ${d.lostReason?`<div style="margin-top:14px" class="card pad"><div class="dl">Motivo de cierre</div><div style="margin-top:4px;font-weight:600">${h(d.lostReason)}</div>${d.lostNote?`<div class="faint" style="font-size:12px;margin-top:3px">${h(d.lostNote)}</div>`:""}</div>`:""}
     <div style="margin-top:14px"><div class="dl">Próxima acción</div><div style="margin-top:4px;font-weight:600">${h(d.next)||'—'}${d.nextDate?` <span class="faint tnum" style="font-weight:400">· ${d.nextDate}</span>`:''}</div></div>
     ${isCommerce(d.brand)?`<div class="sub-h">Promociones de la marca (${promos.length})</div>
@@ -2219,25 +2244,48 @@ function openNewDeal(tipo){tipo=tipo||(crmF.tipo==="all"?"afil":crmF.tipo);const
     ${nextF}
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createNewDeal('${tipo}')">Guardar gestión</button></div>`;
   if(!reopen)openModal();}
-/* Datos del prospecto (todos opcionales y editables): redes sociales (+ seguidores), cantidad de locales y link de Google Maps */
-function prospectFields(d={}){return `<div class="nd-sec">Datos del prospecto (opcional)</div>
-  <label class="pf-check"><input type="checkbox" id="pf_redes" ${d.redes?"checked":""} onchange="$('#pf_segWrap').hidden=!this.checked;if(this.checked)$('#pf_seg').focus()"/><span>Tiene redes sociales</span></label>
-  <div id="pf_segWrap" class="field" ${d.redes?"":"hidden"}><label>N° de seguidores</label><input id="pf_seg" type="number" inputmode="numeric" min="0" step="1" value="${d.seguidores!=null?h(d.seguidores):""}" placeholder="Ej. 12500"/></div>
-  <div class="field-row"><div class="field"><label>Cantidad de locales</label><input id="pf_loc" type="number" inputmode="numeric" min="0" step="1" value="${d.locales!=null?h(d.locales):""}" placeholder="Ej. 3"/></div>
-    <div class="field"><label>Link de Google Maps</label><input id="pf_maps" type="url" inputmode="url" autocapitalize="off" autocomplete="off" value="${h(d.maps||"")}" placeholder="Pega el enlace de Maps"/></div></div>`;}
-/* Lee el bloque; devuelve los datos o un error en el campo */
-function readProspectFields(){if(!$("#pf_redes"))return {};const num=s=>{const v=$(s).value.trim();return v===""?null:Math.round(+v);};
-  const redes=$("#pf_redes").checked,seg=redes?num("#pf_seg"):null,loc=num("#pf_loc");let maps=$("#pf_maps").value.trim();
-  if(seg!=null&&(isNaN(seg)||seg<0))return {err:["#pf_seg","Ingresa solo números (ej. 12500)"]};
-  if(loc!=null&&(isNaN(loc)||loc<0))return {err:["#pf_loc","Ingresa solo números (ej. 3)"]};
-  if(maps&&!/^https?:\/\//i.test(maps))maps="https://"+maps;
-  if(maps&&!/^https:\/\/[^\s]+\.[^\s]+$/i.test(maps))return {err:["#pf_maps","Revisa el link: cópialo desde «Compartir» en Google Maps"]};
-  return {redes,seguidores:seg,locales:loc,maps};}
+/* Datos del prospecto (todos opcionales y editables): Facebook e Instagram (cada uno con sus seguidores) y locales, cada uno con su link de Google Maps.
+   Modelo: fb, fbSeg, ig, igSeg, locs:[{n, maps}] · la cantidad de locales es el número de locales registrados.
+   Registros del formato anterior (redes, seguidores, locales, maps) se leen con pdata() y se pasan al nuevo al guardar. */
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?u:"";
-/* Resumen corto (tarjeta del celular): redes, locales y Maps */
-const prospectChips=d=>[d.redes?`<span class="mini-tag">Redes${d.seguidores!=null?` · ${nfInt(d.seguidores)} seguidores`:""}</span>`:"",
-  d.locales!=null?`<span class="mini-tag">${plural(d.locales,"local","locales")}</span>`:"",
-  safeUrl(d.maps)?`<a class="mini-tag" href="${h(safeUrl(d.maps))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Ver en Maps ↗</a>`:""].join("");
+function pdata(d){d=d||{};let locs=Array.isArray(d.locs)?d.locs:[];
+  if(!Array.isArray(d.locs)&&(d.maps||d.locales)){locs=[{n:"",maps:d.maps||""}];for(let i=1;i<(+d.locales||0);i++)locs.push({n:"",maps:""});}
+  const legacy=d.fb==null&&d.ig==null&&d.redes?{seg:d.seguidores}:null;
+  return {fb:d.fb,fbSeg:d.fbSeg,ig:d.ig,igSeg:d.igSeg,locs,legacy,maps:locs.map(l=>safeUrl(l.maps)).filter(Boolean)};}
+const pfLocRow=(l,i)=>`<div class="pf-loc"><span class="pf-loc-n">Local ${i+1}</span><input class="pf-ln" aria-label="Nombre o dirección del local" placeholder="Nombre o dirección (opcional)" value="${h(l.n||"")}"/><input class="pf-lm" aria-label="Link de Google Maps del local" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Link de Google Maps" value="${h(l.maps||"")}"/><button type="button" class="pos-del" title="Quitar local" aria-label="Quitar local" onclick="pfDelLoc(this)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+function pfRenum(){const rows=[...document.querySelectorAll("#pf_locs .pf-loc")];rows.forEach((r,i)=>r.querySelector(".pf-loc-n").textContent="Local "+(i+1));const c=$("#pf_locN");if(c)c.textContent=rows.length?`(${rows.length})`:"";}
+function pfAddLoc(){const box=$("#pf_locs");box.insertAdjacentHTML("beforeend",pfLocRow({},box.children.length));pfRenum();box.lastElementChild.querySelector(".pf-lm").focus();modalDirty=true;}
+function pfDelLoc(b){b.closest(".pf-loc").remove();pfRenum();modalDirty=true;}
+function pfNet(k,on){const w=$("#pf_"+k+"Wrap");w.hidden=!on;if(on)w.querySelector("input").focus();}
+function prospectFields(d={}){const p=pdata(d),locs=p.locs.length?p.locs:[{n:"",maps:""}];
+  const net=(k,l,on,seg)=>`<div class="pf-net"><label class="pf-check"><input type="checkbox" id="pf_${k}" ${on?"checked":""} onchange="pfNet('${k}',this.checked)"/><span>${l}</span></label>
+    <div id="pf_${k}Wrap" class="field" ${on?"":"hidden"}><label for="pf_${k}Seg">Seguidores en ${l}</label><input id="pf_${k}Seg" type="number" inputmode="numeric" min="0" step="1" value="${seg!=null?h(seg):""}" placeholder="Ej. 12500"/></div></div>`;
+  return `<div class="nd-sec">Datos del prospecto (opcional)</div>
+  ${p.legacy?`<div class="md-note" style="margin:0 0 10px">Antes se registró «redes sociales»${p.legacy.seg!=null?` con ${nfInt(p.legacy.seg)} seguidores`:""}, sin indicar la red. Marca Facebook o Instagram.</div>`:""}
+  <div class="pf-nets">${net("fb","Facebook",p.fb,p.fbSeg)}${net("ig","Instagram",p.ig,p.igSeg)}</div>
+  <div class="f-label" style="margin:4px 0 8px">Locales <span id="pf_locN" class="faint">${p.locs.length?`(${p.locs.length})`:""}</span></div>
+  <div id="pf_locs">${locs.map(pfLocRow).join("")}</div>
+  <button type="button" class="btn btn-ghost btn-sm pf-add" onclick="pfAddLoc()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Añadir local</button>`;}
+/* Lee el bloque; devuelve los datos (y limpia el formato anterior) o un error en el campo */
+function readProspectFields(){if(!$("#pf_fb"))return {};
+  const num=s=>{const v=$(s).value.trim();return v===""?null:Math.round(+v);};
+  const fb=$("#pf_fb").checked,ig=$("#pf_ig").checked,fbSeg=fb?num("#pf_fbSeg"):null,igSeg=ig?num("#pf_igSeg"):null;
+  if(fbSeg!=null&&(isNaN(fbSeg)||fbSeg<0))return {err:["#pf_fbSeg","Ingresa solo números (ej. 12500)"]};
+  if(igSeg!=null&&(isNaN(igSeg)||igSeg<0))return {err:["#pf_igSeg","Ingresa solo números (ej. 12500)"]};
+  const locs=[];
+  for(const row of document.querySelectorAll("#pf_locs .pf-loc")){const n=row.querySelector(".pf-ln").value.trim(),el=row.querySelector(".pf-lm");let maps=el.value.trim();
+    if(maps&&!/^https?:\/\//i.test(maps))maps="https://"+maps;
+    if(maps&&!/^https:\/\/[^\s]+\.[^\s]+$/i.test(maps))return {err:[el,"Revisa el link: cópialo desde «Compartir» en Google Maps"]};
+    if(n||maps)locs.push({n,maps});}
+  return {fb,fbSeg,ig,igSeg,locs,redes:undefined,seguidores:undefined,locales:undefined,maps:undefined};}
+/* Textos y enlaces para mostrar */
+const netTxt=(on,seg)=>on==null?"":on?(seg!=null?nfInt(seg)+" seguidores":"Sí"):"No";
+const mapsLinks=(p,cls="mini-tag",max=99)=>p.locs.map((l,i)=>({l,i,u:safeUrl(l.maps)})).filter(x=>x.u).slice(0,max).map(x=>`<a class="${cls}" href="${h(x.u)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${h(x.l.n||"Local "+(x.i+1))} · Maps ↗</a>`).join("");
+/* Resumen corto (tarjeta del celular) */
+const prospectChips=d=>{const p=pdata(d),nMaps=p.maps.length;return [p.fb?`<span class="mini-tag">Facebook${p.fbSeg!=null?" · "+nfInt(p.fbSeg):""}</span>`:"",
+  p.ig?`<span class="mini-tag">Instagram${p.igSeg!=null?" · "+nfInt(p.igSeg):""}</span>`:"",
+  p.locs.length?`<span class="mini-tag">${plural(p.locs.length,"local","locales")}</span>`:"",
+  mapsLinks(p,"mini-tag",3)+(nMaps>3?`<span class="mini-tag">+${nMaps-3} en Maps</span>`:"")].join("");};
 const nfInt=n=>n==null||n===""?"":Number(n).toLocaleString("es-PE");
 /* Sugerencias mientras se escribe la marca: evita duplicados («PC Factory» vs «PCFactory») */
 function ndSimilar(){const q=norm($("#nd_brand").value).replace(/[^a-z0-9]/g,"");const box=$("#nd_sim");if(!box)return;if(q.length<3){box.innerHTML="";return;}
