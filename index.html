@@ -560,6 +560,12 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .crm-mcard .mc-next{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px;flex-wrap:wrap}
 .crm-mcard .mc-acts{display:flex;gap:8px;margin-top:10px}
 .crm-mcard .mc-act{flex:1;justify-content:center}
+.crm-mcard .mc-info{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+/* Datos del prospecto: casilla grande (fácil de tocar en el celular) */
+.pf-check{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r-sm);margin-bottom:12px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink)}
+.pf-check input{width:20px;height:20px;accent-color:var(--teal);margin:0;flex:none}
+.pf-check:has(input:checked){border-color:var(--teal);background:#E9F8F5}
+@media (max-width:860px){.de-foot .btn-primary{flex:2 1 auto}}
 .crm-mempty{padding:32px 16px;text-align:center}
 .nd-sec{font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--teal-ink);margin:16px 0 10px;display:flex;align-items:center;gap:10px}
 .nd-sec::after{content:"";flex:1;height:1px;background:var(--line)}
@@ -1972,7 +1978,8 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
       <div class="mc-top"><div class="t-logo" style="width:34px;height:34px;font-size:12px;flex:none">${h(initials(r.d.brand))}</div><div style="min-width:0;flex:1"><div class="mc-name">${h(r.d.brand)}</div><div class="mc-sub">${r.m.contact?h(r.m.contact.name):"Sin contacto"} · ${h(r.cat)}${seesAll()?" · "+h(r.kam)+(r.zona?" ("+h(r.zona)+")":""):""}</div></div>${stageChip(r.d.etapa)}</div>
       <div class="mc-next">${nextCell(r)}</div>
       ${r.tipo==="afil"&&(r.val||isClient())?`<div class="mc-acts">${r.val?valChip(r.val):`<button class="btn btn-primary btn-sm mc-act" onclick="event.stopPropagation();validateDeal(${r.d.id})">Validar</button>`}</div>`:""}
-      ${isClient()?"":`<div class="mc-acts"><button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealEdit(${r.d.id})">Editar datos</button>${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button>`:""}</div>`}
+      ${prospectChips(r.d)?`<div class="mc-info">${prospectChips(r.d)}</div>`:""}
+      ${isClient()?"":`<div class="mc-acts"><button class="btn btn-primary btn-sm mc-act" onclick="event.stopPropagation();openDealEdit(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>Editar datos</button>${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button>`:""}</div>`}
     </div>`).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")} · la gestión completa (filtros e indicadores) está en la versión de escritorio</div>`
     :`<div class="crm-mempty"><div style="font-weight:600">Sin gestiones en esta vista</div><div class="faint" style="margin-top:4px;font-size:12.5px">${isClient()?"Cambia la vista o los filtros.":"Crea una con «Nueva gestión»."}</div></div>`;
   $("#crmTable").innerHTML=rows.length?`<div class="tbl-wrap"><table class="table crm-table"><thead><tr>${C.map(c=>c[0]).join("")}</tr></thead>
@@ -2030,11 +2037,26 @@ function applyStage(d,etapa,o={}){const prev=d.etapa,cfg=tipoCfg(d),n0=INTERACTI
   toast(`${d.brand}: ${prev} → ${etapa}`,{action:"Deshacer",onAction:()=>{Object.assign(d,snap);if(!snap.lostReason){delete d.lostReason;delete d.lostNote;}INTERACTIONS.splice(n0);persist();
     toast(`Cambio deshecho · ${d.brand} vuelve a «${prev}»`);if(state.view==="crm")renderCrm();}});}
 const crmFileTag=()=>`${CLIENT||"crm"}_${crmF.tipo}_${todayISO()}`;
+/* Excel del CRM: una fila por gestión (prospecto) con su estado, sus datos y su última acción. Sin una fila por acción.
+   Primero lo que identifica y califica al prospecto (validación, redes, seguidores, locales, Maps); después contacto y acciones. */
 function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
-  const nextLbl={overdue:"Vencida",today:"Hoy",week:"Próximos 7 días",later:"Más adelante",nodate:"Sin fecha",none:"Sin acción"};
-  downloadSheet(`crm_gestiones_${crmFileTag()}.xlsx`,["Gestión","Marca","Temporada","Categoría","KAM","Ciudad","Provincia","Departamento","Contacto","Cargo","Celular","Email","Etapa","% avance","Estado","Fecha de creación","N° de acciones","Última acción","Fecha última acción","Días sin acciones","Próxima acción","Fecha próxima acción","Estado próxima acción","Convenio","Vigencia convenio","Promociones activas","Motivo de cierre","Salud %","Validación del cliente","Fecha de validación","Validado por"],
-    rows.map(r=>{const c=r.m.contact;return [DEAL_TIPOS[r.tipo].l,r.d.brand,r.d.temporada||"",r.cat,r.kam,...kamGeo(r.kam),c?c.name:"",c?c.role||"":"",c?c.tel||"":"",c?c.email||"":"",r.d.etapa,r.pct,r.open?"Abierta":"Cerrada",r.d.creado||"",r.m.inters.length,r.last?r.last.tipo+" · "+r.last.t:"",r.last?r.last.fecha:"",r.idle==null?"":r.idle,r.d.next||"",r.d.nextDate||"",nextLbl[r.nextSt]||"",r.ci.estado,r.ci.vig||"",r.promos,r.d.lostReason?r.d.lostReason+(r.d.lostNote?" · "+r.d.lostNote:""):"",r.salud,
-      r.tipo!=="afil"?"No aplica":r.val?"Validado":"Pendiente",r.val?r.val.fecha:"",r.val?r.val.byName||r.val.by||"":""];}),{sheet:"Gestiones",freezeCols:2});}
+  const T=crmF.tipo,P=T==="afil"||T==="all",nextLbl={overdue:"Vencida",today:"Hoy",week:"Próximos 7 días",later:"Más adelante",nodate:"Sin fecha",none:"Sin acción"};
+  const af=r=>r.tipo==="afil";
+  const C=[["Marca",r=>r.d.brand],["Gestión",r=>DEAL_TIPOS[r.tipo].l,T==="all"],["Temporada",r=>r.d.temporada||"",T==="estac"||T==="all"],["Categoría",r=>r.cat],
+    ["KAM",r=>r.kam],["Ciudad",r=>r.geo[0]],["Provincia",r=>r.geo[1]],["Departamento",r=>r.geo[2]],
+    ["Etapa",r=>r.d.etapa],["% avance",r=>r.pct],["Estado",r=>r.open?"Abierta":"Cerrada"],
+    ["Validación del cliente",r=>af(r)?(r.val?"Validado":"Pendiente"):"No aplica",P],["Fecha de validación",r=>r.val?r.val.fecha:"",P],
+    ["Redes sociales",r=>af(r)&&r.d.redes!=null?(r.d.redes?"Sí":"No"):"",P],["Seguidores",r=>af(r)&&r.d.redes&&r.d.seguidores!=null?r.d.seguidores:"",P],
+    ["Cantidad de locales",r=>af(r)&&r.d.locales!=null?r.d.locales:"",P],["Link de Google Maps",r=>af(r)?safeUrl(r.d.maps):"",P],
+    ["Contacto",r=>r.m.contact?r.m.contact.name:""],["Cargo",r=>r.m.contact?r.m.contact.role||"":""],["Celular",r=>r.m.contact?r.m.contact.tel||"":""],["Email",r=>r.m.contact?r.m.contact.email||"":""],
+    ["Última acción",r=>r.last?r.last.tipo+" · "+r.last.t:"Sin acciones"],["Fecha última acción",r=>r.last?r.last.fecha:""],["Días sin acciones",r=>r.idle==null?"":r.idle],
+    ["Próxima acción",r=>r.open?r.d.next||"":""],["Fecha próxima acción",r=>r.open?r.d.nextDate||"":""],["Estado próxima acción",r=>r.open?nextLbl[r.nextSt]||"":"Cerrada"],
+    ["Motivo de cierre",r=>r.d.lostReason?r.d.lostReason+(r.d.lostNote?" · "+r.d.lostNote:""):""],
+    ["Convenio",r=>r.ci.estado,T!=="afil"],["Vigencia convenio",r=>r.ci.vig||"",T!=="afil"],["Promociones activas",r=>r.promos,T!=="afil"],
+    ["Salud %",r=>r.salud,T==="afil"],["Validado por",r=>r.val?r.val.byName||r.val.by||"":"",P],["Fecha de creación",r=>r.d.creado||""],["N° de acciones",r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").length]
+  ].filter(c=>c[2]!==false);
+  const head=C.map(c=>c[0]),mi=head.indexOf("Link de Google Maps");
+  downloadSheet(`crm_gestiones_${crmFileTag()}.xlsx`,head,rows.map(r=>C.map(c=>c[1](r))),{sheet:"Gestiones",freezeCols:1,links:mi>=0?[mi]:[]});}
 /* Exportar: Excel (gestiones / historial) o informe PDF de la vista actual */
 const CRM_NEXT_L={overdue:"Vencida",today:"Hoy",week:"Hoy y 7 días",later:"Más adelante",none:"Sin acción"},CRM_SALUD_L={alta:"Alta",media:"Media",baja:"Baja"},CRM_CONV_L={alerta:"Por vencer o vencido",pendiente:"Archivo pendiente"};
 function crmFilterDesc(){const f=crmF,out=[];const v=CRM_VIEWS.find(x=>x[0]===f.view);if(v)out.push("Vista: "+viewLabel(v,f.tipo));
@@ -2048,11 +2070,9 @@ function exportMenu(title,note,opts){
   $("#modal").innerHTML=modalHead(title)+`<div class="modal-body">${note?`<div class="faint" style="font-size:12.5px;margin-bottom:12px">${note}</div>`:""}${opts.map(opt).join("")}</div>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button></div>`;openModal();}
 function openCrmExport(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
-  const nAct=rows.reduce((n,r)=>n+r.m.inters.filter(i=>i.tipo!=="Próxima acción").length,0);
   exportMenu("Exportar CRM",`Se exporta lo que ves en pantalla: <b style="color:var(--ink)">${plural(rows.length,"gestión","gestiones")}</b>${crmFilterDesc()?" · "+h(crmFilterDesc()):""}`,[
-    ["exportCrmPdf()","PDF","Informe PDF","Resumen con indicadores, distribución por etapa, detalle de gestiones e historial de acciones. Listo para enviar o presentar."],
-    ["exportCrm()","XLS","Excel · Gestiones","Una fila por marca: contacto, etapa, avance, última acción, próxima acción, convenio y salud."],
-    ["exportCrmHist()","XLS","Excel · Historial de acciones",`Una fila por acción registrada (${nAct}), con fecha, detalle y quién la registró.`]]);}
+    ["exportCrmPdf()","PDF","Informe PDF","Indicadores, distribución por etapa y una fila por prospecto: validación, redes, locales, Maps, última y próxima acción. Listo para enviar o presentar."],
+    ["exportCrm()","XLS","Excel · Gestiones","Una fila por prospecto: etapa, validación del cliente, redes y seguidores, locales, link de Maps, contacto, última y próxima acción."]]);}
 function openComExport(){exportMenu("Exportar comercios","",[
   ["exportMarcas()","XLS","Excel · Comercios (vista actual)","Una fila por comercio con los filtros y la búsqueda aplicados: PDV, códigos, convenio, programas e incentivos."],
   ["exportClientes()","XLS","Excel · Contactos","Contacto, cargo, celular, email, salud y convenio de cada comercio."],
@@ -2109,26 +2129,34 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
   etapas.forEach(e=>{const n=rows.filter(r=>r.d.etapa===e).length,lbl=pdfTxt(`${e}: ${n} (${Math.round(n/tot*100)}%)`),tw=doc.getTextWidth(lbl)+9;
     if(x+tw>W-M){x=M;y+=4.8;}doc.setFillColor(...hexRGB(ETAPA_COLOR[e]));doc.rect(x,y-2.5,2.8,2.8,"F");doc.setTextColor(...INK);doc.text(lbl,x+4.2,y);x+=tw;});
   y+=7;
-  // detalle de gestiones
+  // detalle: una fila por prospecto (sin historial por acción). Primero sus datos (validación, redes, locales, Maps); luego contacto y acciones
   const nxt={overdue:"Vencida",today:"Hoy",week:"Próx. 7 días",later:"Programada",nodate:"Sin fecha",none:"Sin acción"};
-  const cols=["Marca","Categoría",...(seesAll()?["KAM"]:[]),"Contacto","Etapa","Última acción","Próxima acción","Fecha","Estado"];
-  const kamZ=k=>{const [c,p,d]=kamGeo(k);return k+(c?`\n${c} (prov. ${p}, ${d})`:"");};
-  const body=rows.map(r=>{const c=r.m.contact;return [r.d.brand+(r.d.temporada?"\n"+r.d.temporada:"")+(r.tipo==="afil"?(r.val?`\nValidado por el cliente ${fmtDate(r.val.fecha)}`:"\nPendiente de validar"):""),r.cat,...(seesAll()?[kamZ(r.kam)]:[]),c?c.name+(c.role?"\n"+c.role:"")+(c.tel?"\n"+c.tel:""):"Sin contacto",r.d.etapa,
-    r.last?`${r.last.tipo} · ${fmtDate(r.last.fecha)}\n${truncate(r.last.t,140)}`:"Sin acciones",r.open?(r.d.next||"Sin próxima acción"):(r.d.lostReason?"Cerrada · "+r.d.lostReason:"Cerrada"),r.open&&r.d.nextDate?fmtDate(r.d.nextDate):"",r.open?nxt[r.nextSt]:"Cerrada"].map(pdfTxt);});
-  const ei=cols.indexOf("Etapa"),si=cols.length-1,STC={Vencida:[178,58,58],Hoy:[176,106,10],"Sin acción":[120,134,156],Cerrada:[120,134,156]};
-  const common={theme:"grid",margin:{left:M,right:M,top:17,bottom:13},styles:{font:"helvetica",fontSize:7.6,cellPadding:1.9,textColor:INK,lineColor:LINE,lineWidth:.15,valign:"top",overflow:"linebreak"},
-    headStyles:{fillColor:NAVY,textColor:255,fontStyle:"bold",fontSize:7.6,valign:"middle"},alternateRowStyles:{fillColor:ZEBRA}};
-  doc.setTextColor(...INK);doc.setFontSize(9.5);doc.setFont("helvetica","bold");doc.text(pdfTxt("Detalle de gestiones ("+rows.length+")"),M,y);
-  doc.autoTable({...common,head:[cols.map(pdfTxt)],body,startY:y+2.5,columnStyles:{0:{fontStyle:"bold",cellWidth:32},[ei]:{cellWidth:24},[si]:{cellWidth:20},[si-1]:{cellWidth:18}},
-    didParseCell:d=>{if(d.section!=="body")return;if(d.column.index===ei){d.cell.styles.textColor=hexRGB(ETAPA_COLOR[d.cell.raw]).map(v=>Math.round(v*.72));d.cell.styles.fontStyle="bold";}
-      if(d.column.index===si&&STC[d.cell.raw]){d.cell.styles.textColor=STC[d.cell.raw];d.cell.styles.fontStyle="bold";}}});
-  // historial de acciones
-  const acts=rows.flatMap(r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").map(i=>({r,i}))).sort((a,b)=>(b.i.fecha||"").localeCompare(a.i.fecha||""));
-  if(acts.length){const by=em=>em?(USERS[em]?USERS[em].name:em):"";doc.addPage();
-    doc.setTextColor(...INK);doc.setFontSize(9.5);doc.setFont("helvetica","bold");doc.text(pdfTxt("Historial de acciones ("+acts.length+")"),M,22);
-    doc.autoTable({...common,startY:24.5,head:[["Fecha","Marca",...(seesAll()?["KAM"]:[]),"Acción","Detalle","Etapa","Registrado por"].map(pdfTxt)],
-      body:acts.map(({r,i})=>[fmtDate(i.fecha),r.d.brand,...(seesAll()?[kamZ(r.kam)]:[]),i.tipo||"",i.t||"",i.etapa||"",by(i.by)].map(pdfTxt)),
-      columnStyles:{0:{cellWidth:18},1:{fontStyle:"bold",cellWidth:32}}});}
+  const P=T==="afil"||T==="all",af=r=>r.tipo==="afil";
+  const kamZ=k=>{const [c,p,d]=kamGeo(k);return k+(c?`\n${c} (prov. ${p})`:"");};
+  const PC=[["Marca",r=>r.d.brand+"\n"+r.cat+(r.d.temporada?"\n"+r.d.temporada:""),{fontStyle:"bold",cellWidth:30}],
+    ...(seesAll()?[["KAM",r=>kamZ(r.kam),{cellWidth:27}]]:[]),
+    ["Etapa",r=>r.d.etapa,{cellWidth:21}],
+    ...(P?[["Validación",r=>af(r)?(r.val?"Validado\n"+fmtDate(r.val.fecha):"Pendiente"):"-",{cellWidth:18}],
+      ["Redes",r=>af(r)&&r.d.redes!=null?(r.d.redes?"Sí"+(r.d.seguidores!=null?"\n"+nfInt(r.d.seguidores)+" seg.":""):"No"):"-",{cellWidth:17}],
+      ["Locales",r=>af(r)&&r.d.locales!=null?String(r.d.locales):"-",{cellWidth:13,halign:"center"}],
+      ["Maps",r=>af(r)&&safeUrl(r.d.maps)?"Ver mapa":"-",{cellWidth:14}]]:[]),
+    ["Contacto",r=>{const c=r.m.contact;return c?c.name+(c.tel?"\n"+c.tel:""):"Sin contacto";},{cellWidth:28}],
+    ["Última acción",r=>r.last?`${r.last.tipo} · ${fmtDate(r.last.fecha)}\n${truncate(r.last.t,90)}`:"Sin acciones",{}],
+    ["Próxima acción",r=>r.open?(r.d.next||"Sin próxima acción")+(r.d.nextDate?"\n"+fmtDate(r.d.nextDate):""):(r.d.lostReason?"Cerrada · "+r.d.lostReason:"Cerrada"),{}],
+    ["Estado",r=>r.open?nxt[r.nextSt]:"Cerrada",{cellWidth:17}]];
+  const cols=PC.map(c=>c[0]),body=rows.map(r=>PC.map(c=>pdfTxt(c[1](r))));
+  const ei=cols.indexOf("Etapa"),si=cols.length-1,vi=cols.indexOf("Validación"),mi=cols.indexOf("Maps"),STC={Vencida:[178,58,58],Hoy:[176,106,10],"Sin acción":[120,134,156],Cerrada:[120,134,156]};
+  const common={theme:"grid",margin:{left:M,right:M,top:17,bottom:13},styles:{font:"helvetica",fontSize:7.2,cellPadding:1.7,textColor:INK,lineColor:LINE,lineWidth:.15,valign:"top",overflow:"linebreak"},
+    headStyles:{fillColor:NAVY,textColor:255,fontStyle:"bold",fontSize:7.2,valign:"middle"},alternateRowStyles:{fillColor:ZEBRA}};
+  doc.setTextColor(...INK);doc.setFontSize(9.5);doc.setFont("helvetica","bold");doc.text(pdfTxt("Detalle de prospectos ("+rows.length+")"),M,y);
+  doc.autoTable({...common,head:[cols.map(pdfTxt)],body,startY:y+2.5,columnStyles:Object.fromEntries(PC.map((c,k)=>[k,c[2]])),
+    didParseCell:d=>{if(d.section!=="body")return;const raw=d.cell.raw;
+      if(d.column.index===ei){d.cell.styles.textColor=hexRGB(ETAPA_COLOR[raw]).map(v=>Math.round(v*.72));d.cell.styles.fontStyle="bold";}
+      if(d.column.index===si&&STC[raw]){d.cell.styles.textColor=STC[raw];d.cell.styles.fontStyle="bold";}
+      if(d.column.index===vi&&String(raw).startsWith("Validado")){d.cell.styles.textColor=[0,122,106];d.cell.styles.fontStyle="bold";}
+      if(d.column.index===mi&&raw==="Ver mapa"){d.cell.styles.textColor=[0,122,106];d.cell.styles.fontStyle="bold";}},
+    // el link de Maps queda clicable dentro del PDF
+    didDrawCell:d=>{if(d.section!=="body"||d.column.index!==mi||mi<0)return;const u=safeUrl(rows[d.row.index].d.maps);if(u&&rows[d.row.index].tipo==="afil")doc.link(d.cell.x,d.cell.y,d.cell.width,d.cell.height,{url:u});}});
   // encabezado de páginas siguientes y pie con numeración
   const np=doc.getNumberOfPages(),gen=pdfTxt(`Generado por ${USER?USER.name:""} · ${now.toLocaleString("es-PE")} · KAM HUB · ASPIRIA`);
   for(let i=1;i<=np;i++){doc.setPage(i);
@@ -2136,13 +2164,6 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
       doc.text(pdfTxt("KAM HUB · ASPIRIA   |   Informe CRM · "+tab),M,7.2);doc.setFont("helvetica","normal");doc.text(pdfTxt(cli+" · "+fecha),W-M,7.2,{align:"right"});}
     doc.setDrawColor(...LINE);doc.line(M,H-9,W-M,H-9);doc.setTextColor(...FAINT);doc.setFontSize(7);doc.setFont("helvetica","normal");doc.text(gen,M,H-5);doc.text(`Página ${i} de ${np}`,W-M,H-5,{align:"right"});}
   doc.save(`crm_informe_${crmFileTag()}.pdf`);toast("Exportado · informe PDF");}
-/* Historial: una fila por acción registrada (para medir actividad y uso del CRM) */
-function exportCrmHist(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
-  const by=em=>em?(USERS[em]?USERS[em].name:em):"";
-  const out=rows.flatMap(r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").map(i=>({r,i}))).sort((a,b)=>(b.i.fecha||"").localeCompare(a.i.fecha||""));
-  if(!out.length)return toast("Las gestiones de esta vista aún no tienen acciones registradas");
-  downloadSheet(`crm_historial_${crmFileTag()}.xlsx`,["Fecha","Marca","Gestión","Temporada","KAM","Ciudad","Provincia","Departamento","Tipo de acción","Detalle","Etapa","Etapa actual","Contacto","Registrado por"],
-    out.map(({r,i})=>[i.fecha||"",r.d.brand,DEAL_TIPOS[r.tipo].l,r.d.temporada||"",r.kam,...kamGeo(r.kam),i.tipo||"",i.t||"",i.etapa||"",r.d.etapa,i.contactName||"",by(i.by)]),{sheet:"Historial",freezeCols:2});}
 function openDealDetail(id){const d=DEALS.find(x=>x.id===id);if(!d)return;const m=dealMeta(d);const contact=m.contact,t=dealTipo(d);
   const inters=m.inters.slice().sort((a,b)=>new Date(b.fecha)-new Date(a.fecha));
   const promos=CAMPAIGNS.filter(c=>c.brand===d.brand);const col=ETAPA_COLOR[d.etapa];
@@ -2160,6 +2181,9 @@ function openDealDetail(id){const d=DEALS.find(x=>x.id===id);if(!d)return;const 
       <div><div class="dl">Responsable</div><div class="dv">${h(m.kam||'—')}</div></div>
       <div><div class="dl">Contacto</div><div class="dv" style="font-size:13px">${contact?h(contact.name)+' · '+h(contact.role):'Sin asignar'}</div></div>
       ${contact?`<div><div class="dl">Teléfono</div><div class="dv tnum" style="font-size:13px">${h(contact.tel)}</div></div><div><div class="dl">Email</div><div class="dv" style="font-size:12.5px">${h(contact.email)}</div></div>`:''}
+      ${t==="afil"?`<div><div class="dl">Redes sociales</div><div class="dv" style="font-size:13px">${d.redes?`Sí${d.seguidores!=null?` · ${nfInt(d.seguidores)} seguidores`:""}`:'<span class="faint">No registrado</span>'}</div></div>
+      <div><div class="dl">Cantidad de locales</div><div class="dv tnum" style="font-size:13px">${d.locales!=null?nfInt(d.locales):'<span class="faint">—</span>'}</div></div>
+      <div><div class="dl">Ubicación</div><div class="dv" style="font-size:13px">${safeUrl(d.maps)?`<a href="${h(safeUrl(d.maps))}" target="_blank" rel="noopener noreferrer" style="color:var(--teal-ink);font-weight:600">Abrir en Google Maps ↗</a>`:'<span class="faint">Sin link de Maps</span>'}</div></div>`:""}
     </div>
     ${d.lostReason?`<div style="margin-top:14px" class="card pad"><div class="dl">Motivo de cierre</div><div style="margin-top:4px;font-weight:600">${h(d.lostReason)}</div>${d.lostNote?`<div class="faint" style="font-size:12px;margin-top:3px">${h(d.lostNote)}</div>`:""}</div>`:""}
     <div style="margin-top:14px"><div class="dl">Próxima acción</div><div style="margin-top:4px;font-weight:600">${h(d.next)||'—'}${d.nextDate?` <span class="faint tnum" style="font-weight:400">· ${d.nextDate}</span>`:''}</div></div>
@@ -2183,6 +2207,7 @@ function openNewDeal(tipo){tipo=tipo||(crmF.tipo==="all"?"afil":crmF.tipo);const
       ${isAdmin()?`<div class="field"><label>KAM responsable</label><select id="nd_kam">${KAMS.map(k=>`<option>${k.n}</option>`).join("")}</select></div>`:""}
       <div class="field-row"><div class="field"><label>Contacto</label><input id="nd_cname" placeholder="Nombre y apellido"/></div><div class="field"><label>Cargo</label><input id="nd_crole" placeholder="Ej. Gerente comercial"/></div></div>
       <div class="field-row"><div class="field"><label>Celular</label><input id="nd_ctel" type="tel" inputmode="tel" autocomplete="off" placeholder="+51 9…"/></div><div class="field"><label>Email</label><input id="nd_cmail" type="email" inputmode="email" autocapitalize="off" placeholder="correo@marca.pe"/></div></div>
+      ${prospectFields()}
       <div class="nd-sec">Acción inicial (opcional)</div>
       <div class="field-row"><div class="field"><label>¿Qué hiciste?</label><select id="nd_atipo"><option value="">Aún nada (solo registrar el prospecto)</option>${["Visita","Llamada","Reunión","WhatsApp / correo","Propuesta"].map(t=>`<option>${t}</option>`).join("")}</select></div>
         <div class="field"><label>Etapa en que queda</label><select id="nd_etapa">${["Prospecto","Contactado","Propuesta","Negociación"].map(e=>`<option>${e}</option>`).join("")}</select></div></div>
@@ -2194,12 +2219,33 @@ function openNewDeal(tipo){tipo=tipo||(crmF.tipo==="all"?"afil":crmF.tipo);const
     ${nextF}
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createNewDeal('${tipo}')">Guardar gestión</button></div>`;
   if(!reopen)openModal();}
+/* Datos del prospecto (todos opcionales y editables): redes sociales (+ seguidores), cantidad de locales y link de Google Maps */
+function prospectFields(d={}){return `<div class="nd-sec">Datos del prospecto (opcional)</div>
+  <label class="pf-check"><input type="checkbox" id="pf_redes" ${d.redes?"checked":""} onchange="$('#pf_segWrap').hidden=!this.checked;if(this.checked)$('#pf_seg').focus()"/><span>Tiene redes sociales</span></label>
+  <div id="pf_segWrap" class="field" ${d.redes?"":"hidden"}><label>N° de seguidores</label><input id="pf_seg" type="number" inputmode="numeric" min="0" step="1" value="${d.seguidores!=null?h(d.seguidores):""}" placeholder="Ej. 12500"/></div>
+  <div class="field-row"><div class="field"><label>Cantidad de locales</label><input id="pf_loc" type="number" inputmode="numeric" min="0" step="1" value="${d.locales!=null?h(d.locales):""}" placeholder="Ej. 3"/></div>
+    <div class="field"><label>Link de Google Maps</label><input id="pf_maps" type="url" inputmode="url" autocapitalize="off" autocomplete="off" value="${h(d.maps||"")}" placeholder="Pega el enlace de Maps"/></div></div>`;}
+/* Lee el bloque; devuelve los datos o un error en el campo */
+function readProspectFields(){if(!$("#pf_redes"))return {};const num=s=>{const v=$(s).value.trim();return v===""?null:Math.round(+v);};
+  const redes=$("#pf_redes").checked,seg=redes?num("#pf_seg"):null,loc=num("#pf_loc");let maps=$("#pf_maps").value.trim();
+  if(seg!=null&&(isNaN(seg)||seg<0))return {err:["#pf_seg","Ingresa solo números (ej. 12500)"]};
+  if(loc!=null&&(isNaN(loc)||loc<0))return {err:["#pf_loc","Ingresa solo números (ej. 3)"]};
+  if(maps&&!/^https?:\/\//i.test(maps))maps="https://"+maps;
+  if(maps&&!/^https:\/\/[^\s]+\.[^\s]+$/i.test(maps))return {err:["#pf_maps","Revisa el link: cópialo desde «Compartir» en Google Maps"]};
+  return {redes,seguidores:seg,locales:loc,maps};}
+const safeUrl=u=>/^https?:\/\//i.test(u||"")?u:"";
+/* Resumen corto (tarjeta del celular): redes, locales y Maps */
+const prospectChips=d=>[d.redes?`<span class="mini-tag">Redes${d.seguidores!=null?` · ${nfInt(d.seguidores)} seguidores`:""}</span>`:"",
+  d.locales!=null?`<span class="mini-tag">${plural(d.locales,"local","locales")}</span>`:"",
+  safeUrl(d.maps)?`<a class="mini-tag" href="${h(safeUrl(d.maps))}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Ver en Maps ↗</a>`:""].join("");
+const nfInt=n=>n==null||n===""?"":Number(n).toLocaleString("es-PE");
 /* Sugerencias mientras se escribe la marca: evita duplicados («PC Factory» vs «PCFactory») */
 function ndSimilar(){const q=norm($("#nd_brand").value).replace(/[^a-z0-9]/g,"");const box=$("#nd_sim");if(!box)return;if(q.length<3){box.innerHTML="";return;}
   const cand=[...COMMERCES.map(b=>({n:b.n,t:"afiliada"})),...DEALS.filter(d=>dealTipo(d)==="afil"&&!isCommerce(d.brand)).map(d=>({n:d.brand,t:d.etapa}))];
   const hits=cand.filter(c=>{const k=norm(c.n).replace(/[^a-z0-9]/g,"");return k.includes(q)||q.includes(k);}).slice(0,4);
   box.innerHTML=hits.length?`⚠ Parecidas: ${hits.map(c=>`<b>${h(c.n)}</b> (${h(c.t)})`).join(", ")}`:"";}
 function createNewDeal(tipo){clearAllErr();const cfg=DEAL_TIPOS[tipo];let brand,kam,cat,contactId=null,temporada="";
+  const pf=tipo==="afil"?readProspectFields():{};if(pf.err)return fieldErr(...pf.err);
   const next=$("#nd_next").value.trim(),nd=$("#nd_nextdate").value;
   if(tipo==="afil"){brand=$("#nd_brand").value.trim();if(!brand)return fieldErr("#nd_brand","Ingresa el nombre de la marca");
     if(COMMERCES.some(b=>norm(b.n)===norm(brand)))return fieldErr("#nd_brand",`${brand} ya está afiliada: usa Renovación o Campaña estacional`);
@@ -2211,12 +2257,13 @@ function createNewDeal(tipo){clearAllErr();const cfg=DEAL_TIPOS[tipo];let brand,
     else if(DEALS.some(d=>dealTipo(d)==="renov"&&d.brand===brand&&!["Renovado","No renovado"].includes(d.etapa)))return fieldErr("#nd_brandSel",`${brand} ya tiene una renovación abierta`);}
   if(!next)return fieldErr("#nd_next","Toda gestión necesita su próxima acción");
   if(!nd)return fieldErr("#nd_nextdate","Indica la fecha de la próxima acción");if(nd<todayISO())return fieldErr("#nd_nextdate","La próxima acción no puede estar en el pasado");
-  if(tipo==="afil"){const cn=$("#nd_cname").value.trim();if(cn){contactId=uid();CONTACTS.push({id:contactId,brand,name:cn,role:$("#nd_crole").value||"Contacto comercial",tel:$("#nd_ctel").value,email:$("#nd_cmail").value.trim(),salud:60,convenio:""});}}
-    const atipo=tipo==="afil"&&$("#nd_atipo")?$("#nd_atipo").value:"",adet=atipo?$("#nd_adet").value.trim():"",etapa0=tipo==="afil"&&$("#nd_etapa")?$("#nd_etapa").value:cfg.etapas[0];
+  const atipo=tipo==="afil"&&$("#nd_atipo")?$("#nd_atipo").value:"",adet=atipo?$("#nd_adet").value.trim():"",etapa0=tipo==="afil"&&$("#nd_etapa")?$("#nd_etapa").value:cfg.etapas[0];
   if(atipo&&!adet)return fieldErr("#nd_adet","Describe brevemente la acción realizada");
   if(!atipo&&etapa0!==cfg.etapas[0])return fieldErr("#nd_atipo","Para dejarla en «"+etapa0+"» registra la acción que hiciste");
+  // el contacto se crea recién cuando todo está validado (así un error no deja contactos duplicados)
+  if(tipo==="afil"){const cn=$("#nd_cname").value.trim();if(cn){contactId=uid();CONTACTS.push({id:contactId,brand,name:cn,role:$("#nd_crole").value||"Contacto comercial",tel:$("#nd_ctel").value,email:$("#nd_cmail").value.trim(),salud:60,convenio:""});}}
   const dealId=uid();
-  DEALS.push({id:dealId,creado:todayISO(),tipo,brand,kam,cat,contactId,etapa:etapa0,next,nextDate:nd,rating:0,...(temporada?{temporada}:{})});
+  DEALS.push({id:dealId,creado:todayISO(),tipo,brand,kam,cat,contactId,etapa:etapa0,next,nextDate:nd,rating:0,...(temporada?{temporada}:{}),...pf});
   if(atipo){const ct=contactId?CONTACTS.find(c=>c.id===contactId):null;
     INTERACTIONS.push({id:uid(),dealId,contactId,contactName:ct?ct.name:brand,brand,tipo:atipo,t:adet,fecha:todayISO(),next,etapa:etapa0,by:USER.em,ts:new Date().toISOString()});}
   closeModal();toast(`Gestión creada · ${cfg.l} · ${brand}`);crmF={...CRM_DEF,tipo};go("crm");}
@@ -2275,12 +2322,13 @@ function openDealEdit(id){const d=DEALS.find(x=>x.id===id);if(!d)return;
     <div class="row gap8" style="margin-bottom:12px;flex-wrap:wrap"><span class="chip c-slate"><span class="d"></span>${h(cfg.l)}${d.temporada?" · "+h(d.temporada):""}</span>${stageChip(d.etapa)}${miss.length?`<span class="chip c-amber"><span class="d"></span>Falta: ${miss.join(", ")}</span>`:""}</div>
     ${prospect?`<div class="field-row"><div class="field"><label>Marca *</label><input id="de_brand" value="${h(d.brand)}" autocomplete="off"/></div><div class="field"><label>Categoría</label><select id="de_cat">${CATS.map(x=>`<option ${x===d.cat?"selected":""}>${x}</option>`).join("")}</select></div></div>
       ${isAdmin()?`<div class="field"><label>KAM responsable</label><select id="de_kam">${[...new Set([...KAMS.map(k=>k.n),dealKam(d)].filter(Boolean))].map(k=>`<option ${k===dealKam(d)?"selected":""}>${h(k)}</option>`).join("")}</select></div>`:""}`:""}
+    ${t==="afil"?prospectFields(d):""}
     <div class="nd-sec">Contacto${m.contact?"":" (aún sin registrar)"}</div>
     <div class="field-row"><div class="field"><label>Nombre</label><input id="de_cname" value="${h(c.name||"")}" placeholder="Nombre y apellido"/></div><div class="field"><label>Cargo</label><input id="de_crole" value="${h(c.role||"")}" placeholder="Ej. Gerente comercial"/></div></div>
     <div class="field-row"><div class="field"><label>Celular</label><input id="de_ctel" type="tel" inputmode="tel" autocomplete="off" value="${h(c.tel||"")}" placeholder="+51 9…"/></div><div class="field"><label>Email</label><input id="de_cmail" type="email" inputmode="email" autocapitalize="off" value="${h(c.email||"")}" placeholder="correo@marca.pe"/></div></div>
     ${open?`<div class="nd-sec">Próxima acción</div><div class="field-row"><div class="field"><label>Próxima acción *</label><input id="de_next" value="${h(d.next||"")}"/></div><div class="field"><label>Fecha *</label><input id="de_nextdate" type="date" min="${todayISO()}" value="${h(d.nextDate||"")}"/></div></div>`:""}
     <div class="faint" style="font-size:11.5px">Para cambiar la etapa o dejar constancia de lo que hiciste, usa «Registrar acción».</div>
-  </div><div class="modal-foot"><button class="btn btn-danger" style="margin-right:auto" onclick="confirmDeleteDeal(${id})">Borrar</button><button class="btn btn-ghost" onclick="askClose()">Cancelar</button>${open?`<button class="btn btn-ghost" onclick="closeModal();openDealAction(${id})">Registrar acción</button>`:""}<button class="btn btn-primary" onclick="saveDealEdit(${id})">Guardar cambios</button></div>`;openModal();}
+  </div><div class="modal-foot de-foot"><button class="btn btn-danger d-only" style="margin-right:auto" onclick="confirmDeleteDeal(${id})">Borrar</button><button class="btn btn-ghost" onclick="askClose()">Cancelar</button>${open?`<button class="btn btn-ghost d-only" onclick="closeModal();openDealAction(${id})">Registrar acción</button>`:""}<button class="btn btn-primary" onclick="saveDealEdit(${id})">Guardar cambios</button></div>`;openModal();}
 function saveDealEdit(id){clearAllErr();const d=DEALS.find(x=>x.id===id);if(!d)return;const cfg=tipoCfg(d),open=!(d.etapa===cfg.won||d.etapa===cfg.lost);
   const v=s=>$(s)?$(s).value.trim():"";
   const brand=$("#de_brand")?v("#de_brand"):d.brand;if(!brand)return fieldErr("#de_brand","Ingresa el nombre de la marca");
@@ -2288,6 +2336,7 @@ function saveDealEdit(id){clearAllErr();const d=DEALS.find(x=>x.id===id);if(!d)r
     if(DEALS.some(x=>x.id!==id&&dealTipo(x)==="afil"&&norm(x.brand)===norm(brand)&&!["Convenio firmado","Perdido"].includes(x.etapa)))return fieldErr("#de_brand",`${brand} ya tiene una gestión de afiliación abierta`);}
   const cn=v("#de_cname"),cr=v("#de_crole"),tel=v("#de_ctel"),em=v("#de_cmail");
   if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return fieldErr("#de_cmail","Revisa el email");
+  const pf=readProspectFields();if(pf.err)return fieldErr(...pf.err);
   const ct=dealMeta(d).contact;
   if(!ct&&!cn&&(cr||tel||em))return fieldErr("#de_cname","Indica el nombre del contacto");
   if(ct&&!cn)return fieldErr("#de_cname","El contacto necesita un nombre");
@@ -2303,6 +2352,7 @@ function saveDealEdit(id){clearAllErr();const d=DEALS.find(x=>x.id===id);if(!d)r
   else if(cn){const cid=uid();CONTACTS.push({id:cid,brand,name:cn,role:cr||"Contacto comercial",tel,email:em,salud:60,convenio:""});d.contactId=cid;
     INTERACTIONS.forEach(i=>{if(i.dealId===id){i.contactId=cid;i.contactName=cn;}});}
   if(open){d.next=next;d.nextDate=nd;}
+  Object.assign(d,pf);
   persist();closeModal();toast(`Datos actualizados · ${brand}`);go(state.view);}
 function daFilter(){const q=norm($("#da_q").value);[...$("#da_deal").options].forEach(o=>{o.hidden=!!q&&!norm(o.textContent).includes(q);});}
 function onDealPick(etapa){const d=DEALS.find(x=>x.id===+$("#da_deal").value);if(!d||!$("#da_etapa"))return;const cfg=tipoCfg(d);
@@ -3453,10 +3503,10 @@ async function downloadSheet(filename,headers,rows,o={}){
   const wrap=headers.map((h,i)=>(o.wrap||[]).includes(i)||maxLen[i]>45);
   const status=new Set(o.status||headers.map((h,i)=>/^(estado|convenio|archivo|etapa|msi)/i.test(h)?i:-1).filter(i=>i>=0));
   headers.forEach((h,i)=>{ws.getColumn(i+1).width=(o.widths&&o.widths[i])||(wrap[i]?48:isDate[i]?13:Math.min(40,Math.max(9,maxLen[i]+3)));});
-  rows.forEach((r,ri)=>{const row=ws.addRow(r.map((v,i)=>isDate[i]&&ISO_RE.test(str(v))?new Date(v+"T12:00:00"):v));row.font={size:10};
+  rows.forEach((r,ri)=>{const row=ws.addRow(r.map((v,i)=>isDate[i]&&ISO_RE.test(str(v))?new Date(v+"T12:00:00"):(o.links||[]).includes(i)&&/^https?:\/\//.test(str(v))?{text:str(v),hyperlink:str(v)}:v));row.font={size:10};
     for(let i=0;i<n;i++){const c=row.getCell(i+1);c.alignment={vertical:"top",wrapText:wrap[i],horizontal:isNum[i]||isDate[i]?"center":"left"};
       c.border={bottom:{style:"hair",color:{argb:"FFD5DCE6"}}};if(ri%2)c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF7F9FC"}};
-      if(isNum[i])c.numFmt="#,##0";if(isDate[i])c.numFmt="dd/mm/yyyy";
+      if((o.links||[]).includes(i)&&c.value&&c.value.hyperlink)c.font={size:10,color:{argb:"FF0B7A6B"},underline:true};if(isNum[i])c.numFmt="#,##0";if(isDate[i])c.numFmt="dd/mm/yyyy";
       const k=status.has(i)?XL_STATUS[str(c.value)]:null;if(k){c.fill={type:"pattern",pattern:"solid",fgColor:{argb:k[0]}};c.font={size:10,bold:true,color:{argb:k[1]}};c.alignment={vertical:"top",horizontal:"center"};}}});
   const foot=ws.addRow([]);foot.getCell(1).value=`${rows.length} registro${rows.length!==1?"s":""} · KAM HUB ASPIRIA · ${USER?USER.name:""} · ${new Date().toLocaleString("es-PE")}`;foot.font={size:9,italic:true,color:{argb:"FF8896AA"}};
   await saveWB(wb,filename);}
