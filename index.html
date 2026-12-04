@@ -572,6 +572,8 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .pf-loc input{width:100%;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r-sm);font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}
 .pf-loc input:focus{outline:none;border-color:var(--teal)}
 .pf-add{margin:2px 0 6px}
+.pf-total{max-width:240px}
+.pf-loc-n{min-width:70px}
 @media (max-width:640px){
   .pf-nets{grid-template-columns:1fr;gap:0}
   .pf-loc{grid-template-columns:1fr auto;padding:10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg)}
@@ -1726,14 +1728,14 @@ function savePvEdit(){const p=PUNTOS.find(x=>x.id===pvEdit);if(!p)return;const d
   pvEdit=null;pvDraft=null;toast(dup.length?`Guardado · aviso: ${dup.join(", ")} también figura en otro PDV (posible rotación de POS)`:"Punto de venta actualizado · también en Comercial");renderPv();}
 function exportPuntos(){const rows=pvFiltered();if(!rows.length)return toast("No hay puntos de venta en esta vista");
   // Una fila por punto de venta con toda su información: marca, ubicación, códigos, programas, beneficios, incentivos y convenio
-  downloadSheet("puntos_de_venta.xlsx",["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Capacitador","Provincia","Distrito","Ubicación","Centro comercial","Vía","Dirección","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","MSI de la marca","MSI en el PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
+  downloadSheet("puntos_de_venta.xlsx",["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Capacitador","Provincia","Distrito","Ubicación","Centro comercial","Vía","Dirección","Link de Google Maps","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","MSI de la marca","MSI en el PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
     rows.map(p=>{const b=COMMERCES.find(x=>x.id===p.brandId)||{},camps=p.promoList.filter(c=>CAMPAIGNS.includes(c)),incs=p.promoList.filter(c=>INCENTIVOS.includes(c));
-      return [p.brand,b.razonSocial||"",b.ruc||"",p.cat,b.sub||"",b.modalidad||"",p.kam,p.ejecutivo||"",p.ciudad,p.distrito,isCC(p)?"Centro comercial":"Calle / avenida",p.cc,p.via,p.dir,
+      return [p.brand,b.razonSocial||"",b.ruc||"",p.cat,b.sub||"",b.modalidad||"",p.kam,p.ejecutivo||"",p.ciudad,p.distrito,isCC(p)?"Centro comercial":"Calle / avenida",p.cc,p.via,p.dir,safeUrl(p.maps),
         p.codes.join(", "),p.codes.filter(c=>codeType(c)==="Niubiz").join(", "),p.codes.filter(c=>codeType(c)==="Mastercard").join(", "),p.dupCodes.join(", "),
         b.msi?`MSI · ${(b.msiPlazos||[]).join(", ")} meses`:"No afiliada",p.msiOn?"Activo":p.msiElig?"Excluido":"",
         camps.length,camps.map(c=>c.nombre||c.promo).join(" | "),incs.length,incs.map(c=>c.inc).join(" | "),
         p.ci.estado,p.ci.vig||"",p.ci.has?(p.ci.uploaded?"Sí":"Pendiente"):"",p.activo?"Activo":"Inactivo",p.inactivoDesde||"",p.inactivoMotivo||""];}),
-    {sheet:"Puntos de venta",freezeCols:1,wrap:[14,21,23]});}
+    {sheet:"Puntos de venta",freezeCols:1,wrap:[15,22,24],links:[14]});}
 
 /* ---- CAMPAÑAS & INCENTIVOS ---- */
 VIEWS.campanas=()=>{
@@ -2066,14 +2068,14 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
   const af=r=>r.tipo==="afil",pd=r=>pdata(r.d),yn=v=>v==null?"":v?"Sí":"No";
   // una columna por local con su link de Maps (tantas como el prospecto con más locales), para que cada link sea clicable
   const nLoc=P?Math.max(1,...rows.filter(af).map(r=>pd(r).locs.length)):0;
-  const locCols=Array.from({length:nLoc},(_,k)=>[`Local ${k+1} · Maps`,r=>{const l=af(r)&&pd(r).locs[k];return l?safeUrl(l.maps)||(l.n?"(sin link)":""):"";},P,"link"]);
+  const locCols=Array.from({length:nLoc},(_,k)=>[`Dirección ${k+1} · Maps`,r=>{const l=af(r)&&pd(r).locs[k];return l?safeUrl(l.maps)||(l.n?"(sin link)":""):"";},P,"link"]);
   const C=[["Marca",r=>r.d.brand],["Gestión",r=>DEAL_TIPOS[r.tipo].l,T==="all"],["Temporada",r=>r.d.temporada||"",T==="estac"||T==="all"],["Categoría",r=>r.cat],
     ["KAM",r=>r.kam],["Provincia",r=>r.geo[0]],
     ["Etapa",r=>r.d.etapa],["% avance",r=>r.pct],["Estado",r=>r.open?"Abierta":"Cerrada"],
     ["Validación del cliente",r=>af(r)?(r.val?"Validado":"Pendiente"):"No aplica",P],["Fecha de validación",r=>r.val?r.val.fecha:"",P],
     ["Facebook",r=>af(r)?yn(pd(r).fb):"",P],["Seguidores Facebook",r=>af(r)&&pd(r).fb&&pd(r).fbSeg!=null?pd(r).fbSeg:"",P],
     ["Instagram",r=>af(r)?yn(pd(r).ig):"",P],["Seguidores Instagram",r=>af(r)&&pd(r).ig&&pd(r).igSeg!=null?pd(r).igSeg:"",P],
-    ["Cantidad de locales",r=>af(r)&&pd(r).locs.length?pd(r).locs.length:"",P],["Locales",r=>af(r)?pd(r).locs.map((l,i)=>l.n||"Local "+(i+1)).join(" | "):"",P],
+    ["Cantidad de locales",r=>af(r)&&pd(r).total!=null?pd(r).total:"",P],["Direcciones",r=>af(r)?pd(r).locs.map((l,i)=>l.n||"Dirección "+(i+1)).join(" | "):"",P],
     ...locCols,
     ["Contacto",r=>r.m.contact?r.m.contact.name:""],["Cargo",r=>r.m.contact?r.m.contact.role||"":""],["Celular",r=>r.m.contact?r.m.contact.tel||"":""],["Email",r=>r.m.contact?r.m.contact.email||"":""],
     ["Última acción",r=>r.last?r.last.tipo+" · "+r.last.t:"Sin acciones"],["Fecha última acción",r=>r.last?r.last.fecha:""],["Días sin acciones",r=>r.idle==null?"":r.idle],
@@ -2166,9 +2168,9 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
     ...(P?[["Validación",r=>af(r)?(r.val?"Validado\n"+fmtDate(r.val.fecha):"Pendiente"):"-",{cellWidth:18}],
       ["Facebook",r=>{const p=pdata(r.d);return af(r)?netTxt(p.fb,p.fbSeg).replace(" seguidores"," seg.")||"-":"-";},{cellWidth:17}],
       ["Instagram",r=>{const p=pdata(r.d);return af(r)?netTxt(p.ig,p.igSeg).replace(" seguidores"," seg.")||"-":"-";},{cellWidth:17}],
-      ["Locales",r=>af(r)&&pdata(r.d).locs.length?String(pdata(r.d).locs.length):"-",{cellWidth:13,halign:"center"}],
+      ["Locales",r=>af(r)&&pdata(r.d).total!=null?String(pdata(r.d).total):"-",{cellWidth:13,halign:"center"}],
       // una línea por local con link («Local 2»); cada línea es un enlace a su mapa
-      ["Maps",r=>{if(!af(r))return "-";const l=pdata(r.d).locs.map((x,i)=>safeUrl(x.maps)?"Local "+(i+1):"").filter(Boolean);return l.length?l.join("\n"):"-";},{cellWidth:15}]]:[]),
+      ["Maps",r=>{if(!af(r))return "-";const l=pdata(r.d).locs.map((x,i)=>safeUrl(x.maps)?"Mapa "+(i+1):"").filter(Boolean);return l.length?l.join("\n"):"-";},{cellWidth:15}]]:[]),
     ["Contacto",r=>{const c=r.m.contact;return c?c.name+(c.tel?"\n"+c.tel:""):"Sin contacto";},{cellWidth:28}],
     ["Última acción",r=>r.last?`${r.last.tipo} · ${fmtDate(r.last.fecha)}\n${truncate(r.last.t,90)}`:"Sin acciones",{}],
     ["Próxima acción",r=>r.open?(r.d.next||"Sin próxima acción")+(r.d.nextDate?"\n"+fmtDate(r.d.nextDate):""):(r.d.lostReason?"Cerrada · "+r.d.lostReason:"Cerrada"),{}],
@@ -2187,7 +2189,7 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
     // cada «Local N» de la columna Maps queda clicable dentro del PDF (un enlace por línea)
     didDrawCell:d=>{if(d.section!=="body"||mi<0||d.column.index!==mi)return;const r=rows[d.row.index];if(!af(r))return;const locs=pdata(r.d).locs;
       const lh=d.cell.styles.fontSize*doc.getLineHeightFactor()/doc.internal.scaleFactor,y0=d.cell.y+d.cell.padding("top");
-      (d.cell.text||[]).forEach((ln,k)=>{const m=/^Local (\d+)$/.exec(String(ln).trim()),u=m&&locs[+m[1]-1]?safeUrl(locs[+m[1]-1].maps):"";if(u)doc.link(d.cell.x,y0+k*lh,d.cell.width,lh,{url:u});});}});
+      (d.cell.text||[]).forEach((ln,k)=>{const m=/^Mapa (\d+)$/.exec(String(ln).trim()),u=m&&locs[+m[1]-1]?safeUrl(locs[+m[1]-1].maps):"";if(u)doc.link(d.cell.x,y0+k*lh,d.cell.width,lh,{url:u});});}});
   // encabezado de páginas siguientes y pie con numeración
   const np=doc.getNumberOfPages(),gen=pdfTxt(`Generado por ${USER?USER.name:""} · ${now.toLocaleString("es-PE")} · KAM HUB · ASPIRIA`);
   for(let i=1;i<=np;i++){doc.setPage(i);
@@ -2216,8 +2218,9 @@ function openDealDetail(id){const d=DEALS.find(x=>x.id===id);if(!d)return;const 
         return `<div><div class="dl">Facebook</div><div class="dv" style="font-size:13px">${nt(p.fb,p.fbSeg)}</div></div>
       <div><div class="dl">Instagram</div><div class="dv" style="font-size:13px">${nt(p.ig,p.igSeg)}</div></div>`;})():""}
     </div>
-    ${t==="afil"?(()=>{const p=pdata(d);return `<div style="margin-top:14px"><div class="dl">Locales (${p.locs.length})</div>${p.locs.length?`<div class="pf-dlocs">${p.locs.map((l,i)=>{const u=safeUrl(l.maps);
-      return `<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line);gap:10px"><span style="font-size:13px"><b>Local ${i+1}</b>${l.n?` · ${h(l.n)}`:""}</span>${u?`<a href="${h(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal-ink);font-weight:600;font-size:12.5px;white-space:nowrap">Abrir en Maps ↗</a>`:'<span class="faint" style="font-size:12px">Sin link</span>'}</div>`;}).join("")}</div>`:'<div class="faint" style="margin-top:4px;font-size:12.5px">Sin locales registrados</div>'}</div>`;})():""}
+    ${t==="afil"?(()=>{const p=pdata(d);return `<div style="margin-top:14px"><div class="dl">Cantidad total de locales</div><div class="dv tnum" style="font-size:13px;margin-top:3px">${p.total!=null?nfInt(p.total):'<span class="faint">No registrado</span>'}</div>
+      <div class="dl" style="margin-top:12px">Direcciones registradas (${p.locs.length})</div>${p.locs.length?`<div class="pf-dlocs">${p.locs.map((l,i)=>{const u=safeUrl(l.maps);
+      return `<div class="row between" style="padding:7px 0;border-bottom:1px solid var(--line);gap:10px"><span style="font-size:13px"><b>Dirección ${i+1}</b>${l.n?` · ${h(l.n)}`:""}</span>${u?`<a href="${h(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--teal-ink);font-weight:600;font-size:12.5px;white-space:nowrap">Abrir en Maps ↗</a>`:'<span class="faint" style="font-size:12px">Sin link</span>'}</div>`;}).join("")}</div>`:'<div class="faint" style="margin-top:4px;font-size:12.5px">Sin direcciones registradas</div>'}</div>`;})():""}
     ${d.lostReason?`<div style="margin-top:14px" class="card pad"><div class="dl">Motivo de cierre</div><div style="margin-top:4px;font-weight:600">${h(d.lostReason)}</div>${d.lostNote?`<div class="faint" style="font-size:12px;margin-top:3px">${h(d.lostNote)}</div>`:""}</div>`:""}
     <div style="margin-top:14px"><div class="dl">Próxima acción</div><div style="margin-top:4px;font-weight:600">${h(d.next)||'—'}${d.nextDate?` <span class="faint tnum" style="font-weight:400">· ${d.nextDate}</span>`:''}</div></div>
     ${isCommerce(d.brand)?`<div class="sub-h">Promociones de la marca (${promos.length})</div>
@@ -2252,16 +2255,18 @@ function openNewDeal(tipo){tipo=tipo||(crmF.tipo==="all"?"afil":crmF.tipo);const
     ${nextF}
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createNewDeal('${tipo}')">Guardar gestión</button></div>`;
   if(!reopen)openModal();}
-/* Datos del prospecto (todos opcionales y editables): Facebook e Instagram (cada uno con sus seguidores) y locales, cada uno con su link de Google Maps.
-   Modelo: fb, fbSeg, ig, igSeg, locs:[{n, maps}] · la cantidad de locales es el número de locales registrados.
-   Registros del formato anterior (redes, seguidores, locales, maps) se leen con pdata() y se pasan al nuevo al guardar. */
+/* Datos del prospecto (todos opcionales y editables): Facebook e Instagram (cada uno con sus seguidores), cantidad total de locales (un número)
+   y, aparte, las direcciones que se conozcan con su link de Google Maps (la lista puede tener menos direcciones que el total).
+   Modelo: fb, fbSeg, ig, igSeg, nLoc (total), locs:[{n: dirección, maps}]. Al registrar el comercio, las direcciones pasan a ser sus PDV.
+   Registros de formatos anteriores (redes/seguidores/locales/maps, o locs sin nLoc) se leen con pdata() y se pasan al nuevo al guardar. */
 const safeUrl=u=>/^https?:\/\//i.test(u||"")?u:"";
 function pdata(d){d=d||{};let locs=Array.isArray(d.locs)?d.locs:[];
-  if(!Array.isArray(d.locs)&&(d.maps||d.locales)){locs=[{n:"",maps:d.maps||""}];for(let i=1;i<(+d.locales||0);i++)locs.push({n:"",maps:""});}
+  if(!Array.isArray(d.locs)&&d.maps)locs=[{n:"",maps:d.maps}];
+  const total=d.nLoc!=null?d.nLoc:d.locales!=null&&d.locales!==""?+d.locales:Array.isArray(d.locs)&&d.locs.length?d.locs.length:null;
   const legacy=d.fb==null&&d.ig==null&&d.redes?{seg:d.seguidores}:null;
-  return {fb:d.fb,fbSeg:d.fbSeg,ig:d.ig,igSeg:d.igSeg,locs,legacy,maps:locs.map(l=>safeUrl(l.maps)).filter(Boolean)};}
-const pfLocRow=(l,i)=>`<div class="pf-loc"><span class="pf-loc-n">Local ${i+1}</span><input class="pf-ln" aria-label="Nombre o dirección del local" placeholder="Nombre o dirección (opcional)" value="${h(l.n||"")}"/><input class="pf-lm" aria-label="Link de Google Maps del local" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Link de Google Maps" value="${h(l.maps||"")}"/><button type="button" class="pos-del" title="Quitar local" aria-label="Quitar local" onclick="pfDelLoc(this)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-function pfRenum(){const rows=[...document.querySelectorAll("#pf_locs .pf-loc")];rows.forEach((r,i)=>r.querySelector(".pf-loc-n").textContent="Local "+(i+1));const c=$("#pf_locN");if(c)c.textContent=rows.length?`(${rows.length})`:"";}
+  return {fb:d.fb,fbSeg:d.fbSeg,ig:d.ig,igSeg:d.igSeg,total,locs,legacy,maps:locs.map(l=>safeUrl(l.maps)).filter(Boolean)};}
+const pfLocRow=(l,i)=>`<div class="pf-loc"><span class="pf-loc-n">Dirección ${i+1}</span><input class="pf-ln" aria-label="Dirección del local" placeholder="Dirección (opcional)" value="${h(l.n||"")}"/><input class="pf-lm" aria-label="Link de Google Maps del local" type="url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Link de Google Maps (opcional)" value="${h(l.maps||"")}"/><button type="button" class="pos-del" title="Quitar dirección" aria-label="Quitar dirección" onclick="pfDelLoc(this)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+function pfRenum(){[...document.querySelectorAll("#pf_locs .pf-loc")].forEach((r,i)=>r.querySelector(".pf-loc-n").textContent="Dirección "+(i+1));}
 function pfAddLoc(){const box=$("#pf_locs");box.insertAdjacentHTML("beforeend",pfLocRow({},box.children.length));pfRenum();box.lastElementChild.querySelector(".pf-lm").focus();modalDirty=true;}
 function pfDelLoc(b){b.closest(".pf-loc").remove();pfRenum();modalDirty=true;}
 function pfNet(k,on){const w=$("#pf_"+k+"Wrap");w.hidden=!on;if(on)w.querySelector("input").focus();}
@@ -2271,28 +2276,30 @@ function prospectFields(d={}){const p=pdata(d),locs=p.locs.length?p.locs:[{n:"",
   return `<div class="nd-sec">Datos del prospecto (opcional)</div>
   ${p.legacy?`<div class="md-note" style="margin:0 0 10px">Antes se registró «redes sociales»${p.legacy.seg!=null?` con ${nfInt(p.legacy.seg)} seguidores`:""}, sin indicar la red. Marca Facebook o Instagram.</div>`:""}
   <div class="pf-nets">${net("fb","Facebook",p.fb,p.fbSeg)}${net("ig","Instagram",p.ig,p.igSeg)}</div>
-  <div class="f-label" style="margin:4px 0 8px">Locales <span id="pf_locN" class="faint">${p.locs.length?`(${p.locs.length})`:""}</span></div>
+  <div class="field pf-total"><label for="pf_nloc">Cantidad total de locales</label><input id="pf_nloc" type="number" inputmode="numeric" min="0" step="1" value="${p.total!=null?h(p.total):""}" placeholder="Ej. 5"/></div>
+  <div class="f-label" style="margin:4px 0 4px">Direcciones y links de Maps <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:500">(opcional · al registrar el comercio pasan a ser sus puntos de venta)</span></div>
   <div id="pf_locs">${locs.map(pfLocRow).join("")}</div>
-  <button type="button" class="btn btn-ghost btn-sm pf-add" onclick="pfAddLoc()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Añadir local</button>`;}
+  <button type="button" class="btn btn-ghost btn-sm pf-add" onclick="pfAddLoc()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Añadir dirección</button>`;}
 /* Lee el bloque; devuelve los datos (y limpia el formato anterior) o un error en el campo */
 function readProspectFields(){if(!$("#pf_fb"))return {};
   const num=s=>{const v=$(s).value.trim();return v===""?null:Math.round(+v);};
   const fb=$("#pf_fb").checked,ig=$("#pf_ig").checked,fbSeg=fb?num("#pf_fbSeg"):null,igSeg=ig?num("#pf_igSeg"):null;
   if(fbSeg!=null&&(isNaN(fbSeg)||fbSeg<0))return {err:["#pf_fbSeg","Ingresa solo números (ej. 12500)"]};
   if(igSeg!=null&&(isNaN(igSeg)||igSeg<0))return {err:["#pf_igSeg","Ingresa solo números (ej. 12500)"]};
+  const nLoc=num("#pf_nloc");if(nLoc!=null&&(isNaN(nLoc)||nLoc<0))return {err:["#pf_nloc","Ingresa solo números (ej. 5)"]};
   const locs=[];
   for(const row of document.querySelectorAll("#pf_locs .pf-loc")){const n=row.querySelector(".pf-ln").value.trim(),el=row.querySelector(".pf-lm");let maps=el.value.trim();
     if(maps&&!/^https?:\/\//i.test(maps))maps="https://"+maps;
     if(maps&&!/^https:\/\/[^\s]+\.[^\s]+$/i.test(maps))return {err:[el,"Revisa el link: cópialo desde «Compartir» en Google Maps"]};
     if(n||maps)locs.push({n,maps});}
-  return {fb,fbSeg,ig,igSeg,locs,redes:undefined,seguidores:undefined,locales:undefined,maps:undefined};}
+  return {fb,fbSeg,ig,igSeg,nLoc,locs,redes:undefined,seguidores:undefined,locales:undefined,maps:undefined};}
 /* Textos y enlaces para mostrar */
 const netTxt=(on,seg)=>on==null?"":on?(seg!=null?nfInt(seg)+" seguidores":"Sí"):"No";
-const mapsLinks=(p,cls="mini-tag",max=99)=>p.locs.map((l,i)=>({l,i,u:safeUrl(l.maps)})).filter(x=>x.u).slice(0,max).map(x=>`<a class="${cls}" href="${h(x.u)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${h(x.l.n||"Local "+(x.i+1))} · Maps ↗</a>`).join("");
+const mapsLinks=(p,cls="mini-tag",max=99)=>p.locs.map((l,i)=>({l,i,u:safeUrl(l.maps)})).filter(x=>x.u).slice(0,max).map(x=>`<a class="${cls}" href="${h(x.u)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${h(x.l.n||"Dirección "+(x.i+1))} · Maps ↗</a>`).join("");
 /* Resumen corto (tarjeta del celular) */
 const prospectChips=d=>{const p=pdata(d),nMaps=p.maps.length;return [p.fb?`<span class="mini-tag">Facebook${p.fbSeg!=null?" · "+nfInt(p.fbSeg):""}</span>`:"",
   p.ig?`<span class="mini-tag">Instagram${p.igSeg!=null?" · "+nfInt(p.igSeg):""}</span>`:"",
-  p.locs.length?`<span class="mini-tag">${plural(p.locs.length,"local","locales")}</span>`:"",
+  p.total!=null?`<span class="mini-tag">${plural(p.total,"local","locales")}</span>`:"",
   mapsLinks(p,"mini-tag",3)+(nMaps>3?`<span class="mini-tag">+${nMaps-3} en Maps</span>`:"")].join("");};
 const nfInt=n=>n==null||n===""?"":Number(n).toLocaleString("es-PE");
 /* Sugerencias mientras se escribe la marca: evita duplicados («PC Factory» vs «PCFactory») */
@@ -2768,7 +2775,10 @@ function openCommerceModal(editId,opts={}){
   const ct=b?CONTACTS.find(c=>c.brand===b.n):deal?CONTACTS.find(c=>c.id===deal.contactId||c.brand===deal.brand):null;const[cn,...ca]=(ct?ct.name:"").split(" ");
   const cv=b?convInfo(b.n).main:null;
   if(!$("#overlay").classList.contains("open"))comOrigin=state.view;
-  draftPuntos=b?PUNTOS.filter(p=>p.brandId===b.id).map(p=>({via:p.via,dir:p.dir,ciudad:p.ciudad||ciudadDe(p.distrito),distrito:p.distrito,codigos:p.codigos,ejecutivo:p.ejecutivo||"",msi:p.msi!==false,orig:pdvLabel(p),...(pdvActive(p)?{}:{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo})})):(()=>{const c=ciudadDefault((deal&&dealKam(deal))||(USER&&USER.kam));return [{via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:false}];})();
+  draftPuntos=b?PUNTOS.filter(p=>p.brandId===b.id).map(p=>({via:p.via,dir:p.dir,ciudad:p.ciudad||ciudadDe(p.distrito),distrito:p.distrito,codigos:p.codigos,ejecutivo:p.ejecutivo||"",msi:p.msi!==false,maps:p.maps||"",orig:pdvLabel(p),...(pdvActive(p)?{}:{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo})})):(()=>{const c=ciudadDefault((deal&&dealKam(deal))||(USER&&USER.kam));
+      // desde el prospecto: sus direcciones (con su link de Maps) llegan como puntos de venta; el KAM solo completa distrito y códigos POS
+      const fromDeal=deal?pdata(deal).locs.filter(l=>l.n).map(l=>{const [via,dir]=splitVia(l.n);return {via,dir,ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:false,maps:safeUrl(l.maps)};}):[];
+      return fromDeal.length?fromDeal:[{via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:false}];})();
   draftFields=b?(b.fields||[]).map(f=>({type:f.type||"Texto",label:f.label,value:f.value})):[];
   draftConvFile=null;
   draftMsi={on:!!(b&&b.msi),desde:(b&&b.msiDesde)||"",plazos:(b&&b.msiPlazos&&b.msiPlazos.length)?b.msiPlazos.slice():[3,6,12]};
@@ -2902,6 +2912,9 @@ function renderPos(){$("#posList").innerHTML=draftPuntos.map((p,i)=>{const ciuda
 </div>`;}).join("")||'<div class="faint" style="font-size:12.5px;margin-bottom:10px">Sin puntos de venta.</div>';}
 let draftMsi={on:false,desde:"",plazos:[3,6,12]};
 function setDraftMsi(on){draftMsi.on=on;const dd=$("#c_msidesde");if(on&&dd&&!dd.value)dd.value=TODAY.toISOString().slice(0,10);draftPuntos.forEach(p=>p.msi=on);const f=$("#msiFields");if(f)f.style.display=on?"":"none";renderPos();}
+/* Separa la vía escrita al inicio de una dirección («Av. Los Incas 120» → ["Av.","Los Incas 120"]); sin vía reconocible usa «Av.» */
+const VIA_PREF=[[/^(av\.?|avenida)\s+/i,"Av."],[/^(jr\.?|jir[oó]n)\s+/i,"Jr."],[/^(c\.\s?c\.?|centro comercial)\s+/i,"C.C."],[/^(ca\.?|calle)\s+/i,"Ca."],[/^(psje\.?|pasaje)\s+/i,"Psje."],[/^(mz\.?|manzana)\s+/i,"Mz."],[/^lote\s+/i,"Lote"]];
+function splitVia(s){s=String(s||"").trim();for(const [re,v] of VIA_PREF)if(re.test(s))return [v,s.replace(re,"").trim()];return ["Av.",s];}
 /* Los PDV aún sin dirección siguen la provincia del KAM elegido (si el admin cambia de KAM, cambian con él) */
 function syncPdvCity(){if(!$("#c_kam"))return;const c=ciudadDefault($("#c_kam").value);let ch=false;
   draftPuntos.forEach(p=>{if(!p.dir.trim()&&p.ciudad!==c){p.ciudad=c;p.distrito=CIUDADES[c][0];ch=true;}});if(ch)renderPos();}
@@ -2932,7 +2945,7 @@ function saveCommerce(editId){
   else{b={id:uid(),...data};COMMERCES.push(b);}
   const dl=DEALS.find(x=>x.id===+$("#c_dealId").value);if(dl){dl.commerceId=b.id;if(dl.brand!==n)dl.brand=n;}
   PUNTOS=PUNTOS.filter(p=>p.brandId!==b.id);
-  drafts.forEach((p,i)=>PUNTOS.push({id:b.id*100+i,brandId:b.id,brand:n,kam:b.kam,cat:b.cat,via:p.via,dir:p.dir.trim(),distrito:p.distrito,ciudad:p.ciudad||ciudadDe(p.distrito),ejecutivo:p.ejecutivo||"",msi:p.msi!==false,codigos:(p.codigos||"").trim(),...(p.activo===false?{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo}:{})}));
+  drafts.forEach((p,i)=>PUNTOS.push({id:b.id*100+i,brandId:b.id,brand:n,kam:b.kam,cat:b.cat,via:p.via,dir:p.dir.trim(),distrito:p.distrito,ciudad:p.ciudad||ciudadDe(p.distrito),ejecutivo:p.ejecutivo||"",msi:p.msi!==false,codigos:(p.codigos||"").trim(),...(safeUrl(p.maps)?{maps:safeUrl(p.maps)}:{}),...(p.activo===false?{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo}:{})}));
   drafts.forEach(p=>{const nl=`${p.via} ${p.dir.trim()}`;if(p.orig&&p.orig!==nl)[CAMPAIGNS,INCENTIVOS].forEach(a=>a.forEach(c=>{if(c.brand===n&&c.pos)c.pos=c.pos.map(x=>x===p.orig?nl:x);}));});
   const cnom=($("#c_cnom").value+" "+$("#c_cape").value).trim(),cvname=$("#c_cvname").value.trim();
   if(cnom){const cf={name:cnom,role:$("#c_ccargo").value||"Contacto comercial",tel:$("#c_ctel").value,email:$("#c_cmail").value.trim()};
