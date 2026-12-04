@@ -8,6 +8,8 @@ rules_version = '2';
 //     - Administradores: ven y gestionan todo.
 //     - Cliente: ve todo, solo lectura.
 //     - KAM: ve, crea, edita y borra solo lo de su cartera (kam == su nombre de cartera). No puede pasar un registro a otro KAM.
+// · clients/{cliente}/validaciones/{idGestión}: validación de un prospecto del CRM. Solo la escribe (o la quita) el cliente,
+//   a su nombre y con el mismo KAM de la gestión. La leen administradores, el cliente y el KAM de esa cartera.
 // · files/{idConvenio} y assets/{idArchivo} (+ chunks/{i}): PDF de convenios y adendas, y logos y fotos del banco,
 //   partidos en trozos (plan gratuito, sin Storage). Cada trozo lleva también su «kam», con la misma regla.
 // · Los administradores de ASPIRIA están fijos aquí para que puedan activar los accesos la primera vez.
@@ -38,6 +40,8 @@ service cloud.firestore {
     function canCreate(c) { return isAdmin() || ownsNew(c); }
     function canUpdate(c) { return isAdmin() || (owns(c) && ownsNew(c)); }
     function canDelete(c) { return isAdmin() || owns(c); }
+    function isCliente(c) { return viaPassword() && inClient(c) && profile().role == 'cliente'; }
+    function dealPath(c, id) { return /databases/$(database)/documents/clients/$(c)/deals/$(id); }
 
     match /users/{userEmail} {
       allow read: if signedIn() && (email() == userEmail || isAdmin());
@@ -51,9 +55,9 @@ service cloud.firestore {
 
     match /clients/{client}/{collection}/{docId} {
       allow read: if collection != 'meta' && canRead(client);
-      allow create: if collection != 'meta' && canCreate(client);
-      allow update: if collection != 'meta' && canUpdate(client);
-      allow delete: if collection != 'meta' && canDelete(client);
+      allow create: if !(collection in ['meta', 'validaciones']) && canCreate(client);
+      allow update: if !(collection in ['meta', 'validaciones']) && canUpdate(client);
+      allow delete: if !(collection in ['meta', 'validaciones']) && canDelete(client);
 
       // trozos de los archivos (PDF, logos y fotos)
       match /chunks/{part} {
@@ -62,6 +66,15 @@ service cloud.firestore {
         allow update: if collection in ['files', 'assets'] && canUpdate(client);
         allow delete: if collection in ['files', 'assets'] && canDelete(client);
       }
+    }
+
+    // Validación del cliente: la lectura la da la regla general (canRead); la escritura, solo el cliente
+    match /clients/{client}/validaciones/{dealId} {
+      allow create, update: if isCliente(client)
+        && request.resource.data.by == email()
+        && exists(dealPath(client, dealId))
+        && request.resource.data.kam == get(dealPath(client, dealId)).data.kam;
+      allow delete: if isCliente(client) || isAdmin();
     }
 
     // Todo lo demás, cerrado.
