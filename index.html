@@ -573,6 +573,14 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .pf-loc input:focus{outline:none;border-color:var(--teal)}
 .pf-add{margin:2px 0 6px}
 .pf-total{max-width:240px}
+/* Decisión del cliente: dos opciones grandes (Validar / Rechazar) */
+.vd-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.vd-opt{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1.5px solid var(--line-2);border-radius:var(--r-sm);cursor:pointer;font-size:13.5px}
+.vd-opt input{width:18px;height:18px;margin:2px 0 0;flex:none}
+.vd-opt>span{display:flex;flex-direction:column;gap:2px}.vd-opt .faint{font-size:11.5px}
+.vd-opt.ok:has(input:checked){border-color:#00A68F;background:#E9F8F5}.vd-opt.ok input{accent-color:#00A68F}
+.vd-opt.no:has(input:checked){border-color:#D94F4F;background:#FDEEEE}.vd-opt.no input{accent-color:#D94F4F}
+@media (max-width:520px){.vd-opts{grid-template-columns:1fr}}
 .pf-loc-n{min-width:70px}
 @media (max-width:640px){
   .pf-nets{grid-template-columns:1fr;gap:0}
@@ -1829,10 +1837,16 @@ const CRM_DEF={tipo:"afil",view:"open",q:"",kam:"",zona:"",val:"",etapa:"",conv:
 /* ---- Validación del cliente: el cliente aprueba los prospectos (afiliaciones) del CRM.
    Se guarda aparte del CRM (Firestore: clients/{cliente}/validaciones/{idGestión}) porque el cliente es de solo lectura:
    solo puede escribir ahí, y el KAM la ve en su CRM y en Mi día. */
-let VALIDACIONES={}; // idGestión → {fecha, by, byName, kam, brand, ts}
+let VALIDACIONES={}; // idGestión → {estado: "validado"|"rechazado", motivo, nota, fecha, by, byName, kam, brand, ts}
 const valOf=d=>d?VALIDACIONES[String(d.id)]||null:null;
 const validable=d=>dealTipo(d)==="afil";
-const valChip=v=>`<span class="chip c-emerald" ${tipAttr("Validado por el cliente",`${fmtDate(v.fecha)} · ${v.byName||v.by||""}`)}><span class="d"></span>Validado ${fmtShort(v.fecha)}</span>`;
+const isRej=v=>!!v&&v.estado==="rechazado",isVal=v=>!!v&&!isRej(v); // registros sin estado (versión anterior) = validados
+const valEstado=v=>!v?"Pendiente":isRej(v)?"Rechazado":"Validado";
+const RECHAZO_MOTIVOS=["No es del rubro del programa","Ya participa en otro programa","Fuera de la zona de cobertura","No cumple las condiciones comerciales","Mala reputación o reclamos","Otro"];
+const valChip=v=>isRej(v)?`<span class="chip c-rose" ${tipAttr("Rechazado por el cliente",`${fmtDate(v.fecha)} · ${v.motivo||""}${v.nota?" · "+v.nota:""}`)}><span class="d"></span>Rechazado ${fmtShort(v.fecha)}</span>`
+  :`<span class="chip c-emerald" ${tipAttr("Validado por el cliente",`${fmtDate(v.fecha)} · ${v.byName||v.by||""}`)}><span class="d"></span>Validado ${fmtShort(v.fecha)}</span>`;
+const valMotivo=v=>isRej(v)?(v.motivo||"")+(v.nota?" · "+v.nota:""):"";
+const valRec=(d,estado,extra={})=>({estado,...extra,fecha:todayISO(),by:USER.em,byName:USER.name,kam:dealKam(d)||null,brand:d.brand,ts:new Date().toISOString()});
 function valSave(id,v){id=String(id);const prev=VALIDACIONES[id]||null;if(v)VALIDACIONES[id]=v;else delete VALIDACIONES[id];
   if(USE_FB&&fbDb&&CLIENT){const ref=fbClient().collection("validaciones").doc(id);
     (v?ref.set(v):ref.delete()).catch(e=>{console.error("validación",e);if(prev)VALIDACIONES[id]=prev;else delete VALIDACIONES[id];
@@ -1840,12 +1854,30 @@ function valSave(id,v){id=String(id);const prev=VALIDACIONES[id]||null;if(v)VALI
   else persist();
   valRefresh();}
 function valRefresh(){if(state.view==="crm")renderCrm();else if(state.view==="midia")go("midia");}
-function validateDeal(id){const d=DEALS.find(x=>x.id===id);if(!d||!isClient()||!validable(d))return;
-  confirmBox({title:"Validar prospecto",msg:`¿Validas a <b>${h(d.brand)}</b> como prospecto del programa? El KAM lo verá como validado, con la fecha de hoy.`,ok:"Validar",
-    onOk:()=>{closeModal();valSave(id,{fecha:todayISO(),by:USER.em,byName:USER.name,kam:dealKam(d)||null,brand:d.brand,ts:new Date().toISOString()});toast(`${d.brand} · validado`);}});}
+/* Decisión del cliente: un solo botón abre una ventana con dos opciones, Validar o Rechazar.
+   Rechazar pide el motivo (y comentario si es «Otro»). Si ya decidió, la misma ventana permite cambiar la decisión o quitarla.
+   Es informativo: el KAM decide si sigue con el prospecto o lo cierra como perdido. */
+function decideDeal(id){const d=DEALS.find(x=>x.id===id);if(!d||!isClient()||!validable(d))return;const v=valOf(d),cur=v?(isRej(v)?"rechazado":"validado"):"";
+  const opt=(k,t,sub,cls)=>`<label class="vd-opt ${cls}"><input type="radio" name="vd_op" value="${k}" ${cur===k?"checked":""} onchange="document.getElementById('vd_rej').hidden=this.value!=='rechazado'"/><span><b>${t}</b><span class="faint">${sub}</span></span></label>`;
+  confirmBox({title:`Validación · ${h(d.brand)}`,msg:v?`Decisión actual: <b>${valEstado(v)}</b> el ${fmtDate(v.fecha)}${isRej(v)?` · ${h(valMotivo(v))}`:""}. Puedes cambiarla.`:"Elige tu decisión sobre este prospecto. El KAM la verá con la fecha de hoy.",ok:"Guardar decisión",
+    body:`<div class="vd-opts">${opt("validado","✓ Validar","El prospecto sigue adelante","ok")}${opt("rechazado","✕ Rechazar","Indica el motivo","no")}</div>
+      <div id="vd_rej" ${cur==="rechazado"?"":"hidden"}><div class="field" style="margin-top:10px"><label for="rj_mot">Motivo del rechazo *</label><select id="rj_mot" class="input"><option value="">Elige el motivo…</option>${RECHAZO_MOTIVOS.map(m=>`<option ${isRej(v)&&v.motivo===m?"selected":""}>${m}</option>`).join("")}</select></div>
+        <div class="field"><label for="rj_nota">Comentario</label><textarea id="rj_nota" rows="2" placeholder="Obligatorio si eliges «Otro»">${isRej(v)?h(v.nota||""):""}</textarea></div></div>
+      <div id="rj_err" class="down" style="font-size:12px"></div>
+      ${v?`<button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="closeConfirm(true);unvalidateDeal(${id})">Quitar decisión (vuelve a pendiente)</button>`:""}`,
+    onOk:w=>{const op=(w.querySelector("input[name=vd_op]:checked")||{}).value,err=w.querySelector("#rj_err");
+      if(!op){err.textContent="Elige Validar o Rechazar";return false;}
+      if(op==="validado"){closeModal();valSave(id,valRec(d,"validado"));toast(`${d.brand} · validado`);return;}
+      const mot=w.querySelector("#rj_mot").value,nota=w.querySelector("#rj_nota").value.trim();
+      if(!mot){err.textContent="Elige el motivo del rechazo";w.querySelector("#rj_mot").focus();return false;}
+      if(mot==="Otro"&&!nota){err.textContent="Escribe el comentario";w.querySelector("#rj_nota").focus();return false;}
+      closeModal();valSave(id,valRec(d,"rechazado",{motivo:mot,nota}));toast(`${d.brand} · rechazado`);}});}
 function unvalidateDeal(id){const d=DEALS.find(x=>x.id===id);if(!d||!isClient())return;
-  confirmBox({title:"Quitar validación",msg:`¿Quitas la validación de <b>${h(d.brand)}</b>? Volverá a quedar pendiente de validar.`,ok:"Quitar validación",danger:true,
-    onOk:()=>{closeModal();valSave(id,null);toast(`${d.brand} · validación quitada`);}});}
+  confirmBox({title:"Quitar decisión",msg:`¿Quitas tu decisión sobre <b>${h(d.brand)}</b>? Volverá a quedar pendiente.`,ok:"Quitar decisión",danger:true,
+    onOk:()=>{closeModal();valSave(id,null);toast(`${d.brand} · vuelve a pendiente`);}});}
+/* El único botón del cliente: «Validar / Rechazar» si está pendiente; «Cambiar decisión» si ya decidió */
+const valBtns=(d,cls="btn-sm",stop=true)=>{if(!isClient()||!validable(d))return "";const v=valOf(d);
+  return `<button class="btn ${v?"btn-ghost":"btn-primary"} ${cls}" onclick="${stop?"event.stopPropagation();":""}decideDeal(${d.id})">${v?"Cambiar decisión":"Validar / Rechazar"}</button>`;};
 const geoLabel=g=>g[0]||"Sin zona"; // solo la ciudad del KAM (Juliaca, Ayacucho…); sin provincia ni departamento oficiales
 let crmF={...CRM_DEF};
 let crmSort={k:"next",dir:1};
@@ -1886,14 +1918,14 @@ function crmMatch(r,f,skip){const q=f.q.trim().toLowerCase();
   return (f.tipo==="all"||r.tipo===f.tipo)
     &&(skip==="view"||(CRM_VIEWS.find(v=>v[0]===f.view)||CRM_VIEWS[0])[2](r))
     &&(skip==="etapa"||!f.etapa||r.d.etapa===f.etapa)
-    &&(!f.kam||r.kam===f.kam)&&(!f.zona||(f.zona==="-"?!r.zona:r.zona===f.zona))&&(!f.val||r.tipo==="afil"&&(f.val==="si")===!!r.val)&&(!f.cat||r.cat===f.cat)&&(!f.temp||r.d.temporada===f.temp)
+    &&(!f.kam||r.kam===f.kam)&&(!f.zona||(f.zona==="-"?!r.zona:r.zona===f.zona))&&(!f.val||r.tipo==="afil"&&(f.val==="si"?isVal(r.val):f.val==="rej"?isRej(r.val):!r.val))&&(!f.cat||r.cat===f.cat)&&(!f.temp||r.d.temporada===f.temp)
     &&(!f.conv||(f.conv==="alerta"?["Por vencer","Vencido"].includes(r.ci.estado):f.conv==="pendiente"?r.ci.has&&!r.ci.uploaded:r.ci.estado===f.conv))
     &&(!f.next||(f.next==="week"?["today","week"].includes(r.nextSt):r.nextSt===f.next))
     &&(!f.salud||(f.salud==="alta"?r.salud>=70:f.salud==="media"?r.salud>=45&&r.salud<70:r.salud<45))
     &&(!q||[r.d.brand,r.m.contact&&r.m.contact.name,r.kam,r.zona,r.d.next,r.cat,r.b.razonSocial,r.d.temporada].join(" ").toLowerCase().includes(q));}
 const CONV_ORDER=["Vencido","Por vencer","Sin vigencia","Sin convenio","Vigente"];
 const CRM_SORTS={brand:r=>r.d.brand.toLowerCase(),etapa:r=>r.m.cfg.etapas.indexOf(r.d.etapa),kam:r=>r.kam,conv:r=>CONV_ORDER.indexOf(r.ci.estado),temp:r=>r.d.temporada||"",
-  val:r=>r.tipo!=="afil"?"0":r.val?"2"+r.val.fecha:"1",
+  val:r=>r.tipo!=="afil"?"0":!r.val?"1":(isRej(r.val)?"2":"3")+r.val.fecha,
   last:r=>r.idle===null?1e9:r.idle,next:r=>r.nd===null?1e9:r.nd,salud:r=>r.salud};
 function allDealRows(){return mine(DEALS.map(d=>({...d,kam:dealKam(d)}))).map(d=>crmRow(DEALS.find(x=>x.id===d.id)));}
 function crmRows(skip){return allDealRows().filter(r=>crmMatch(r,crmF,skip));}
@@ -1939,7 +1971,7 @@ VIEWS.crm=()=>{const all=allDealRows(),T=crmF.tipo;
     <div class="crm-filters" id="crmFilters">
       ${seesAll()?zonaSel:""}
       ${seesAll()?sel("crmKam","kam","KAM",kams.map(k=>[k,k])):""}
-      ${T==="afil"||T==="all"?sel("crmVal","val","Validación",[["si","Validados por el cliente"],["no","Pendientes de validar"]]):""}
+      ${T==="afil"||T==="all"?sel("crmVal","val","Validación",[["si","Validados por el cliente"],["rej","Rechazados por el cliente"],["no","Pendientes de decisión"]]):""}
       ${sel("crmEtapa","etapa","Etapa",etapas.map(e=>[e,e]))}
       ${T==="estac"||T==="all"?sel("crmTemp","temp","Temporada",TEMPORADAS.map(t=>[t.n,t.n.replace("Campaña ","")])):""}
       ${T==="renov"?sel("crmConv","conv","Convenio",[["Vigente","Vigente"],["Por vencer","Por vencer"],["Vencido","Vencido"],["alerta","Por vencer o vencido"],["pendiente","Archivo pendiente"]]):""}
@@ -1990,10 +2022,10 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
   if(T==="estac")C.push(["<th>Campaña · adenda</th>",campCell]);
   C.push([th("last","Última acción"),lastCell],[th("next","Próxima acción"),nextCell]);
   if(T==="afil")C.push([th("salud","Salud"),saludCell]);
-  // validación del cliente (solo prospectos): el cliente valida aquí; el KAM ve el estado y la fecha
+  // validación del cliente (solo prospectos): el cliente decide con un solo botón (Validar / Rechazar); el KAM ve el estado, la fecha y el motivo
   const valCell=r=>r.tipo!=="afil"?'<span class="faint">—</span>'
-    :r.val?`<div class="crm-last">${valChip(r.val)}<span class="faint" style="font-size:11px;margin-top:3px">${h(r.val.byName||"Cliente")}</span></div>`
-    :isClient()?`<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();validateDeal(${r.d.id})">Validar</button>`:'<span class="faint" style="font-size:12px">Pendiente</span>';
+    :r.val?`<div class="crm-last">${valChip(r.val)}<span class="faint" style="font-size:11px;margin-top:3px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h(valMotivo(r.val))}">${h(isRej(r.val)?valMotivo(r.val):(r.val.byName||"Cliente"))}</span>${isClient()?`<span style="margin-top:4px">${valBtns(r.d)}</span>`:""}</div>`
+    :isClient()?valBtns(r.d):'<span class="faint" style="font-size:12px">Pendiente</span>';
   if(T==="afil"||T==="all")C.push([th("val","Validación"),valCell]);
   if(!isClient())C.push(["<th></th>",r=>`<button class="icon-btn" style="width:30px;height:30px" title="Editar gestión" aria-label="Editar gestión" onclick="event.stopPropagation();openDealEdit(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>`]);
   const wl=cfg?cfg.wonL.toLowerCase():"ganadas",ll=cfg?cfg.lostL.toLowerCase():"perdidas";
@@ -2001,7 +2033,7 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
   $("#crmMobile").innerHTML=rows.length?rows.map(r=>`<div class="crm-mcard ${r.nextSt==="overdue"?"alert":""}" onclick="openDealDetail(${r.d.id})">
       <div class="mc-top"><div class="t-logo" style="width:34px;height:34px;font-size:12px;flex:none">${h(initials(r.d.brand))}</div><div style="min-width:0;flex:1"><div class="mc-name">${h(r.d.brand)}</div><div class="mc-sub">${r.m.contact?h(r.m.contact.name):"Sin contacto"} · ${h(r.cat)}${seesAll()?" · "+h(r.kam)+(r.zona?" ("+h(r.zona)+")":""):""}</div></div>${stageChip(r.d.etapa)}</div>
       <div class="mc-next">${nextCell(r)}</div>
-      ${r.tipo==="afil"&&(r.val||isClient())?`<div class="mc-acts">${r.val?valChip(r.val):`<button class="btn btn-primary btn-sm mc-act" onclick="event.stopPropagation();validateDeal(${r.d.id})">Validar</button>`}</div>`:""}
+      ${r.tipo==="afil"&&(r.val||isClient())?`<div class="mc-acts" style="align-items:center;flex-wrap:wrap">${r.val?valChip(r.val)+(isRej(r.val)?`<span class="faint" style="font-size:11.5px">${h(valMotivo(r.val))}</span>`:""):""}${valBtns(r.d,"btn-sm mc-act")}</div>`:""}
       ${prospectChips(r.d)?`<div class="mc-info">${prospectChips(r.d)}</div>`:""}
       ${isClient()?"":`<div class="mc-acts"><button class="btn btn-primary btn-sm mc-act" onclick="event.stopPropagation();openDealEdit(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>Editar datos</button>${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button>`:""}</div>`}
     </div>`).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")} · la gestión completa (filtros e indicadores) está en la versión de escritorio</div>`
@@ -2072,7 +2104,7 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
   const C=[["Marca",r=>r.d.brand],["Gestión",r=>DEAL_TIPOS[r.tipo].l,T==="all"],["Temporada",r=>r.d.temporada||"",T==="estac"||T==="all"],["Categoría",r=>r.cat],
     ["KAM",r=>r.kam],["Provincia",r=>r.geo[0]],
     ["Etapa",r=>r.d.etapa],["% avance",r=>r.pct],["Estado",r=>r.open?"Abierta":"Cerrada"],
-    ["Validación del cliente",r=>af(r)?(r.val?"Validado":"Pendiente"):"No aplica",P],["Fecha de validación",r=>r.val?r.val.fecha:"",P],
+    ["Validación del cliente",r=>af(r)?valEstado(r.val):"No aplica",P],["Fecha de decisión del cliente",r=>r.val?r.val.fecha:"",P],["Motivo de rechazo",r=>valMotivo(r.val),P],
     ["Facebook",r=>af(r)?yn(pd(r).fb):"",P],["Seguidores Facebook",r=>af(r)&&pd(r).fb&&pd(r).fbSeg!=null?pd(r).fbSeg:"",P],
     ["Instagram",r=>af(r)?yn(pd(r).ig):"",P],["Seguidores Instagram",r=>af(r)&&pd(r).ig&&pd(r).igSeg!=null?pd(r).igSeg:"",P],
     ["Cantidad de locales",r=>af(r)&&pd(r).total!=null?pd(r).total:"",P],["Direcciones",r=>af(r)?pd(r).locs.map((l,i)=>l.n||"Dirección "+(i+1)).join(" | "):"",P],
@@ -2082,7 +2114,7 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
     ["Próxima acción",r=>r.open?r.d.next||"":""],["Fecha próxima acción",r=>r.open?r.d.nextDate||"":""],["Estado próxima acción",r=>r.open?nextLbl[r.nextSt]||"":"Cerrada"],
     ["Motivo de cierre",r=>r.d.lostReason?r.d.lostReason+(r.d.lostNote?" · "+r.d.lostNote:""):""],
     ["Convenio",r=>r.ci.estado,T!=="afil"],["Vigencia convenio",r=>r.ci.vig||"",T!=="afil"],["Promociones activas",r=>r.promos,T!=="afil"],
-    ["Salud %",r=>r.salud,T==="afil"],["Validado por",r=>r.val?r.val.byName||r.val.by||"":"",P],["Fecha de creación",r=>r.d.creado||""],["N° de acciones",r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").length]
+    ["Salud %",r=>r.salud,T==="afil"],["Decidido por",r=>r.val?r.val.byName||r.val.by||"":"",P],["Fecha de creación",r=>r.d.creado||""],["N° de acciones",r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").length]
   ].filter(c=>c[2]!==false);
   const head=C.map(c=>c[0]),links=C.map((c,k)=>c[3]==="link"?k:-1).filter(k=>k>=0);
   downloadSheet(`crm_gestiones_${crmFileTag()}.xlsx`,head,rows.map(r=>C.map(c=>c[1](r))),{sheet:"Gestiones",freezeCols:1,links});}
@@ -2090,7 +2122,7 @@ function exportCrm(){const rows=crmRows();if(!rows.length)return toast("No hay g
 const CRM_NEXT_L={overdue:"Vencida",today:"Hoy",week:"Hoy y 7 días",later:"Más adelante",none:"Sin acción"},CRM_SALUD_L={alta:"Alta",media:"Media",baja:"Baja"},CRM_CONV_L={alerta:"Por vencer o vencido",pendiente:"Archivo pendiente"};
 function crmFilterDesc(){const f=crmF,out=[];const v=CRM_VIEWS.find(x=>x[0]===f.view);if(v)out.push("Vista: "+viewLabel(v,f.tipo));
   if(f.zona)out.push("Provincia: "+(f.zona==="-"?"Sin zona asignada":f.zona));
-  [["kam","KAM"],["val","Validación",{si:"Validados por el cliente",no:"Pendientes de validar"}],["etapa","Etapa"],["temp","Temporada"],["conv","Convenio",CRM_CONV_L],["next","Acción",CRM_NEXT_L],["salud","Salud",CRM_SALUD_L],["cat","Categoría"]].forEach(([k,l,m])=>{if(f[k])out.push(l+": "+((m&&m[f[k]])||f[k]));});
+  [["kam","KAM"],["val","Validación",{si:"Validados por el cliente",rej:"Rechazados por el cliente",no:"Pendientes de decisión"}],["etapa","Etapa"],["temp","Temporada"],["conv","Convenio",CRM_CONV_L],["next","Acción",CRM_NEXT_L],["salud","Salud",CRM_SALUD_L],["cat","Categoría"]].forEach(([k,l,m])=>{if(f[k])out.push(l+": "+((m&&m[f[k]])||f[k]));});
   if(f.q)out.push(`Búsqueda: «${f.q}»`);return out.join(" · ");}
 /* Menú de exportación común: todo botón «Exportar» abre esta ventana con sus opciones (call = código JS a ejecutar) */
 function exportMenu(title,note,opts){
@@ -2165,7 +2197,7 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
   const PC=[["Marca",r=>r.d.brand+"\n"+r.cat+(r.d.temporada?"\n"+r.d.temporada:""),{fontStyle:"bold",cellWidth:30}],
     ...(seesAll()?[["KAM",r=>kamZ(r.kam),{cellWidth:27}]]:[]),
     ["Etapa",r=>r.d.etapa,{cellWidth:21}],
-    ...(P?[["Validación",r=>af(r)?(r.val?"Validado\n"+fmtDate(r.val.fecha):"Pendiente"):"-",{cellWidth:18}],
+    ...(P?[["Validación",r=>af(r)?(r.val?valEstado(r.val)+"\n"+fmtDate(r.val.fecha)+(isRej(r.val)?"\n"+truncate(valMotivo(r.val),60):""):"Pendiente"):"-",{cellWidth:22}],
       ["Facebook",r=>{const p=pdata(r.d);return af(r)?netTxt(p.fb,p.fbSeg).replace(" seguidores"," seg.")||"-":"-";},{cellWidth:17}],
       ["Instagram",r=>{const p=pdata(r.d);return af(r)?netTxt(p.ig,p.igSeg).replace(" seguidores"," seg.")||"-":"-";},{cellWidth:17}],
       ["Locales",r=>af(r)&&pdata(r.d).total!=null?String(pdata(r.d).total):"-",{cellWidth:13,halign:"center"}],
@@ -2185,6 +2217,7 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
       if(d.column.index===ei){d.cell.styles.textColor=hexRGB(ETAPA_COLOR[raw]).map(v=>Math.round(v*.72));d.cell.styles.fontStyle="bold";}
       if(d.column.index===si&&STC[raw]){d.cell.styles.textColor=STC[raw];d.cell.styles.fontStyle="bold";}
       if(d.column.index===vi&&String(raw).startsWith("Validado")){d.cell.styles.textColor=[0,122,106];d.cell.styles.fontStyle="bold";}
+      if(d.column.index===vi&&String(raw).startsWith("Rechazado")){d.cell.styles.textColor=[178,58,58];d.cell.styles.fontStyle="bold";}
       if(d.column.index===mi&&raw!=="-"){d.cell.styles.textColor=[0,122,106];d.cell.styles.fontStyle="bold";}},
     // cada «Local N» de la columna Maps queda clicable dentro del PDF (un enlace por línea)
     didDrawCell:d=>{if(d.section!=="body"||mi<0||d.column.index!==mi)return;const r=rows[d.row.index];if(!af(r))return;const locs=pdata(r.d).locs;
@@ -2204,10 +2237,10 @@ function openDealDetail(id){const d=DEALS.find(x=>x.id===id);if(!d)return;const 
     :t==="estac"&&d.etapa==="Adenda firmada"&&!d.campaignId?`<button class="btn btn-primary" onclick="closeModal();openCampaignModal('${esc(d.brand)}',{temporada:'${esc(d.temporada||"")}',dealId:${id}})">Registrar campaña</button>`
     :t==="renov"&&d.etapa==="Renovado"&&!d.convenioId?`<button class="btn btn-primary" onclick="closeModal();openRenewModal(${id})">Registrar convenio renovado</button>`
     :`<button class="btn btn-primary" onclick="closeModal();openDealAction(${id})">Registrar acción</button>`;
-  const val=valOf(d),valBtn=isClient()&&validable(d)?(val?`<button class="btn btn-ghost" onclick="unvalidateDeal(${id})">Quitar validación</button>`:`<button class="btn btn-primary" onclick="validateDeal(${id})">Validar prospecto</button>`):"";
+  const val=valOf(d),valBtn=valBtns(d,"",false),rej=isRej(val);
   $("#modal").className="modal wide";
   $("#modal").innerHTML=modalHead(`<span class="row gap8"><span class="t-logo" style="width:32px;height:32px;font-size:12px;background:${catColor(m.cat)}">${initials(d.brand)}</span>${h(d.brand)}</span>`)+`<div class="modal-body">
-    ${validable(d)?`<div class="card pad row between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;padding:10px 14px;${val?"border-color:#00A68F;background:#E9F8F5":""}"><span><b style="font-size:13px">${val?"Validado por el cliente":"Pendiente de validación del cliente"}</b>${val?`<span class="faint" style="font-size:12px"> · ${fmtDate(val.fecha)} · ${h(val.byName||val.by||"")}</span>`:""}</span>${val?valChip(val):'<span class="chip c-slate"><span class="d"></span>Pendiente</span>'}</div>`:""}
+    ${validable(d)?`<div class="card pad row between" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;padding:10px 14px;${rej?"border-color:#D94F4F;background:#FDEEEE":val?"border-color:#00A68F;background:#E9F8F5":""}"><span><b style="font-size:13px">${rej?"Rechazado por el cliente":val?"Validado por el cliente":"Pendiente de decisión del cliente"}</b>${val?`<span class="faint" style="font-size:12px"> · ${fmtDate(val.fecha)} · ${h(val.byName||val.by||"")}</span>`:""}${rej?`<div style="font-size:12.5px;margin-top:4px"><b>Motivo:</b> ${h(valMotivo(val))}</div>`:""}</span>${val?valChip(val):'<span class="chip c-slate"><span class="d"></span>Pendiente</span>'}</div>`:""}
     <div class="row gap8" style="margin-bottom:14px;flex-wrap:wrap"><span class="chip c-slate"><span class="d"></span>${h(m.cfg.l)}${d.temporada?" · "+h(d.temporada):""}</span>${stageChip(d.etapa)}${contratoPill(m.contrato)}${isCommerce(d.brand)?convChip(convInfo(d.brand)):'<span class="chip c-sky"><span class="d"></span>Aún no afiliada</span>'}${m.promosActivas?`<span class="chip c-emerald"><span class="d"></span>${m.promosActivas} promo activa${m.promosActivas!==1?'s':''}</span>`:''}</div>
     <div style="margin-bottom:14px"><div class="dl" style="margin-bottom:6px">Avance de la gestión</div><div class="row gap8"><div class="lb-bar" style="max-width:none;flex:1;height:9px"><i style="width:${m.pct}%;background:${col}"></i></div><b class="tnum">${m.pct}%</b></div></div>
     <div class="detail-grid">
@@ -2579,8 +2612,11 @@ VIEWS.midia=()=>{const rows=allDealRows().filter(r=>r.open),brands=mine(COMMERCE
   const ending=promos.filter(c=>promoEstado(c)==="Por vencer").sort((a,b)=>a.fin.localeCompare(b.fin));
   const gaps=dataGaps(brands);
   // prospectos validados por el cliente (más recientes primero) y los que aún esperan su validación
-  const allAfil=allDealRows().filter(r=>r.tipo==="afil"),vals=allAfil.filter(r=>r.val).sort((a,b)=>(b.val.ts||b.val.fecha).localeCompare(a.val.ts||a.val.fecha));
-  const valNew=vals.filter(r=>daysAgo(r.val.fecha)<=7).length,valPend=allAfil.filter(r=>!r.val&&r.open).length;
+  // decisiones del cliente sobre los prospectos: validados y rechazados (más recientes primero), con fecha y provincia
+  const allAfil=allDealRows().filter(r=>r.tipo==="afil"),byDate=(a,b)=>(b.val.ts||b.val.fecha).localeCompare(a.val.ts||a.val.fecha);
+  const vals=allAfil.filter(r=>isVal(r.val)).sort(byDate),rejs=allAfil.filter(r=>isRej(r.val)).sort(byDate);
+  const valNew=vals.filter(r=>daysAgo(r.val.fecha)<=7).length,rejNew=rejs.filter(r=>daysAgo(r.val.fecha)<=7).length,valPend=allAfil.filter(r=>!r.val&&r.open).length;
+  const decTable=(list,rej)=>`<div class="tbl-wrap"><table class="table"><thead><tr><th>Fecha</th><th>Prospecto</th><th>Provincia</th>${rej?"<th>Motivo</th>":""}<th>Etapa actual</th>${seesAll()?"<th>KAM</th>":""}<th>${rej?"Rechazado":"Validado"} por</th></tr></thead><tbody>${list.slice(0,mdShowAll?999:15).map(r=>`<tr style="cursor:pointer" onclick="openDealDetail(${r.d.id})"><td class="tnum" style="white-space:nowrap">${fmtDate(r.val.fecha)}${daysAgo(r.val.fecha)<=7?` <span class="chip ${rej?"c-rose":"c-emerald"}" style="margin-left:4px">Nuevo</span>`:""}</td><td class="t-name">${h(r.d.brand)}</td><td>${h(r.zona||"—")}</td>${rej?`<td style="font-size:12.5px">${h(valMotivo(r.val))}</td>`:""}<td>${stageChip(r.d.etapa)}</td>${seesAll()?`<td>${h(r.kam)}</td>`:""}<td class="faint">${h(r.val.byName||r.val.by||"")}</td></tr>`).join("")}</tbody></table></div>${list.length>15&&!mdShowAll?`<button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="mdShowAll=true;go('midia')">Ver los ${list.length}</button>`:""}`;
   const acts=[...overdue,...today,...week],lim=mdShowAll?acts.length:12;
   const tag=r=>r.nextSt==="overdue"?`<span class="chip c-rose">Vencida · ${-r.nd}d</span>`:r.nextSt==="today"?'<span class="chip c-amber">Hoy</span>':`<span class="chip c-sky">En ${r.nd}d · ${fmtShort(r.d.nextDate)}</span>`;
   const actRow=r=>`<div class="md-row" onclick="openDealDetail(${r.d.id})">${tag(r)}<div class="md-main"><div><b>${h(r.d.brand)}</b> <span class="faint">· ${h(DEAL_TIPOS[r.tipo].l)}${r.d.temporada?" · "+h(r.d.temporada.replace("Campaña ","")):""} · ${h(r.d.etapa)}</span></div><div class="md-sub">${h(r.d.next)}</div></div><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button></div>`;
@@ -2595,7 +2631,8 @@ VIEWS.midia=()=>{const rows=allDealRows().filter(r=>r.open),brands=mine(COMMERCE
     ${kpi("Registros pendientes",regs.length,"comercio, campaña o convenio","#2B80D4","mdReg")}
     ${kpi("Convenios por vencer",soon.length,`≤30 días · ${due.length} sin renovación`,soon.length?"#E08A1E":"#00A68F","mdConv")}
     ${kpi("Datos incompletos",gaps.length,"PDF, adendas y códigos POS",gaps.length?"#E08A1E":"#00A68F","mdGaps")}
-    ${kpi("Validados por el cliente",vals.length,`${valNew} en 7 días · ${valPend} por validar`,"#00A68F","mdVal")}
+    ${kpi("Validados por el cliente",vals.length,`${valNew} en 7 días · ${valPend} por decidir`,"#00A68F","mdVal")}
+    ${kpi("Rechazados por el cliente",rejs.length,`${rejNew} en 7 días`,rejs.length?"#D94F4F":"#00A68F","mdRej")}
   </div>
   <div class="grid cols-2e">
     <div id="mdAcc">${box("Acciones del CRM",acts.length,acts.slice(0,lim).map(actRow).join("")+(acts.length>lim?`<button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="mdShowAll=true;go('midia')">Ver las ${acts.length}</button>`:""),"Sin acciones vencidas ni para esta semana.",
@@ -2608,9 +2645,11 @@ VIEWS.midia=()=>{const rows=allDealRows().filter(r=>r.open),brands=mine(COMMERCE
         ...ending.map(c=>`<div class="md-row" onclick="${c._k==="c"?"openCampaignDetail":"openIncentiveDetail"}(${c.id})"><span class="chip c-amber">Termina ${fmtShort(c.fin)}</span><div class="md-main"><b>${h(c.brand)}</b><div class="md-sub">${h(c.nombre||c.inc)}</div></div></div>`)].slice(0,10).join(""),"Ninguna campaña arranca ni termina en los próximos 7 días.")}</div>
     </div>
   </div>
-  <div id="mdVal" class="section-gap">${box("Prospectos validados por el cliente",vals.length,`<div class="tbl-wrap"><table class="table"><thead><tr><th>Fecha de validación</th><th>Prospecto</th><th>Etapa actual</th>${seesAll()?"<th>KAM</th>":""}<th>Validado por</th><th></th></tr></thead><tbody>${vals.slice(0,mdShowAll?999:15).map(r=>`<tr style="cursor:pointer" onclick="openDealDetail(${r.d.id})"><td class="tnum">${fmtDate(r.val.fecha)}${daysAgo(r.val.fecha)<=7?' <span class="chip c-emerald" style="margin-left:4px">Nuevo</span>':""}</td><td class="t-name">${h(r.d.brand)}</td><td>${stageChip(r.d.etapa)}</td>${seesAll()?`<td>${h(r.kam)}${r.zona?`<div class="t-cat">${h(r.zona)}</div>`:""}</td>`:""}<td class="faint">${h(r.val.byName||r.val.by||"")}</td><td style="text-align:right">${valChip(r.val)}</td></tr>`).join("")}</tbody></table></div>${vals.length>15&&!mdShowAll?`<button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="mdShowAll=true;go('midia')">Ver los ${vals.length}</button>`:""}`,
-    `Aún no hay prospectos validados por el cliente${valPend?` · ${plural(valPend,"prospecto abierto espera","prospectos abiertos esperan")} su validación`:""}.`,
-    `<div class="md-note"><a href="#" onclick="crmF={...CRM_DEF,tipo:'afil',view:'all',val:'si'};go('crm');return false">Ver los validados en el CRM →</a>${valPend?` · <a href="#" onclick="crmF={...CRM_DEF,tipo:'afil',val:'no'};go('crm');return false">${plural(valPend,"pendiente","pendientes")} de validar →</a>`:""}</div>`)}</div>
+  <div id="mdVal" class="section-gap">${box("Prospectos validados por el cliente",vals.length,decTable(vals,false),
+    `Aún no hay prospectos validados por el cliente${valPend?` · ${plural(valPend,"prospecto abierto espera","prospectos abiertos esperan")} su decisión`:""}.`,
+    `<div class="md-note"><a href="#" onclick="crmF={...CRM_DEF,tipo:'afil',view:'all',val:'si'};go('crm');return false">Ver los validados en el CRM →</a>${valPend?` · <a href="#" onclick="crmF={...CRM_DEF,tipo:'afil',val:'no'};go('crm');return false">${plural(valPend,"pendiente","pendientes")} de decisión →</a>`:""}</div>`)}</div>
+  <div id="mdRej" class="section-gap">${box("Prospectos rechazados por el cliente",rejs.length,decTable(rejs,true),"El cliente no ha rechazado ningún prospecto.",
+    rejs.length?`<div class="md-note"><a href="#" onclick="crmF={...CRM_DEF,tipo:'afil',view:'all',val:'rej'};go('crm');return false">Ver los rechazados en el CRM →</a> · decide si cierras la gestión como perdida o la conversas con el cliente</div>`:"")}</div>
   <div id="mdGaps" class="section-gap">${box("Datos incompletos",gaps.length,`<div class="tbl-wrap"><table class="table"><thead><tr><th>Comercio</th><th>Pendiente</th><th>Detalle</th><th></th></tr></thead><tbody>${gaps.slice(0,mdShowAll?999:15).map(g=>`<tr><td class="t-name">${h(g.b.n)}</td><td>${h(g.l)}</td><td class="faint">${h(g.d)}</td><td style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="${g.act}">${g.btn}</button></td></tr>`).join("")}</tbody></table></div>${gaps.length>15&&!mdShowAll?`<button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="mdShowAll=true;go('midia')">Ver los ${gaps.length}</button>`:""}`,"Tu cartera tiene todos los datos completos.")}</div>`;};
 /* Inicia una renovación desde Mi día */
 function startRenewal(brandId){const b=COMMERCES.find(x=>x.id===brandId);if(!b)return;const ci=convInfo(b.n);
