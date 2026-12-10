@@ -618,6 +618,7 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .vd-opt>span{display:flex;flex-direction:column;gap:2px}.vd-opt .faint{font-size:11.5px}
 .vd-opt.ok:has(input:checked){border-color:#00A68F;background:#E9F8F5}.vd-opt.ok input{accent-color:#00A68F}
 .vd-opt.no:has(input:checked){border-color:#D94F4F;background:#FDEEEE}.vd-opt.no input{accent-color:#D94F4F}
+.vd-opt.af{grid-column:1/-1}.vd-opt.af:has(input:checked){border-color:#2F6FDE;background:#EEF4FD}.vd-opt.af input{accent-color:#2F6FDE}
 @media (max-width:520px){.vd-opts{grid-template-columns:1fr}}
 .pf-loc-n{min-width:70px}
 @media (max-width:640px){
@@ -1880,7 +1881,8 @@ const valOf=d=>d?VALIDACIONES[String(d.id)]||null:null;
 const validable=d=>dealTipo(d)==="afil";
 const isRej=v=>!!v&&v.estado==="rechazado",isVal=v=>!!v&&!isRej(v); // registros sin estado (versión anterior) = validados
 const valEstado=v=>!v?"Pendiente":isRej(v)?"Rechazado":"Validado";
-const RECHAZO_MOTIVOS=["No es del rubro del programa","Ya participa en otro programa","Fuera de la zona de cobertura","No cumple las condiciones comerciales","Mala reputación o reclamos","Otro"];
+const YA_AFILIADO="Ya está afiliado a SIP"; // tercera opción del cliente: se guarda como rechazo con este motivo (el CRM es solo para no afiliados)
+const RECHAZO_MOTIVOS=["No es del rubro del programa","Ya participa en otro programa","Fuera de la zona de cobertura","No cumple las condiciones comerciales","Mala reputación o reclamos","Es una marca del grupo Intercorp","Otro"];
 const valChip=v=>isRej(v)?`<span class="chip c-rose" ${tipAttr("Rechazado por el cliente",`${fmtDate(v.fecha)} · ${v.motivo||""}${v.nota?" · "+v.nota:""}`)}><span class="d"></span>Rechazado ${fmtShort(v.fecha)}</span>`
   :`<span class="chip c-emerald" ${tipAttr("Validado por el cliente",`${fmtDate(v.fecha)} · ${v.byName||v.by||""}`)}><span class="d"></span>Validado ${fmtShort(v.fecha)}</span>`;
 /* Marca visual junto al nombre (CRM): círculo verde ✓ validado, rojo ✕ rechazado */
@@ -1898,17 +1900,18 @@ function valRefresh(){if(state.view==="crm")renderCrm();else if(state.view==="mi
 /* Decisión del cliente: un solo botón abre una ventana con dos opciones, Validar o Rechazar.
    Rechazar pide el motivo (y comentario si es «Otro»). Si ya decidió, la misma ventana permite cambiar la decisión o quitarla.
    Es informativo: el KAM decide si sigue con el prospecto o lo cierra como perdido. */
-function decideDeal(id){const d=DEALS.find(x=>x.id===id);if(!d||!isClient()||!validable(d))return;const v=valOf(d),cur=v?(isRej(v)?"rechazado":"validado"):"";
+function decideDeal(id){const d=DEALS.find(x=>x.id===id);if(!d||!isClient()||!validable(d))return;const v=valOf(d),cur=v?(isRej(v)?(v.motivo===YA_AFILIADO?"afiliado":"rechazado"):"validado"):"";
   const opt=(k,t,sub,cls)=>`<label class="vd-opt ${cls}"><input type="radio" name="vd_op" value="${k}" ${cur===k?"checked":""} onchange="document.getElementById('vd_rej').hidden=this.value!=='rechazado'"/><span><b>${t}</b><span class="faint">${sub}</span></span></label>`;
   confirmBox({title:`Validación · ${h(d.brand)}`,msg:v?`Decisión actual: <b>${valEstado(v)}</b> el ${fmtDate(v.fecha)}${isRej(v)?` · ${h(valMotivo(v))}`:""}. Puedes cambiarla.`:"Elige tu decisión sobre este prospecto. El KAM la verá con la fecha de hoy.",ok:"Guardar decisión",
-    body:`<div class="vd-opts">${opt("validado","✓ Validar","El prospecto sigue adelante","ok")}${opt("rechazado","✕ Rechazar","Indica el motivo","no")}</div>
+    body:`<div class="vd-opts">${opt("validado","✓ Validar","El prospecto sigue adelante","ok")}${opt("rechazado","✕ Rechazar","Indica el motivo","no")}${opt("afiliado","★ Ya está afiliado a SIP","El comercio ya trabaja con la tarjeta; no hace falta afiliarlo","af")}</div>
       <div id="vd_rej" ${cur==="rechazado"?"":"hidden"}><div class="field" style="margin-top:10px"><label for="rj_mot">Motivo del rechazo *</label><select id="rj_mot" class="input"><option value="">Elige el motivo…</option>${RECHAZO_MOTIVOS.map(m=>`<option ${isRej(v)&&v.motivo===m?"selected":""}>${m}</option>`).join("")}</select></div>
         <div class="field"><label for="rj_nota">Comentario</label><textarea id="rj_nota" rows="2" placeholder="Obligatorio si eliges «Otro»">${isRej(v)?h(v.nota||""):""}</textarea></div></div>
       <div id="rj_err" class="down" style="font-size:12px"></div>
       ${v?`<button type="button" class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="closeConfirm(true);unvalidateDeal(${id})">Quitar decisión (vuelve a pendiente)</button>`:""}`,
     onOk:w=>{const op=(w.querySelector("input[name=vd_op]:checked")||{}).value,err=w.querySelector("#rj_err");
-      if(!op){err.textContent="Elige Validar o Rechazar";return false;}
+      if(!op){err.textContent="Elige una opción";return false;}
       if(op==="validado"){closeModal();valSave(id,valRec(d,"validado"));toast(`${d.brand} · validado`);return;}
+      if(op==="afiliado"){closeModal();valSave(id,valRec(d,"rechazado",{motivo:YA_AFILIADO,nota:""}));toast(`${d.brand} · ya está afiliado a SIP`);return;}
       const mot=w.querySelector("#rj_mot").value,nota=w.querySelector("#rj_nota").value.trim();
       if(!mot){err.textContent="Elige el motivo del rechazo";w.querySelector("#rj_mot").focus();return false;}
       if(mot==="Otro"&&!nota){err.textContent="Escribe el comentario";w.querySelector("#rj_nota").focus();return false;}
