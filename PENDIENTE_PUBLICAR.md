@@ -6,17 +6,16 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 
 ## Estado
 
-- **Publicado hoy en Netlify:** `fd26e03` (04-dic-2026)
-- **Motivo de la espera:** desde el 05-dic el equipo de Netlify no tiene créditos para publicar; los deploys salen como Skipped (no cobran)
-- **Próxima publicación:** cuando se renueve el ciclo de Netlify o se mejore el plan
+- **Publicado hoy en Netlify:** `87a6c37` (14-dic-2026)
+- **Quién publica:** desde el 14-dic, el sitio `kamhubaspiria` está en la **cuenta personal** de Netlify (mismo enlace). El sitio viejo de la cuenta aspiriateam pasó a `kamhubaspiria-old`, sin créditos hasta el 17-dic.
+- **Regla:** solo un sitio con builds activos a la vez. Antes del primer push después del 17-dic: **Stop builds** en `kamhubaspiria-old` (o volver a la cuenta aspiriateam haciendo el cambio de nombres al revés).
+- **Créditos:** cada cuenta Free tiene 300 al mes (unas 20 publicaciones); la de aspiriateam se renueva el 17 de cada mes.
 
 ## En GitHub, esperando deploy
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| `2a91758` | 05-dic | CRM: marca verde/roja de la decisión del cliente, botón para pasar a perdido, redes y locales visibles en escritorio |
-| `fec2a22` | 07-dic | CRM: carga de prospectos de Stefano (sin tocar lo de Francisco), mejoras de tabla y mobile |
-| `87a6c37` | 10-dic | CRM: opción «Ya está afiliado a SIP» en la decisión del cliente; motivo de rechazo «Es una marca del grupo Intercorp» |
+| — | — | (nada pendiente) |
 
 ## Solo en local, sin push
 
@@ -38,3 +37,4 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 | Fecha | Último commit publicado | Créditos |
 |---|---|---|
 | 04-dic-2026 | `fd26e03` | 15 |
+| 14-dic-2026 | `87a6c37` (incluye `2a91758` y `fec2a22`) | 15 · cuenta personal |
