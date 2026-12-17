@@ -21,7 +21,8 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| `42e4e72` | 17-dic-2026 | Patricia Valdivia reemplaza a Brian Huaquipaco en Juliaca (recibe toda su cartera); Brian y Francisco Huamantinco ya no entran; Ayacucho queda a nombre de Francisco. **Al publicar:** pegar `firestore.rules` en la consola de Firebase y entrar como Admin a Tarjeta SIP. |
+| `42e4e72` | 17-dic-2026 | Patricia Valdivia reemplaza a Brian Huaquipaco en Juliaca (recibe toda su cartera); Brian y Francisco Huamantinco ya no entran; Ayacucho queda a nombre de Francisco. |
+| `a61c52b` | 17-dic-2026 | Ayacucho sin KAM: sigue como zona de trabajo y editar sus comercios no los pasa a otro KAM. **Al publicar `42e4e72`:** pegar `firestore.rules` en la consola de Firebase y entrar como Admin a Tarjeta SIP. |
 
 ## Día de publicación
 
