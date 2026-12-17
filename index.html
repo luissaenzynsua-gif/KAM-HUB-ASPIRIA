@@ -753,6 +753,8 @@ const USERS={
 /* Relevo de KAM: la cartera del que sale pasa al que entra. Se aplica cuando un administrador abre el programa
    (los KAM no pueden leer la cartera ajena). */
 const KAM_RELEVOS={"Oscar Cano":"Patricia Valdivia","Brian Huaquipaco":"Patricia Valdivia"}; // Juliaca: Oscar Cano → Brian → Patricia
+/* Zonas que siguen activas aunque hoy no tengan KAM (su cartera queda a nombre del que salió). Al entrar un KAM con esa zona, quitarla de aquí. */
+const ZONAS_VACANTES=["Ayacucho"]; // Francisco Huamantinco salió el 17-dic-2026
 const LOGIN_DOMAIN="aspiriateam.com"; // el cliente escribe solo su usuario (ej. gestionsip) y se completa @aspiriateam.com
 const loginEmailOf=v=>{v=(v||"").trim().toLowerCase();return v&&!v.includes("@")?v+"@"+LOGIN_DOMAIN:v;};
 Object.entries(USERS).forEach(([em,u])=>u.em=em);
@@ -800,9 +802,9 @@ const CIUDADES={
 const CIUDAD_LIST=Object.keys(CIUDADES);
 const DISTRITOS=CIUDAD_LIST.flatMap(c=>CIUDADES[c]);
 const DIST_CIUDAD=Object.fromEntries(CIUDAD_LIST.flatMap(c=>CIUDADES[c].map(d=>[d,c])));
-/* Ciudades de trabajo: solo donde hay KAM (su «zona» en la lista de usuarios: hoy Ayacucho y Juliaca). Son las únicas que se ofrecen
+/* Ciudades de trabajo: donde hay KAM (su «zona» en la lista de usuarios) más las ZONAS_VACANTES (hoy Juliaca y Ayacucho). Son las únicas que se ofrecen
    al registrar o importar un PDV; si mañana entra un KAM con otra ciudad, aparece sola. La geografía completa queda para leer datos antiguos. */
-const CIUDADES_ACTIVAS=()=>{const z=[...new Set(Object.values(USERS).map(u=>u.zona).filter(c=>c&&CIUDADES[c]))].sort((a,b)=>a.localeCompare(b));return z.length?z:CIUDAD_LIST;};
+const CIUDADES_ACTIVAS=()=>{const z=[...new Set([...Object.values(USERS).map(u=>u.zona),...ZONAS_VACANTES].filter(c=>c&&CIUDADES[c]))].sort((a,b)=>a.localeCompare(b));return z.length?z:CIUDAD_LIST;};
 const DISTRITOS_ACTIVOS=()=>CIUDADES_ACTIVAS().flatMap(c=>CIUDADES[c]);
 const ciudadDe=d=>DIST_CIUDAD[d]||CIUDADES_ACTIVAS()[0];
 const zonaDe=c=>c||""; // la zona de un PDV es su ciudad (Ayacucho, Juliaca…)
@@ -2901,7 +2903,7 @@ function openCommerceModal(editId,opts={}){
     <div class="field-row"><div class="field"><label>Nombre comercial *</label><input id="c_n" ${b?'data-edit="1"':""} placeholder="Ej. Ishop" value="${v(b?b.n:deal&&deal.brand)}"/></div><div class="field"><label>Categoría</label><select id="c_cat" onchange="$('#c_subWrap').style.display=this.value==='Experiencias'?'':'none'">${CATS.map(c=>`<option ${c===cat?'selected':''}>${c}</option>`).join("")}</select></div></div>
     <div class="field" id="c_subWrap" style="display:${cat==="Experiencias"?"":"none"}"><label>Tipo de experiencia</label><select id="c_sub">${EXP_SUBS.map(s=>`<option ${b&&b.sub===s?'selected':''}>${s}</option>`).join("")}</select></div>
     <div class="field-row"><div class="field"><label>Razón social</label><input id="c_rs" placeholder="Ej. Ishop Perú S.A.C." value="${v(b&&b.razonSocial)}"/></div><div class="field"><label>RUC</label><input id="c_ruc" inputmode="numeric" placeholder="20512345678" maxlength="11" value="${v(b&&b.ruc)}"/></div></div>
-    <div class="field"><label>KAM responsable</label><select id="c_kam" ${!isAdmin()?"disabled":""} onchange="syncPdvCity()">${KAMS.map(k=>`<option ${(b?k.n===b.kam:deal&&isAdmin()?k.n===dealKam(deal):(!isAdmin()&&k.n===USER.kam))?'selected':''}>${k.n}</option>`).join("")}</select></div>
+    <div class="field"><label>KAM responsable</label><select id="c_kam" ${!isAdmin()?"disabled":""} onchange="syncPdvCity()">${[...new Set([...KAMS.map(k=>k.n),b?b.kam:deal&&isAdmin()?dealKam(deal):""].filter(Boolean))].map(n=>`<option ${(b?n===b.kam:deal&&isAdmin()?n===dealKam(deal):(!isAdmin()&&n===USER.kam))?'selected':''}>${h(n)}</option>`).join("")}</select></div>
     <div class="sub-h">Contacto comercial</div>
     <div class="field-row"><div class="field"><label>Nombre</label><input id="c_cnom" placeholder="Nombre" value="${v(cn)}"/></div><div class="field"><label>Apellido</label><input id="c_cape" placeholder="Apellido" value="${v(ca.join(" "))}"/></div></div>
     <div class="field-row-3"><div class="field"><label>Cargo</label><input id="c_ccargo" placeholder="Ej. Gerente comercial" value="${v(ct&&ct.role)}"/></div><div class="field"><label>Celular</label><input id="c_ctel" placeholder="51999888777" value="${v(ct&&ct.tel)}"/></div><div class="field"><label>Email</label><input id="c_cmail" type="email" placeholder="correo@marca.pe" value="${v(ct&&ct.email)}"/></div></div>
