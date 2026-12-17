@@ -21,7 +21,7 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| — | — | (se irán agregando aquí) |
+| `42e4e72` | 17-dic-2026 | Patricia Valdivia reemplaza a Brian Huaquipaco en Juliaca (recibe toda su cartera); Brian y Francisco Huamantinco ya no entran; Ayacucho queda a nombre de Francisco. **Al publicar:** pegar `firestore.rules` en la consola de Firebase y entrar como Admin a Tarjeta SIP. |
 
 ## Día de publicación
 
