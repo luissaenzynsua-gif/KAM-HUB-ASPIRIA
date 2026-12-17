@@ -745,14 +745,14 @@ const canEnterClient=(u,id)=>!!CLIENTS[id]&&CLIENTS[id].on&&userClients(u).inclu
 const USERS={
   "luis.saenz@aspiriateam.com":{name:"Luis Saenz",role:"admin",kam:null,clients:"*"},
   "stefano.agurto@aspiriateam.com":{name:"Stefano Agurto",role:"admin",kam:null,clients:"*"},
-  "francisco.huamantinco@aspiriateam.com":{name:"Francisco Huamantinco",role:"kam",kam:"Francisco Huamantinco",zona:"Ayacucho",clients:["sip"]},
-  "brian.huaquipaco@aspiriateam.com":{name:"Brian Huaquipaco",role:"kam",kam:"Brian Huaquipaco",zona:"Juliaca",clients:["sip"]},
+  // 17-dic-2026: salen Francisco Huamantinco (Ayacucho; su cartera queda a su nombre, sin reasignar) y Brian Huaquipaco (Juliaca → Patricia)
+  "patricia.valdivia@aspiriateam.com":{name:"Patricia Valdivia",role:"kam",kam:"Patricia Valdivia",zona:"Juliaca",clients:["sip"]},
   // Cliente (solo lectura): ingresa con usuario y contraseña creados por ASPIRIA en Firebase → Authentication
   "gestionsip@aspiriateam.com":{name:"Gestión SIP",role:"cliente",kam:null,clients:["sip"]}
 };
 /* Relevo de KAM: la cartera del que sale pasa al que entra. Se aplica cuando un administrador abre el programa
    (los KAM no pueden leer la cartera ajena). */
-const KAM_RELEVOS={"Oscar Cano":"Brian Huaquipaco"};
+const KAM_RELEVOS={"Oscar Cano":"Patricia Valdivia","Brian Huaquipaco":"Patricia Valdivia"}; // Juliaca: Oscar Cano → Brian → Patricia
 const LOGIN_DOMAIN="aspiriateam.com"; // el cliente escribe solo su usuario (ej. gestionsip) y se completa @aspiriateam.com
 const loginEmailOf=v=>{v=(v||"").trim().toLowerCase();return v&&!v.includes("@")?v+"@"+LOGIN_DOMAIN:v;};
 Object.entries(USERS).forEach(([em,u])=>u.em=em);
@@ -3977,6 +3977,7 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
     VALIDACIONES={};const vcol=fbClient().collection("validaciones");
     _fbSubs.push((isKamUser()?vcol.where("kam","==",USER.kam):vcol).onSnapshot(snap=>{if(CLIENT!==cid)return;
       snap.docChanges().forEach(ch=>{if(ch.type==="removed")delete VALIDACIONES[ch.doc.id];else VALIDACIONES[ch.doc.id]=ch.doc.data();});
+      if(isAdmin())relevoValidaciones();
       if(_fbReady&&snap.docChanges().length)remoteRefresh();},e=>console.warn("validaciones",e.code||e)));
     let cfgFirst=true;
     _fbSubs.push(fbClient().collection("meta").doc("config").onSnapshot(doc=>{if(CLIENT!==cid)return;const j=doc.exists?(doc.data()||{}).d:null;
@@ -3985,6 +3986,12 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
 /* Pasa los registros del KAM que salió al que lo reemplaza (KAM_RELEVOS); fbPersist los sube con su nuevo dueño */
 function applyKamRelevos(){let n=0;Object.values(SYNC_COLS).forEach(([get])=>get().forEach(o=>{if(o&&KAM_RELEVOS[o.kam]){o.kam=KAM_RELEVOS[o.kam];n++;}}));
   if(n)console.info(`Relevo de KAM: ${n} registros reasignados`);}
+/* Las validaciones del cliente también pasan al KAM que entra (si no, no las vería). Solo cambia el campo kam;
+   las reglas lo permiten al admin. Si falla (reglas sin publicar), se reintenta la próxima vez que entre un admin. */
+const _relevoV=new Set(); // validaciones con el cambio en curso (no repetirlo en cada aviso del servidor)
+function relevoValidaciones(){if(!fbDb||!CLIENT)return;Object.entries(VALIDACIONES).forEach(([id,v])=>{const nk=v&&KAM_RELEVOS[v.kam],key=CLIENT+"/"+id;if(!nk||_relevoV.has(key))return;
+  _relevoV.add(key);fbClient().collection("validaciones").doc(id).update({kam:nk})
+    .catch(e=>console.warn("relevo de validación",id,e.code||e));});}
 const canWriteData=()=>!!USER&&USER.role!=="cliente";
 const isKamUser=()=>!!USER&&USER.role==="kam";
 /* Dueño de cada registro (campo kam en Firestore): las reglas solo dejan a cada KAM leer, crear, editar y borrar lo suyo */
@@ -17396,7 +17403,9 @@ window.logMsg = function (id, canal) {
   const FLAG = "kamhub:carga:" + (DATA._version || "sip-06dic");
   const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
-  const kamDe = d => { try { return dealKam(d) || d.kam || ""; } catch (e) { return d.kam || ""; } };
+  // Relevo de KAM: lo que el trabajo de Stefano trae a nombre de un KAM que salió va al que lo reemplaza (KAM_RELEVOS)
+  const relevo = k => (typeof KAM_RELEVOS !== "undefined" && k && KAM_RELEVOS[k]) || k;
+  const kamDe = d => { try { return relevo(dealKam(d) || d.kam || ""); } catch (e) { return relevo(d.kam || ""); } };
 
   // Francisco Huamantinco: su cartera es la única real. En sus gestiones existentes solo se rellenan campos vacíos;
   // no se reemplaza nada de lo que él puso ni se cierra ninguna.
@@ -17406,7 +17415,7 @@ window.logMsg = function (id, canal) {
     const r = { crear: [], saltar: [], completar: [], conflictos: [], noEncontradas: [], contactos: [], cierres: 0 };
     const llave = new Set(DEALS.map(d => norm(d.brand) + "|" + kamDe(d)));
     (DATA.deals_nuevos || []).forEach(d => {
-      const k = norm(d.brand) + "|" + (d.kam || "");
+      const k = norm(d.brand) + "|" + relevo(d.kam || "");
       if (llave.has(k)) r.saltar.push(d.brand); else { r.crear.push(d); llave.add(k); }
     });
     const cids = new Set(r.crear.map(d => d.contactId).filter(x => x != null));
@@ -17453,10 +17462,11 @@ window.logMsg = function (id, canal) {
     const r = revisar();
     if (!opts.sinRespaldo) respaldo();
     const mapC = {}, hecho = { creadas: 0, contactos: 0, completadas: 0, cerradas: 0 };
-    r.contactos.forEach(c => { const nid = uid(); mapC[c.id] = nid; CONTACTS.push({ ...c, id: nid }); hecho.contactos++; });
+    r.contactos.forEach(c => { const nid = uid(); mapC[c.id] = nid; CONTACTS.push({ ...c, id: nid, ...(c.kam ? { kam: relevo(c.kam) } : {}) }); hecho.contactos++; });
     r.crear.forEach(d0 => {
       const { _meta, ...d } = d0;
       d.id = uid();
+      if (d.kam) d.kam = relevo(d.kam);
       if (d.contactId != null) d.contactId = mapC[d.contactId] != null ? mapC[d.contactId] : null;
       DEALS.push(d); hecho.creadas++;
     });

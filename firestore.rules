@@ -10,6 +10,7 @@ rules_version = '2';
 //     - KAM: ve, crea, edita y borra solo lo de su cartera (kam == su nombre de cartera). No puede pasar un registro a otro KAM.
 // · clients/{cliente}/validaciones/{idGestión}: validación de un prospecto del CRM. Solo la escribe (o la quita) el cliente,
 //   a su nombre y con el mismo KAM de la gestión. La leen administradores, el cliente y el KAM de esa cartera.
+//   En un relevo de KAM, el administrador solo puede cambiarle el campo «kam» (para que la vea el KAM que entra).
 // · files/{idConvenio} y assets/{idArchivo} (+ chunks/{i}): PDF de convenios y adendas, y logos y fotos del banco,
 //   partidos en trozos (plan gratuito, sin Storage). Cada trozo lleva también su «kam», con la misma regla.
 // · Los administradores de ASPIRIA están fijos aquí para que puedan activar los accesos la primera vez.
@@ -74,6 +75,7 @@ service cloud.firestore {
         && request.resource.data.by == email()
         && exists(dealPath(client, dealId))
         && request.resource.data.kam == get(dealPath(client, dealId)).data.kam;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kam']);
       allow delete: if isCliente(client) || isAdmin();
     }
 
