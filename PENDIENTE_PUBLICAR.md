@@ -8,22 +8,24 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 
 - **Publicado hoy en Netlify:** `87a6c37` (14-dic-2026)
 - **Quién publica:** desde el 14-dic, el sitio `kamhubaspiria` está en la **cuenta personal** de Netlify (mismo enlace). El sitio viejo de la cuenta aspiriateam pasó a `kamhubaspiria-old`, sin créditos hasta el 17-dic.
-- **Regla:** solo un sitio con builds activos a la vez. Antes del primer push después del 17-dic: **Stop builds** en `kamhubaspiria-old` (o volver a la cuenta aspiriateam haciendo el cambio de nombres al revés).
+- **Regla:** solo un sitio con builds activos a la vez. **17-dic: `kamhubaspiria-old` quedó en «Stopped builds»** (Deploys → Deploy settings → Build settings → Build status). Para volver a la cuenta aspiriateam: reactivarlo y hacer el cambio de nombres al revés.
 - **Créditos:** cada cuenta Free tiene 300 al mes (unas 20 publicaciones); la de aspiriateam se renueva el 17 de cada mes.
 
 ## En GitHub, esperando deploy
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| — | — | (nada pendiente) |
+| `42e4e72` | 17-dic-2026 | Patricia Valdivia reemplaza a Brian Huaquipaco en Juliaca (recibe toda su cartera); Brian y Francisco Huamantinco ya no entran; Ayacucho queda a nombre de Francisco. |
+| `29ac81d` | 17-dic-2026 | Ayacucho con KAM pendiente: los prospectos de Francisco siguen en la zona Ayacucho del CRM (no «Sin zona asignada»). |
+| `a61c52b` | 17-dic-2026 | Ayacucho sin KAM: sigue como zona de trabajo y editar sus comercios no los pasa a otro KAM. **Al publicar:** pegar `firestore.rules` en la consola de Firebase y entrar como Admin a Tarjeta SIP. |
+
+_Push del 17-dic-2026: después de «Published», pegar las reglas y entrar como Admin a Tarjeta SIP (aplica el relevo y crea el perfil de Patricia)._
 
 ## Solo en local, sin push
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| `42e4e72` | 17-dic-2026 | Patricia Valdivia reemplaza a Brian Huaquipaco en Juliaca (recibe toda su cartera); Brian y Francisco Huamantinco ya no entran; Ayacucho queda a nombre de Francisco. |
-| `29ac81d` | 17-dic-2026 | Ayacucho con KAM pendiente: los prospectos de Francisco siguen en la zona Ayacucho del CRM (no «Sin zona asignada»). |
-| `a61c52b` | 17-dic-2026 | Ayacucho sin KAM: sigue como zona de trabajo y editar sus comercios no los pasa a otro KAM. **Al publicar `42e4e72`:** pegar `firestore.rules` en la consola de Firebase y entrar como Admin a Tarjeta SIP. |
+| — | — | (se irán agregando aquí) |
 
 ## Día de publicación
 
