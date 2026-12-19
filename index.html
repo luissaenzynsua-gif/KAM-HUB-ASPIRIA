@@ -519,24 +519,16 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 .code-chip{display:inline-flex;align-items:center;gap:4px;background:#E8EBF5;color:var(--navy);font-weight:600;font-size:12px;padding:3px 4px 3px 9px;border-radius:2px}
 .code-chip button{width:18px;height:18px;border-radius:2px;color:var(--navy);font-size:14px;line-height:1}.code-chip button:hover{background:var(--rose);color:#fff}
 @media (max-width:900px){.pv-ed-grid{grid-template-columns:1fr 1fr}}
-/* Meses sin intereses y cobertura */
+/* Interruptor y cobertura de promociones */
 .switch{position:relative;width:34px;height:19px;border-radius:10px;background:#CBD3E1;transition:.15s;vertical-align:middle;flex:none}
 .switch i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(9,19,64,.25);transition:.15s}
 .switch.on{background:var(--teal)}.switch.on i{left:17px}
 .switch:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
-.msi-lbl{font-size:11.5px;font-weight:600;margin-left:6px;vertical-align:middle;color:var(--teal-ink)}
-.msi-toggle{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-2);border-radius:var(--r);padding:12px 14px;cursor:pointer;background:var(--bg)}
-.msi-toggle input{width:17px;height:17px;margin-top:2px;accent-color:var(--teal)}
-.msi-plazos{display:flex;gap:6px;flex-wrap:wrap}
-.msi-plazos label{display:inline-flex!important;align-items:center;gap:5px;border:1px solid var(--line-2);border-radius:var(--r-sm);padding:7px 10px;font-size:12.5px!important;color:var(--ink)!important;margin:0!important;cursor:pointer}
-.msi-plazos input{width:auto!important;accent-color:var(--teal)}
-.pos-msi{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--navy);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:0 10px;height:38px;cursor:pointer;white-space:nowrap}
-.pos-msi input{width:auto!important;accent-color:var(--teal)}.pos-msi.off{color:var(--faint);cursor:not-allowed;background:var(--bg)}
-.cov-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.cov-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .cov-cell{text-align:left;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;background:var(--surface);transition:.12s}
 .cov-cell:hover{box-shadow:var(--shadow-lg);border-color:var(--line-2)}
 .cov-bar{height:6px;background:var(--watermark);border-radius:4px;overflow:hidden;margin-top:8px}.cov-bar i{display:block;height:100%;border-radius:0 4px 4px 0}
-@media (max-width:900px){.cov-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.cov-grid{grid-template-columns:1fr}}
 .hidden{display:none!important}
 @media (max-width:1080px){.kpis{grid-template-columns:repeat(2,1fr)}.cols-2,.cols-3,.cols-2e{grid-template-columns:1fr}.res-grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:860px){
@@ -838,7 +830,7 @@ const addDaysISO=(iso,n)=>{const d=new Date(iso+"T00:00:00Z");d.setUTCDate(d.get
 const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 /* Desplaza todas las fechas de la demo n días (para que la demo siempre esté «viva» respecto de hoy) */
 function shiftDates(n){if(!n)return;const re=/^\d{4}-\d{2}-\d{2}$/,f=(o,keys)=>keys.forEach(k=>{if(o&&o[k]&&re.test(o[k]))o[k]=addDaysISO(o[k],n);});
-  COMMERCES.forEach(b=>f(b,["msiDesde"]));[...CAMPAIGNS,...INCENTIVOS].forEach(c=>{f(c,["ini","fin"]);f(c.cancelada,["fecha"]);});
+  [...CAMPAIGNS,...INCENTIVOS].forEach(c=>{f(c,["ini","fin"]);f(c.cancelada,["fecha"]);});
   INTERACTIONS.forEach(i=>f(i,["fecha"]));TASKS.forEach(t=>f(t,["fecha"]));CONVENIOS.forEach(c=>f(c,["vigencia","desde"]));
   DEALS.forEach(d=>f(d,["nextDate"]));PUNTOS.forEach(p=>f(p,["inactivoDesde"]));f(RESULTS,["updated"]);}
 
@@ -949,10 +941,7 @@ function seedData(){const realToday=TODAY;TODAY=new Date(DEMO_BASE);
     ...P(15,"Curacao","Diego Salazar Vega","Electrohogar",[["C.C.","Mall Aventura Trujillo","Trujillo","CUR-401"],["Av.","Ferrocarril 650","Huancayo",""]]).map(p=>({...p,brandId:7})),
     ...P(16,"Mac Center","Fernanda Ibáñez Soto","Tecnología",[["C.C.","Real Plaza Cusco","Wanchaq","MAC-501"]]).map(p=>({...p,brandId:2})),
   ];
-  // Meses sin intereses (MSI): marcas afiliadas y PDV excluidos manualmente
-  const MSI_SEED={1:[3,6,12],2:[3,6,12],3:[6,12,18],7:[6,12,18],4:[3,6],9:[3,6]};
-  COMMERCES.forEach(b=>{const pl=MSI_SEED[b.id];b.msi=!!pl;b.msiPlazos=pl||[];b.msiDesde=pl?"2026-03-01":"";});
-  PUNTOS.forEach(p=>{if((p.brandId===1&&p.dir==="Larco 743")||(p.brandId===7&&p.dir==="Ferrocarril 650"))p.msi=false;});
+
   CAMPAIGNS=[
     {id:101,brand:"Ishop",cat:"Tecnología",kam:"Fernanda Ibáñez Soto",nombre:"Campaña Día del Padre",promo:"iPhone 15 con cupón de s/200",canal:"Web + InStore",inc:"Cupón PROMO200 (s/200)",cupon:"PROMO200",ini:"2026-06-01",fin:"2026-06-30",resp:"Fernanda Ibáñez Soto",estado:"Activa",tyc:"Válido en iPhone 15 desde s/3.500. 1 cupón por cliente, no acumulable. Solo financiando con la tarjeta. Del 01 al 30 de junio.",material:"Banner web 1080x1080, faldón de góndola y sticker de vitrina",pos:["C.C. Jockey Plaza","Av. Larco 743"]},
     {id:102,brand:"Lego",cat:"Entretenimiento",kam:"Andrea Quiroz Palacios",nombre:"Campaña Aniversario",promo:"Bundles de temporada con s/80 de descuento",canal:"Web + InStore",inc:"Cupón DESC80 (s/80)",cupon:"DESC80",ini:"2026-06-01",fin:"2026-06-30",resp:"Andrea Quiroz Palacios",estado:"Activa",tyc:"En compras desde s/599. Descuento automático en caja. 1 uso por cliente. Hasta agotar stock. Todo junio.",material:"Colgante de estante y afiche A3",pos:["C.C. Real Plaza Salaverry","C.C. Jockey Plaza"]},
@@ -1096,7 +1085,7 @@ function migrateModel(){
 }
 let PUNTOS=[];
 /* ============ GENERADOR DEMO (semilla fija → siempre los mismos datos) ============
-   Completa la demo con el catálogo BR: las marcas firmadas pasan a Comercial, el resto queda en el CRM; 85% con MSI.
+   Completa la demo con el catálogo BR: las marcas firmadas pasan a Comercial, el resto queda en el CRM.
    (40% en C.C. principales de Lima · 18% en provincias · resto en calles de Lima). Conserva los datos ingresados a mano. */
 function demoRng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function genDemo(){
@@ -1133,10 +1122,9 @@ function genDemo(){
   const usedPref=new Set(["ISH","MAC","EFE","LEG","NB","CUR","TAN","CIB","MNG","DSP"]);
   const prefOf=n=>{let base=n.normalize("NFD").replace(/[^A-Za-z]/g,"").toUpperCase().slice(0,3),p=base,k=2;while(usedPref.has(p))p=base.slice(0,2)+(k++);usedPref.add(p);return p;};
   const gen=BR.map((x,i)=>{const id=100+i,etapa=STG[i],kam=pick(KAMS).n;
-    const b={id,n:x[0],cat:x[1],kam,razonSocial:x[4],ruc:"20"+String(int(100000000,999999999)),codigos:"",modalidad:x[3],obj:pick(["Impulsar la venta financiada en cuotas","Activar promociones en temporada alta","Crecer la penetración de meses sin intereses","Ampliar cobertura de PDV afiliados"]),kpi:int(52,97),oficina:"",fields:[],pref:prefOf(x[0])};
+    const b={id,n:x[0],cat:x[1],kam,razonSocial:x[4],ruc:"20"+String(int(100000000,999999999)),codigos:"",modalidad:x[3],obj:pick(["Impulsar la venta financiada en cuotas","Activar promociones en temporada alta","Crecer las ventas con promociones exclusivas","Ampliar cobertura de PDV afiliados"]),kpi:int(52,97),oficina:"",fields:[],pref:prefOf(x[0])};
     if(x[2])b.sub=x[2];
-    // MSI: firmados y marcas en gestión (85% del total con los datos ingresados a mano)
-    b.msi=etapa!=="Prospecto"&&etapa!=="Perdido";b.msiPlazos=b.msi?pick([[3,6,12],[6,12,18],[3,6],[3,6,9,12],[6,12,18,24]]):[];b.msiDesde=b.msi?addD(-int(30,400)):"";
+
     return {b,etapa};});
   gen.forEach(({b})=>COMMERCES.push(b));
   // contactos (85%)
@@ -1168,12 +1156,12 @@ function genDemo(){
       usedDir.add(dir+"|"+distrito);
       const c1=`${b.pref}-${String(k+1).padStart(3,"0")}`,r=R(),cod=r<.04?"":r<.18?`${c1}, ${b.pref}-${String(k+51).padStart(3,"0")}`:c1;
       if(cod)codes.push(...cod.split(", "));
-      PUNTOS.push({id:b.id*100+k,brandId:b.id,brand:b.n,kam:b.kam,cat:b.cat,via,dir,distrito,ciudad:ciudadDe(distrito),codigos:cod,ejecutivo:R()<.05?"":pick(EJECUTIVOS),...(b.msi&&R()<.06?{msi:false}:{})});}
+      PUNTOS.push({id:b.id*100+k,brandId:b.id,brand:b.n,kam:b.kam,cat:b.cat,via,dir,distrito,ciudad:ciudadDe(distrito),codigos:cod,ejecutivo:R()<.05?"":pick(EJECUTIVOS)});}
     b.codigos=codes.slice(0,3).join(", ");});
   gen.forEach(({b})=>{if(!b.codigos)b.codigos=`${b.pref}-WEB`;delete b.pref;});
   // pipeline (gestiones) + historial de interacciones
-  const NEXT={"Convenio firmado":["Revisar resultados de la campaña","Proponer nueva campaña de temporada","Renovación anual del convenio","Capacitar asesores en MSI","Ampliar convenio a más sedes"],
-    "Negociación":["Enviar contrapropuesta","Revisar T&C con legal","Cerrar adenda de MSI"],"Propuesta":["Presentar propuesta comercial","Enviar simulación de cuotas"],
+  const NEXT={"Convenio firmado":["Revisar resultados de la campaña","Proponer nueva campaña de temporada","Renovación anual del convenio","Capacitar asesores en la promoción","Ampliar convenio a más sedes"],
+    "Negociación":["Enviar contrapropuesta","Revisar T&C con legal","Cerrar adenda de la campaña"],"Propuesta":["Presentar propuesta comercial","Enviar simulación de cuotas"],
     "Contactado":["Agendar reunión de presentación","Enviar brochure del programa"],"Prospecto":["Primer contacto con trade","Identificar decisor comercial"],"Perdido":[""]};
   const TIPOS={"Convenio firmado":["Reunión","Acuerdo","Seguimiento"],"Negociación":["Reunión","Propuesta","Seguimiento"],"Propuesta":["Propuesta","Llamada"],"Contactado":["Llamada","Reunión"],"Prospecto":["Llamada"],"Perdido":["Llamada"]};
   let intId=100;
@@ -1185,7 +1173,7 @@ function genDemo(){
   const signed=shuffle(gen.filter(x=>x.etapa==="Convenio firmado").map(x=>x.b)).slice(0,38); // 6 firmados quedan sin promoción
   const timing=shuffle([...Array(48).fill("run"),...Array(13).fill("sched"),...Array(27).fill("exp")]);
   const kinds=shuffle([...Array(62).fill("c"),...Array(26).fill("i")]);
-  const PROMOS=[c=>`${pick([6,12,18])} cuotas sin intereses en toda la tienda`,c=>`Cupón de s/${pick([50,80,100,150,200])} en compras desde s/${pick([299,499,799,999])}`,c=>`${pick([10,15,20,25])}% de descuento pagando con la tarjeta`,c=>"2x1 en productos seleccionados",c=>`Delivery gratis + ${pick([6,12])} cuotas sin intereses`];
+  const PROMOS=[c=>`${pick([10,15])}% de descuento en toda la tienda`,c=>`Cupón de s/${pick([50,80,100,150,200])} en compras desde s/${pick([299,499,799,999])}`,c=>`${pick([10,15,20,25])}% de descuento pagando con la tarjeta`,c=>"2x1 en productos seleccionados",c=>"Delivery gratis en compras con la tarjeta"];
   const INCS=[()=>`Por cada trx financiada, el asesor gana s/${pick([10,15,20,30])}`,()=>`Meta de ${pick([30,40,50,80])} trx/mes → bono de s/${pick([200,300,500])} al asesor`,()=>`${pick([3,5])} trx desde s/${pick([499,999])} → vale de s/${pick([50,100])}`,()=>`Doble puntos en compras financiadas sobre s/${pick([1000,1500,2000])}`];
   for(let k=0;k<88;k++){const b=signed[k%signed.length],t=timing[k];let ini,fin;
     if(t==="run"){ini=addD(-int(1,25));fin=addD(R()<.2?int(0,7):int(8,45));}
@@ -1484,13 +1472,13 @@ VIEWS.dashboard=()=>{
 };
 
 /* ---- COMERCIAL ---- */
-let comView="table", comFilter={cat:"all",sub:"",q:"",kam:"",estado:"",file:"",msi:"",promo:"",inc:""};
+let comView="table", comFilter={cat:"all",sub:"",q:"",kam:"",estado:"",file:"",promo:"",inc:""};
 /* Filtros de convenio: estado (vigencia) y archivo (subido / pendiente) */
 const CONV_ESTADOS=[["Vigente","Vigente"],["Por vencer","Por vencer (≤60 días)"],["Vencido","Vencido"],["alerta","Por vencer o vencido"],["Sin vigencia","Sin fecha de vigencia"],["Sin convenio","Sin convenio"]];
 const matchEstado=(ci,e)=>!e||(e==="alerta"?["Por vencer","Vencido"].includes(ci.estado):ci.estado===e);
 const matchFile=(ci,f)=>!f||(f==="subido"?ci.has&&ci.uploaded:ci.has&&!ci.uploaded);
-function setComFilter(k,v){comFilter[k]=v;const map={kam:"#cfKam",estado:"#cfEstado",file:"#cfFile",msi:"#cfMsi",promo:"#cfPromo",inc:"#cfInc"};if(map[k]&&$(map[k]))$(map[k]).value=v;renderComList();}
-function clearComFilters(){comFilter={cat:"all",sub:"",q:"",kam:"",estado:"",file:"",msi:"",promo:"",inc:""};go("comercial");}
+function setComFilter(k,v){comFilter[k]=v;const map={kam:"#cfKam",estado:"#cfEstado",file:"#cfFile",promo:"#cfPromo",inc:"#cfInc"};if(map[k]&&$(map[k]))$(map[k]).value=v;renderComList();}
+function clearComFilters(){comFilter={cat:"all",sub:"",q:"",kam:"",estado:"",file:"",promo:"",inc:""};go("comercial");}
 const h=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtDate=d=>{if(!d)return "—";const[y,m,dd]=d.split("-");return `${dd}/${m}/${y}`;};
 const catLabel=b=>b.cat==="Experiencias"&&b.sub?`Experiencias · ${b.sub}`:b.cat;
@@ -1506,12 +1494,7 @@ function convInfo(brand){
   return {has:true,estado,chip,uploaded,vig:main.vigencia,dl,main,list};
 }
 const convChip=ci=>`<span class="chip c-${ci.chip}"><span class="d"></span>${ci.estado}</span>`;
-/* Meses sin intereses (MSI): la marca se afilia; sus PDV quedan activos salvo los excluidos manualmente */
-const MSI_PLAZOS=[3,6,9,12,18,24];
-const pdvMsiOn=(p,b)=>!!(b&&b.msi)&&p.msi!==false;
-function brandMsi(b){const ps=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p));return {on:!!b.msi,total:ps.length,activos:ps.filter(p=>pdvMsiOn(p,b)).length};}
-const msiChip=b=>{if(!b.msi)return '<span class="faint" style="font-size:12px">No afiliada</span>';const m=brandMsi(b);
-  return `<span class="chip c-sky" title="Plazos: ${(b.msiPlazos||[]).join(", ")} meses">✓ MSI · ${m.activos}/${m.total} PDV</span>`;};
+
 /* Promociones vigentes que aplican a un PDV (sin PDV seleccionados = aplica a todos) */
 const pdvLabel=p=>`${p.via} ${p.dir}`;
 /* Estado de una promoción calculado con sus fechas */
@@ -1545,7 +1528,7 @@ VIEWS.comercial=()=>{
     ${seesAll()?`<div class="fgroup"><label class="f-label" for="cfKam">KAM</label><select class="input" id="cfKam" onchange="setComFilter('kam',this.value)"><option value="">Todos los KAM</option>${[...new Set(brands.map(b=>b.kam))].sort().map(k=>`<option value="${h(k)}" ${comFilter.kam===k?"selected":""}>${h(k)} (${brands.filter(b=>b.kam===k).length})</option>`).join("")}</select></div>`:""}
     <div class="fgroup"><label class="f-label" for="cfEstado">Estado del convenio</label><select class="input" id="cfEstado" onchange="setComFilter('estado',this.value)"><option value="">Todos</option>${CONV_ESTADOS.map(([v,l])=>`<option value="${v}" ${comFilter.estado===v?"selected":""}>${l} (${brands.filter(b=>matchEstado(convInfo(b.n),v)).length})</option>`).join("")}</select></div>
     <div class="fgroup"><label class="f-label" for="cfFile">Archivo del convenio</label><select class="input" id="cfFile" onchange="setComFilter('file',this.value)"><option value="">Todos</option><option value="subido" ${comFilter.file==="subido"?"selected":""}>✓ Subido (${brands.filter(b=>matchFile(convInfo(b.n),"subido")).length})</option><option value="pendiente" ${comFilter.file==="pendiente"?"selected":""}>✕ Pendiente (${pend})</option></select></div>
-    <div class="fgroup"><label class="f-label" for="cfMsi">Meses sin intereses</label><select class="input" id="cfMsi" onchange="setComFilter('msi',this.value)"><option value="">Todos</option><option value="si" ${comFilter.msi==="si"?"selected":""}>✓ Afiliada (${brands.filter(b=>b.msi).length})</option><option value="no" ${comFilter.msi==="no"?"selected":""}>No afiliada (${brands.filter(b=>!b.msi).length})</option></select></div>
+
     <div class="fgroup"><label class="f-label" for="cfPromo">Promoción activa</label><select class="input" id="cfPromo" onchange="setComFilter('promo',this.value)"><option value="">Todas</option><option value="con" ${comFilter.promo==="con"?"selected":""}>Con promoción (${brands.filter(b=>runningPromos(b.n)>0).length})</option><option value="sin" ${comFilter.promo==="sin"?"selected":""}>Sin promoción (${brands.filter(b=>!runningPromos(b.n)).length})</option></select></div>
     <div class="fgroup"><label class="f-label" for="cfInc">Incentivos</label><select class="input" id="cfInc" onchange="setComFilter('inc',this.value)"><option value="">Todos</option><option value="con" ${comFilter.inc==="con"?"selected":""}>Con incentivo vigente (${brands.filter(b=>runningIncs(b.n).length).length})</option><option value="sin" ${comFilter.inc==="sin"?"selected":""}>Sin incentivo (${brands.filter(b=>!runningIncs(b.n).length).length})</option></select></div>
     <button class="btn btn-ghost btn-sm" onclick="clearComFilters()">Limpiar filtros</button>
@@ -1557,7 +1540,7 @@ VIEWS.comercial=()=>{
 function setComView(v){comView=v;document.querySelectorAll('[role="tablist"] button').forEach((b,i)=>b.classList.toggle("on",(i===0)===(v==="cards")));renderComList();}
 function filteredCommerces(){const q=comFilter.q.trim().toLowerCase();
   return mine(COMMERCES).filter(b=>{const ci=convInfo(b.n);return (comFilter.cat==="all"||b.cat===comFilter.cat)&&(!comFilter.sub||b.sub===comFilter.sub)
-    &&(!comFilter.kam||b.kam===comFilter.kam)&&matchEstado(ci,comFilter.estado)&&matchFile(ci,comFilter.file)&&(!comFilter.msi||(comFilter.msi==="si")===!!b.msi)
+    &&(!comFilter.kam||b.kam===comFilter.kam)&&matchEstado(ci,comFilter.estado)&&matchFile(ci,comFilter.file)
     &&(!comFilter.promo||(comFilter.promo==="con")===(runningPromos(b.n)>0))
     &&(!comFilter.inc||(comFilter.inc==="con")===(runningIncs(b.n).length>0))
     &&(!q||[b.n,b.razonSocial,b.ruc,b.kam,b.cat,b.sub,brandCodes(b).join(" "),b.modalidad].join(" ").toLowerCase().includes(q));});}
@@ -1565,13 +1548,13 @@ function renderComList(){const el=$("#comList");if(!el)return;
   document.querySelectorAll("[data-mfilter]").forEach(x=>x.classList.toggle("on",x.dataset.mfilter===comFilter.cat));
   $("#subSeg").innerHTML=comFilter.cat==="Experiencias"?`<div class="seg" style="margin-bottom:12px">${["",...EXP_SUBS].map(s=>`<button class="${comFilter.sub===s?'on':''}" onclick="comFilter.sub='${s}';renderComList()">${s||"Todas las experiencias"}</button>`).join("")}</div>`:"";
   const list=filteredCommerces();const tot=mine(COMMERCES).length;
-  const act=[comFilter.cat!=="all",comFilter.sub,comFilter.kam,comFilter.estado,comFilter.file,comFilter.msi,comFilter.promo,comFilter.inc,comFilter.q.trim()].filter(Boolean).length;
+  const act=[comFilter.cat!=="all",comFilter.sub,comFilter.kam,comFilter.estado,comFilter.file,comFilter.promo,comFilter.inc,comFilter.q.trim()].filter(Boolean).length;
   $("#comCount").textContent=(list.length===tot?`${tot} comercios`:`${list.length} de ${tot} comercios`)+(act?` · ${act} filtro${act!==1?"s":""} activo${act!==1?"s":""}`:"");
   if(!list.length){el.innerHTML=emptyState("Sin resultados","Ningún comercio cumple los filtros. Usa «Limpiar filtros» para ver todos.");return;}
   el.innerHTML=comView==="cards"?`<div class="grid cols-3">${list.map(brandCard).join("")}</div>`:commerceTable(list);
 }
 function commerceTable(list){
-  return `<div class="card"><div class="tbl-wrap"><table class="table" style="min-width:1160px"><thead><tr><th>Comercio · Razón social</th><th>Categoría</th><th>KAM</th><th style="text-align:center">PDV</th><th>Modalidad</th><th>Meses sin intereses</th><th>Convenio · vigencia</th><th>Convenio subido</th><th style="text-align:right">Ficha</th></tr></thead>
+  return `<div class="card"><div class="tbl-wrap"><table class="table" style="min-width:1040px"><thead><tr><th>Comercio · Razón social</th><th>Categoría</th><th>KAM</th><th style="text-align:center">PDV</th><th>Modalidad</th><th>Convenio · vigencia</th><th>Convenio subido</th><th style="text-align:right">Ficha</th></tr></thead>
   <tbody>${list.map(b=>{const ci=convInfo(b.n);const pos=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)).length;const gaps=dataGaps([b]).length;
     return `<tr style="cursor:pointer" onclick="openCommerceDetail(${b.id})">
       <td style="min-width:260px"><div class="t-brand"><div class="t-logo">${h(initials(b.n))}</div><div style="min-width:0"><div><span class="t-name">${h(b.n)}</span> <span class="muted" style="font-size:12.5px">· ${h(b.razonSocial)||'<span class="faint">Sin razón social</span>'}</span></div><div class="t-cat tnum">${b.ruc?"RUC "+h(b.ruc):"Sin RUC"}${gaps?`<span class="ops-only" style="color:var(--amber-ink);font-weight:600"> · ⚠ ${plural(gaps,"dato incompleto","datos incompletos")}</span>`:""}</div></div></div></td>
@@ -1579,7 +1562,7 @@ function commerceTable(list){
       <td>${kamPill(b.kam)}</td>
       <td class="tnum" style="text-align:center;font-weight:600">${pos}</td>
       <td style="font-size:12.5px;white-space:nowrap">${h(b.modalidad.replace(" + ","+"))}</td>
-      <td>${msiChip(b)}</td>
+
       <td>${convChip(ci)}${ci.vig?`<div class="faint tnum" style="font-size:11px;margin-top:3px">hasta ${fmtDate(ci.vig)}${ci.dl>=0&&ci.dl<=60?`<br>vence en ${ci.dl} días`:""}</div>`:""}</td>
       <td>${uploadChip(ci)}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openCommerceDetail(${b.id})">Ver ficha</button> <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openCommerceModal(${b.id})">Editar</button></td>
@@ -1589,7 +1572,7 @@ function brandCard(b){const pos=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p))
   return `<div class="card pad kpi" style="cursor:pointer" onclick="openCommerceDetail(${b.id})">
     <div class="row between" style="align-items:flex-start"><div class="row" style="gap:12px;min-width:0"><div class="t-logo" style="width:44px;height:44px;font-size:15px">${h(initials(b.n))}</div><div style="min-width:0"><div style="font-weight:600;font-size:15px;color:var(--navy)">${h(b.n)}</div><div class="faint" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h(b.razonSocial)||"Sin razón social"}</div></div></div>
 </div>
-    <div style="margin-top:10px" class="row gap8"><span class="chip c-slate"><span class="d"></span>${h(catLabel(b))}</span>${b.msi?msiChip(b):""}</div>
+    <div style="margin-top:10px" class="row gap8"><span class="chip c-slate"><span class="d"></span>${h(catLabel(b))}</span></div>
     <div style="display:flex;gap:18px;margin-top:14px">
       <div><div class="dl">PDV</div><div class="tnum" style="font-weight:600;margin-top:3px">${pos}</div></div>
       <div><div class="dl">Modalidad</div><div style="font-weight:500;margin-top:3px;font-size:12px">${h(b.modalidad.replace(" + ","+"))}</div></div>
@@ -1598,7 +1581,7 @@ function brandCard(b){const pos=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p))
 }
 
 /* ---- PUNTOS DE VENTA: vista operativa de sedes (marcas y campañas se gestionan en Comercial) ---- */
-const PV_DEF={zona:"",q:"",kam:"",ejec:"",ciudad:"",distrito:"",ubic:"",cc:"",brand:"",cat:"",flag:"",promo:"",msi:"",estado:"act"};
+const PV_DEF={zona:"",q:"",kam:"",ejec:"",ciudad:"",distrito:"",ubic:"",cc:"",brand:"",cat:"",flag:"",promo:"",estado:"act"};
 /* PDV activo/inactivo: un PDV no se borra, se desactiva con fecha y motivo (historial y homologación con la app de campo) */
 const pdvActive=p=>p.activo!==false;
 const PDV_INACT_REASONS=["Cierre de la tienda","Traslado o cambio de dirección","Remodelación temporal","Fin de la relación con la sede","Otro"];
@@ -1618,7 +1601,7 @@ const ccName=p=>isCC(p)?p.dir.split(",")[0].trim():"";
 const codesOf=s=>String(s||"").split(/[,;]/).map(x=>x.trim()).filter(Boolean);
 /* PDV enriquecido con datos de su marca (KAM y categoría siempre desde la marca) */
 function pvRows(all){const ix=codeIndex();return PUNTOS.map(p=>{const b=COMMERCES.find(x=>x.id===p.brandId)||{};const ciudad=p.ciudad||ciudadDe(p.distrito);const codes=codesOf(p.codigos);
-  return {...p,activo:pdvActive(p),brand:b.n||p.brand,kam:b.kam||p.kam,cat:b.cat||p.cat,ciudad,zona:zonaDe(ciudad),cc:ccName(p),codes,dupCodes:codes.filter(c=>(ix.get(c)||[]).length>1),ci:convInfo(b.n||p.brand),promoList:pdvPromoList(p,b.n||p.brand),promos:pdvPromoList(p,b.n||p.brand).length,msiElig:!!b.msi,msiOn:pdvMsiOn(p,b)};}).filter(p=>all||seesAll()||p.kam===USER.kam);}
+  return {...p,activo:pdvActive(p),brand:b.n||p.brand,kam:b.kam||p.kam,cat:b.cat||p.cat,ciudad,zona:zonaDe(ciudad),cc:ccName(p),codes,dupCodes:codes.filter(c=>(ix.get(c)||[]).length>1),ci:convInfo(b.n||p.brand),promoList:pdvPromoList(p,b.n||p.brand),promos:pdvPromoList(p,b.n||p.brand).length};}).filter(p=>all||seesAll()||p.kam===USER.kam);}
 function pvMatch(p,f,skip){const q=f.q.trim().toLowerCase();
   return (skip==="zona"||!f.zona||p.zona===f.zona)&&(!f.kam||p.kam===f.kam)&&(!f.estado||(f.estado==="act"?p.activo:!p.activo))
     &&(!f.ejec||(f.ejec==="__none"?!p.ejecutivo:p.ejecutivo===f.ejec))
@@ -1627,7 +1610,7 @@ function pvMatch(p,f,skip){const q=f.q.trim().toLowerCase();
     &&(!f.brand||p.brand===f.brand)&&(!f.cat||p.cat===f.cat)
     &&(!f.flag||(f.flag==="nocode"?!p.codes.length:f.flag==="dup"?p.dupCodes.length>0:true))
     &&(!f.promo||(f.promo==="con"?p.promos>0:!p.promos))
-    &&(!f.msi||(f.msi==="on"?p.msiOn:f.msi==="off"?p.msiElig&&!p.msiOn:f.msi==="na"?!p.msiElig:!p.msiOn))
+
     &&(!q||[p.brand,p.via,p.dir,p.distrito,p.ciudad,p.codigos,p.kam,p.ejecutivo].join(" ").toLowerCase().includes(q));}
 const pvFiltered=skip=>pvRows().filter(p=>pvMatch(p,pvF,skip));
 const pctOf=(n,t)=>t?Math.round(n/t*100):0;
@@ -1657,7 +1640,7 @@ VIEWS.puntos=()=>{const all=pvRows();
       ${sel("pvPromo","promo","Promo",[["con","Con promoción activa"],["sin","Sin promoción"]])}
       ${sel("pvFlag","flag","Código POS",[["nocode","Sin código de comercio"],["dup","Código repetido en otro PDV"]])}
       ${sel("pvEstado","estado","Estado",[["act","Activos"],["inact","Inactivos"]])}
-      ${sel("pvMsi","msi","MSI",[["on","MSI activo"],["off","Excluido manualmente"],["na","Marca no afiliada"],["nooff","Sin MSI (todos)"]])}
+
       <label class="crm-fw" style="margin-left:auto;background:var(--bg)"><span>Agrupar</span><select id="pvGroupSel" onchange="pvGroup=this.value;pvCollapsed.clear();renderPv()">${[["brand","Marca"],["distrito","Distrito"],["cc","Centro comercial"],["ejecutivo","Capacitador"],["ciudad","Provincia"],["","Sin agrupar"]].map(([v,l])=>`<option value="${v}" ${pvGroup===v?"selected":""}>${l}</option>`).join("")}</select></label>
     </div>
     <div id="pvTable"></div>
@@ -1672,15 +1655,14 @@ function renderPv(){if(!$("#pvTable"))return;
   const cityList=[...new Set([...CIUDADES_ACTIVAS(),...base.map(p=>p.ciudad)])].filter(Boolean),cityN=c=>rows.filter(p=>p.ciudad===c).length,CITY_TONE=["#2B80D4","#00A68F","#7A5BD0","#E08A1E"];
   const dists=new Set(rows.map(p=>p.distrito)).size,ciudades=new Set(rows.map(p=>p.ciudad)).size,ccN=new Set(rows.filter(isCC).map(p=>norm(p.cc))).size;
   const noCode=rows.filter(p=>!p.codes.length).length,dupN=rows.filter(p=>p.dupCodes.length).length,noEj=rows.filter(p=>!p.ejecutivo).length,brands=new Set(rows.map(p=>p.brand)).size;
-  const promoN=rows.filter(p=>p.promos>0).length,msiN=rows.filter(p=>p.msiOn).length,bothN=rows.filter(p=>p.promos>0&&p.msiOn).length,bothOn=pvF.promo==="con"&&pvF.msi==="on",msiEx=rows.filter(p=>p.msiElig&&!p.msiOn).length;
+  const promoN=rows.filter(p=>p.promos>0).length;
   // indicadores (clic = filtrar)
   const st=(l,v,sub,on,act,tone)=>`<button class="crm-stat ${on?"on":""}" onclick="${act}">${tone?`<i style="background:${tone}"></i>`:""}<div class="dl">${l}</div><div class="crm-stat-v">${v}</div><div class="faint" style="font-size:11px">${sub}</div></button>`;
   $("#pvStats").innerHTML=
      st("Puntos de venta",T,`${plural(brands,"marca","marcas")} · ${plural(dists,"distrito","distritos")}`,Object.keys(PV_DEF).every(k=>!pvF[k]),"pvF={...PV_DEF};go('puntos')","#0D1B4B")
     +cityList.slice(0,3).map((c,i)=>st(c,cityN(c),`${pctOf(cityN(c),T)}% del total`,pvF.zona===c,`setPvF('zona',pvF.zona==='${esc(c)}'?'':'${esc(c)}')`,CITY_TONE[i%4])).join("")
-    +st("Con promoción activa",promoN,`${pctOf(promoN,T)}% · campaña o incentivo vigente`,pvF.promo==="con"&&!bothOn,"togglePvF('promo','con')","#00A68F")
-    +st("Con meses sin intereses",msiN,`${pctOf(msiN,T)}%${msiEx?` · ${msiEx} excluidos`:""}`,pvF.msi==="on"&&!bothOn,"togglePvF('msi','on')","#2B80D4")
-    +st("Con ambos programas",bothN,`${pctOf(bothN,T)}% · promoción + MSI activos`,bothOn,"togglePvBoth()","#0D1B4B");
+    +st("Con promoción activa",promoN,`${pctOf(promoN,T)}% · campaña o incentivo vigente`,pvF.promo==="con","togglePvF('promo','con')","#00A68F")
+    +st("Sin promoción",T-promoN,`${pctOf(T-promoN,T)}% · oportunidad de activación`,pvF.promo==="sin","togglePvF('promo','sin')","#E08A1E");
   // gráficos (clic en una barra = filtrar)
   const cbars=(data,key,color,unitS,unitP,max=7)=>{const top=data.slice(0,max),mx=Math.max(1,...top.map(d=>d[1]));
     return top.map(([l,v,val])=>`<button class="pv-bar ${pvF[key]===(val??l)?"on":""}" onclick="togglePvF('${key}','${esc(val??l)}')" ${tipAttr(l,`${plural(v,unitS,unitP)} · ${pctOf(v,T)}% del total`)}><span class="pv-bar-l"><span>${h(l)}</span><b class="tnum">${v}</b></span><span class="pv-bar-t"><i style="width:${v/mx*100}%;background:${typeof color==="function"?color(l):color}"></i></span></button>`).join("")
@@ -1705,8 +1687,8 @@ function renderPv(){if(!$("#pvTable"))return;
   // tabla
   rows.sort((a,b)=>a.brand.localeCompare(b.brand)||a.ciudad.localeCompare(b.ciudad)||a.distrito.localeCompare(b.distrito)||a.dir.localeCompare(b.dir));
   const showBrand=pvGroup!=="brand"; // agrupado por marca: la marca ya está en el encabezado del grupo
-  const cols=(seesAll()?10:9)-(showBrand?0:1);
-  const head=`<thead><tr><th style="width:34px"></th>${showBrand?"<th>Marca</th>":""}<th>Dirección</th><th>Distrito · ciudad</th><th>Códigos de comercio</th>${seesAll()?"<th>KAM</th>":""}<th>Capacitador</th><th>Promoción</th><th>Meses sin intereses</th><th></th></tr></thead>`;
+  const cols=(seesAll()?9:8)-(showBrand?0:1);
+  const head=`<thead><tr><th style="width:34px"></th>${showBrand?"<th>Marca</th>":""}<th>Dirección</th><th>Distrito · ciudad</th><th>Códigos de comercio</th>${seesAll()?"<th>KAM</th>":""}<th>Capacitador</th><th>Promoción</th><th></th></tr></thead>`;
   const row=p=>{const open=pvEdit===p.id;
     return `<tr class="${open?"pv-open":""} ${p.activo?"":"pv-inact"}" onclick="openPvEdit(${p.id})">
       <td><span class="pv-chev ${open?"on":""}">›</span></td>
@@ -1717,24 +1699,21 @@ function renderPv(){if(!$("#pvTable"))return;
       ${seesAll()?`<td>${kamPill(p.kam)}</td>`:""}
       <td>${p.ejecutivo?`<span style="font-size:12.5px">${h(p.ejecutivo)}</span>`:'<span class="chip c-amber">Sin asignar</span>'}</td>
       <td>${p.promos?`<span class="chip c-emerald" ${tipAttr("Promociones vigentes",p.promoList.map(c=>c.nombre||c.inc).join(" · "))}><span class="d"></span>${plural(p.promos,"activa","activas")}</span>`:'<span class="faint">—</span>'}</td>
-      <td onclick="event.stopPropagation()">${p.msiElig?`<button class="switch ${p.msiOn?"on":""}" role="switch" aria-checked="${p.msiOn}" aria-label="MSI en ${h(p.dir)}" onclick="togglePdvMsi(${p.id})"><i></i></button><span class="msi-lbl ${p.msiOn?"":"down"}">${p.msiOn?"Activo":"Excluido"}</span>`:'<span class="faint" style="font-size:11.5px">Marca no afiliada</span>'}</td>
+
       <td style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openPvEdit(${p.id})">${open?"Cerrar":"Editar"}</button></td></tr>
       ${open?`<tr class="pv-edit-row"><td colspan="${cols}">${pvEditor()}</td></tr>`:""}`;};
   let body="";
   if(pvGroup){const keyOf=p=>pvGroup==="cc"?(p.cc||"Calle / avenida"):pvGroup==="ejecutivo"?(p.ejecutivo||"Sin asignar"):p[pvGroup];
     const groups=[...rows.reduce((m,p)=>{const k=keyOf(p);(m.get(k)||m.set(k,[]).get(k)).push(p);return m},new Map())].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
-    body=groups.map(([k,ps])=>{const col=pvCollapsed.has(k);const sub=pvGroup==="brand"?`${h(ps[0].cat)} · ${ps[0].msiElig?`MSI ${ps.filter(p=>p.msiOn).length}/${ps.length} · `:"sin MSI · "}${ps.filter(p=>p.promos>0).length} con promo · ${plural(new Set(ps.map(p=>p.distrito)).size,"distrito","distritos")} · ${ps.reduce((a,p)=>a+p.codes.length,0)} códigos`:`${plural(new Set(ps.map(p=>p.brand)).size,"marca","marcas")}`;
+    body=groups.map(([k,ps])=>{const col=pvCollapsed.has(k);const sub=pvGroup==="brand"?`${h(ps[0].cat)} · ${ps.filter(p=>p.promos>0).length} con promo · ${plural(new Set(ps.map(p=>p.distrito)).size,"distrito","distritos")} · ${ps.reduce((a,p)=>a+p.codes.length,0)} códigos`:`${plural(new Set(ps.map(p=>p.brand)).size,"marca","marcas")}`;
       return `<tbody class="pv-group"><tr class="pv-ghead" onclick="togglePvGroup('${esc(k)}')"><td><span class="pv-chev ${col?"":"on"}">›</span></td><td colspan="${cols-1}"><b>${h(k)}</b> <span class="chip c-slate" style="margin-left:6px">${plural(ps.length,"PDV","PDV")}</span> <span class="faint" style="font-size:11.5px;margin-left:6px">${sub}</span></td></tr></tbody>
         ${col?"":`<tbody>${ps.map(row).join("")}</tbody>`}`;}).join("");}
   else body=`<tbody>${rows.slice(0,pvLimit).map(row).join("")}</tbody>`;
   $("#pvTable").innerHTML=T?`<div class="tbl-wrap"><table class="table pv-table">${head}${body}
-    <tfoot><tr><td colspan="${cols}" style="font-size:12px"><b>${plural(T,"punto de venta","puntos de venta")}</b><span class="faint"> · ${cityList.filter(cityN).map(c=>`${cityN(c)} en ${h(c)}`).join(" · ")} ·${promoN} con promoción · ${msiN} con MSI · ${bothN} con ambos · ${cc} en C.C.${noCode?` · ${noCode} sin código`:""}${dupN?` · ${dupN} con código repetido`:""}${noEj?` · ${noEj} sin capacitador`:""}</span>
+    <tfoot><tr><td colspan="${cols}" style="font-size:12px"><b>${plural(T,"punto de venta","puntos de venta")}</b><span class="faint"> · ${cityList.filter(cityN).map(c=>`${cityN(c)} en ${h(c)}`).join(" · ")} ·${promoN} con promoción · ${cc} en C.C.${noCode?` · ${noCode} sin código`:""}${dupN?` · ${dupN} con código repetido`:""}${noEj?` · ${noEj} sin capacitador`:""}</span>
       ${!pvGroup&&T>pvLimit?` <button class="btn btn-ghost btn-sm" style="margin-left:10px" onclick="pvLimit+=200;renderPv()">Mostrar ${Math.min(200,T-pvLimit)} más</button>`:""}</td></tr></tfoot></table></div>`
     :`<div style="padding:44px;text-align:center"><div style="font-weight:600">Sin puntos de venta para estos filtros</div><div class="faint" style="margin-top:4px">Usa «Limpiar filtros» o registra PDV desde Comercial.</div></div>`;}
-/* Cruce: PDV con promoción activa y MSI activo a la vez */
-function togglePvBoth(){const on=pvF.promo==="con"&&pvF.msi==="on";pvF.msi=on?"":"on";const m=$("#pvMsi");if(m){m.value=pvF.msi;m.parentElement.classList.toggle("active",!on);}setPvF("promo",on?"":"con");}
-function togglePdvMsi(id){const p=PUNTOS.find(x=>x.id===id);if(!p)return;p.msi=p.msi===false;
-  toast(p.msi?`MSI activado en ${pdvLabel(p)}`:`${pdvLabel(p)} excluido de meses sin intereses`);renderPv();}
+
 function togglePvGroup(k){pvCollapsed.has(k)?pvCollapsed.delete(k):pvCollapsed.add(k);renderPv();}
 
 /* --- edición en línea del PDV (los cambios se reflejan en Comercial → Editar comercio) --- */
@@ -1781,11 +1760,11 @@ function savePvEdit(){const p=PUNTOS.find(x=>x.id===pvEdit);if(!p)return;const d
   pvEdit=null;pvDraft=null;toast(dup.length?`Guardado · aviso: ${dup.join(", ")} también figura en otro PDV (posible rotación de POS)`:"Punto de venta actualizado · también en Comercial");renderPv();}
 function exportPuntos(){const rows=pvFiltered();if(!rows.length)return toast("No hay puntos de venta en esta vista");
   // Una fila por punto de venta con toda su información: marca, ubicación, códigos, programas, beneficios, incentivos y convenio
-  downloadSheet("puntos_de_venta.xlsx",["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Capacitador","Provincia","Distrito","Ubicación","Centro comercial","Vía","Dirección","Link de Google Maps","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","MSI de la marca","MSI en el PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
+  downloadSheet("puntos_de_venta.xlsx",["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Capacitador","Provincia","Distrito","Ubicación","Centro comercial","Vía","Dirección","Link de Google Maps","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
     rows.map(p=>{const b=COMMERCES.find(x=>x.id===p.brandId)||{},camps=p.promoList.filter(c=>CAMPAIGNS.includes(c)),incs=p.promoList.filter(c=>INCENTIVOS.includes(c));
       return [p.brand,b.razonSocial||"",b.ruc||"",p.cat,b.sub||"",b.modalidad||"",p.kam,p.ejecutivo||"",p.ciudad,p.distrito,isCC(p)?"Centro comercial":"Calle / avenida",p.cc,p.via,p.dir,safeUrl(p.maps),
         p.codes.join(", "),p.codes.filter(c=>codeType(c)==="Niubiz").join(", "),p.codes.filter(c=>codeType(c)==="Mastercard").join(", "),p.dupCodes.join(", "),
-        b.msi?`MSI · ${(b.msiPlazos||[]).join(", ")} meses`:"No afiliada",p.msiOn?"Activo":p.msiElig?"Excluido":"",
+
         camps.length,camps.map(c=>c.nombre||c.promo).join(" | "),incs.length,incs.map(c=>c.inc).join(" | "),
         p.ci.estado,p.ci.vig||"",p.ci.has?(p.ci.uploaded?"Sí":"Pendiente"):"",p.activo?"Activo":"Inactivo",p.inactivoDesde||"",p.inactivoMotivo||""];}),
     {sheet:"Puntos de venta",freezeCols:1,wrap:[15,22,24],links:[14]});}
@@ -2195,7 +2174,7 @@ function openComExport(){exportMenu("Exportar comercios","",[
   ["exportConvenios()","XLS","Excel · Convenios","Convenio, comercio, contacto y vigencia."],
   ["downloadConveniosZip()","ZIP","PDF · Convenios y adendas (ZIP)","Los PDF subidos de estos comercios, en un solo archivo."]]);}
 function openPvExport(){exportMenu("Exportar puntos de venta","Se exporta lo que ves en pantalla, con los filtros aplicados.",[
-  ["exportPuntos()","XLS","Excel · Puntos de venta (vista actual)","Una fila por PDV: dirección, distrito, códigos POS, capacitador, promociones y MSI."]]);}
+  ["exportPuntos()","XLS","Excel · Puntos de venta (vista actual)","Una fila por PDV: dirección, distrito, códigos POS, capacitador y promociones."]]);}
 function openPromoExport(){exportMenu("Exportar promociones","",[
   ["exportPromociones()","XLS","Excel · Promociones (todas)","Campañas e incentivos juntos: material, vigencia y puntos de venta."],
   ["exportCampanas()","XLS","Excel · Solo campañas","Nombre, promoción, incentivo, material y vigencia."],
@@ -2555,7 +2534,7 @@ function timelineItem(e){const col=({"Visita":"violet","Reunión":"violet","Acue
 /* ---- BIBLIOTECA ---- */
 let bibTab="convenios";
 VIEWS.biblioteca=()=>{
-  const conv=mine(CONVENIOS.map(c=>({...c,kam:(COMMERCES.find(b=>b.n===c.brand)||{}).kam})));
+  const conv=convOrdenados();
   const bank=mine(BANK.map(c=>({...c,kam:(COMMERCES.find(b=>b.n===c.brand)||{}).kam})));
   const tcol={Logo:"#0D1B4B",Foto:"#00796A","Gráfica":"#1C5CAB"};
   const convBrands=[...new Set(conv.map(c=>c.brand))].sort();
@@ -2568,8 +2547,8 @@ VIEWS.biblioteca=()=>{
       <select class="input" id="convBrand" onchange="filterConvenios()"><option value="">Todas las marcas</option>${convBrands.map(b=>`<option>${b}</option>`).join("")}</select>
       <span class="chip c-slate"><span class="d"></span>${conv.length} convenios</span>
     </div>
-    <div class="card"><div class="tbl-wrap"><table class="table" style="min-width:620px"><thead><tr><th>Convenio</th><th>Marca</th><th>Contacto</th><th>Vigencia</th><th>Archivo</th><th></th></tr></thead>
-    <tbody id="convRows">${conv.length?conv.map(c=>`<tr data-brand="${esc(c.brand)}"><td><div class="t-brand"><div class="t-logo" style="width:30px;height:30px;font-size:9px;background:var(--navy)">${c.type}</div><span class="t-name">${h(c.name)}</span></div></td><td>${h(c.brand)}</td><td class="muted">${c.contact||"—"}</td><td class="tnum" style="font-size:12.5px">${fmtDate(c.vigencia)}</td><td>${fileChip(c)}</td><td style="text-align:right">${c.file?`<button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${c.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Descargar</button>`:isClient()?`<span class="faint" style="font-size:12px">Sin archivo aún</span>`:`<label class="btn btn-primary btn-sm" style="cursor:pointer" title="Este convenio se registró sin el PDF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${c.id},this)"/></label>`}</td></tr>`).join(""):emptyRow(6,"Sin convenios. Se depositan al registrar un comercio en Comercial o al adjuntarlos desde un contacto en CRM.")}</tbody></table></div></div>`
+    <div class="card"><div class="tbl-wrap"><table class="table" style="min-width:680px"><thead><tr><th style="width:48px;text-align:center">N°</th><th>Marca</th><th>Convenio</th><th>Contacto</th><th>Vigencia</th><th>Archivo</th><th></th></tr></thead>
+    <tbody id="convRows">${conv.length?conv.map((c,i)=>`<tr data-brand="${esc(c.brand)}"><td class="tnum conv-n" style="text-align:center;font-weight:700;color:var(--faint)">${i+1}</td><td><span class="t-name">${h(c.brand)}</span></td><td><div class="t-brand"><div class="t-logo" style="width:30px;height:30px;font-size:9px;background:var(--navy)">${c.type}</div><span>${h(c.name)}</span></div></td><td class="muted">${c.contact||"—"}</td><td class="tnum" style="font-size:12.5px">${fmtDate(c.vigencia)}</td><td>${fileChip(c)}</td><td style="text-align:right">${c.file?`<button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${c.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Descargar</button>`:isClient()?`<span class="faint" style="font-size:12px">Sin archivo aún</span>`:`<label class="btn btn-primary btn-sm" style="cursor:pointer" title="Este convenio se registró sin el PDF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${c.id},this)"/></label>`}</td></tr>`).join(""):emptyRow(7,"Sin convenios. Se depositan al registrar un comercio en Comercial o al adjuntarlos desde un contacto en CRM.")}</tbody></table></div></div>`
   :`<div class="filterbar" style="margin-top:0">
       <input class="input" id="bkSearch" placeholder="Buscar archivo…" oninput="filterBank()" style="min-width:220px"/>
       <select class="input" id="bkBrand" onchange="filterBank()"><option value="">Todas las marcas</option>${[...new Set(bank.map(a=>a.brand))].sort().map(b=>`<option>${h(b)}</option>`).join("")}</select>
@@ -2583,23 +2562,24 @@ VIEWS.biblioteca=()=>{
         ${a.file&&USE_FB&&!a.fileSrv?`<div style="margin-top:6px">${fileChip(a)}</div>`:!a.file?'<div style="margin-top:6px"><span class="chip c-rose">✕ Sin archivo</span></div>':""}
         <div class="a-act"><button class="linkbtn" onclick="openBankModal(${a.id})">Editar</button><button class="linkbtn danger" onclick="deleteBank(${a.id})">Eliminar</button></div></div></div>`).join(""):emptyState("Banco vacío","Sube logos y fotos por marca")}</div>`}`;
 };
-function filterConvenios(){const q=($("#convSearch").value||"").toLowerCase();const b=$("#convBrand").value;
-  document.querySelectorAll("#convRows tr").forEach(r=>{const ok=(!b||r.dataset.brand===b)&&(!q||r.textContent.toLowerCase().includes(q));r.style.display=ok?"":"none"});}
+/* Convenios de la Biblioteca: en orden alfabético por marca y luego por nombre del convenio (foliados 1, 2, 3…) */
+const convOrdenados=()=>mine(CONVENIOS.map(c=>({...c,kam:(COMMERCES.find(b=>b.n===c.brand)||{}).kam})))
+  .sort((a,b)=>String(a.brand||"").localeCompare(String(b.brand||""),"es",{sensitivity:"base"})||String(a.name||"").localeCompare(String(b.name||""),"es",{sensitivity:"base"}));
+function filterConvenios(){const q=($("#convSearch").value||"").toLowerCase();const b=$("#convBrand").value;let n=0;
+  document.querySelectorAll("#convRows tr").forEach(r=>{const ok=(!b||r.dataset.brand===b)&&(!q||r.textContent.toLowerCase().includes(q));r.style.display=ok?"":"none";
+    const c=r.querySelector(".conv-n");if(c&&ok)c.textContent=++n;});} // al filtrar, el folio se renumera desde 1
 
-/* ---- Cobertura de programas en PDV (promociones activas y meses sin intereses) · dato clave para el cliente ---- */
-function pdvCoverage(rows){rows=rows.filter(p=>p.activo!==false);const T=rows.length,promo=rows.filter(p=>p.promos>0).length,msi=rows.filter(p=>p.msiOn).length;
-  return {T,promo,msi,both:rows.filter(p=>p.promos>0&&p.msiOn).length,none:rows.filter(p=>!p.promos&&!p.msiOn).length,
-    excl:rows.filter(p=>p.msiElig&&!p.msiOn).length,elig:rows.filter(p=>p.msiElig).length};}
+/* ---- Cobertura de promociones en PDV · dato clave para el cliente ---- */
+function pdvCoverage(rows){rows=rows.filter(p=>p.activo!==false);const T=rows.length,promo=rows.filter(p=>p.promos>0).length;
+  return {T,promo,none:T-promo};}
 function pdvCoverageCard(rows,note){const C=pdvCoverage(rows);
   const cell=(l,v,sub,color,filter)=>`<button class="cov-cell" onclick="pvF={...PV_DEF,${filter}};go('puntos')" ${tipAttr(l,`${plural(v,"PDV","PDV")} · ${pctOf(v,C.T)}% de ${C.T}`)}>
     <div class="dl">${l}</div><div class="row between" style="align-items:baseline;margin-top:6px"><span class="crm-stat-v" style="margin:0">${v}</span><span class="tnum" style="font-weight:600;color:var(--body)">${pctOf(v,C.T)}%</span></div>
     <div class="cov-bar"><i style="width:${pctOf(v,C.T)}%;background:${color}"></i></div><div class="faint" style="font-size:11px;margin-top:6px">${sub}</div></button>`;
-  return `<div class="card pad section-gap"><div class="row between" style="margin-bottom:14px;flex-wrap:wrap;gap:6px"><div><div class="eyebrow" style="margin-bottom:4px">Dato clave para el cliente</div><div class="h-title">Cobertura de programas en puntos de venta</div></div><span class="faint" style="font-size:11.5px">${note||`${plural(C.T,"PDV registrado","PDV registrados")} · clic para ver el detalle`}</span></div>
+  return `<div class="card pad section-gap"><div class="row between" style="margin-bottom:14px;flex-wrap:wrap;gap:6px"><div><div class="eyebrow" style="margin-bottom:4px">Dato clave para el cliente</div><div class="h-title">Cobertura de promociones en puntos de venta</div></div><span class="faint" style="font-size:11.5px">${note||`${plural(C.T,"PDV registrado","PDV registrados")} · clic para ver el detalle`}</span></div>
     <div class="cov-grid">
       ${cell("Con promoción activa",C.promo,"campaña o incentivo vigente hoy","#00A68F","promo:'con'")}
-      ${cell("Con meses sin intereses",C.msi,C.excl?`${C.excl} excluidos manualmente de ${C.elig} afiliados`:`de ${plural(C.elig,"PDV afiliado","PDV afiliados")}`,"#2B80D4","msi:'on'")}
-      ${cell("Con ambos programas",C.both,"promoción + MSI","#0D1B4B","promo:'con',msi:'on'")}
-      ${cell("Sin ningún programa",C.none,"oportunidad de activación","#E08A1E","promo:'sin',msi:'nooff'")}
+      ${cell("Sin promoción",C.none,"oportunidad de activación","#E08A1E","promo:'sin'")}
     </div></div>`;}
 
 /* ---- EJECUTIVO: indicadores de alianzas (cantidades, sin montos) ---- */
@@ -2615,7 +2595,7 @@ VIEWS.ejecutivo=()=>{
   const byKam=kamList.map(k=>{const bs=brands.filter(b=>b.kam===k),rs=afil.filter(r=>r.kam===k),ps=pv.filter(p=>p.kam===k&&p.activo),st=allianceStats(rs);
     return {k,marcas:bs.length,...st,promos:bs.reduce((a,b)=>a+runningPromos(b.n),0),wonNoPromo:bs.filter(b=>!runningPromos(b.n)).length,
       renov:all.filter(r=>r.kam===k&&r.tipo==="renov"&&r.open).length,estac:all.filter(r=>r.kam===k&&r.tipo==="estac"&&r.open).length,
-      pdv:ps.length,pdvPromo:ps.filter(p=>p.promos>0).length,pdvMsi:ps.filter(p=>p.msiOn).length};}).sort((a,b)=>b.marcas-a.marcas||b.won-a.won);
+      pdv:ps.length,pdvPromo:ps.filter(p=>p.promos>0).length};}).sort((a,b)=>b.marcas-a.marcas||b.won-a.won);
   const ico={brand:'<path d="M3 9l1.5-5h15L21 9M4 9h16v11H4z"/>',ok:'<path d="M9 12l2 2 4-4"/><path d="M9 3h6l4 4v14H5V3z"/>',nego:'<path d="M8 12h8M8 8h8M8 16h5"/><rect x="3" y="4" width="18" height="16" rx="2"/>',promo:'<path d="M3 11l16-6v14L3 13z"/><path d="M7 12v5a2 2 0 002 2"/>',lost:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',pdv:'<path d="M12 21s-6-5.3-6-10a6 6 0 0112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>'};
   const pc=(n,t)=>`${n}<span class="faint" style="font-weight:400"> · ${pctOf(n,t)}%</span>`;
   const sum=k=>byKam.reduce((a,r)=>a+r[k],0);
@@ -2627,12 +2607,12 @@ VIEWS.ejecutivo=()=>{
     ${kpiCard("Negociaciones en curso",S.nego,"contactado · propuesta · negociación","up","sky",ico.nego)}
     ${kpiCard("Promociones activas",promosAll.length,`en ${plural(brands.length-sinPromo,"marca","marcas")}`,"up","amber",ico.promo)}
     ${kpiCard("Perdidos",S.lost,`${S.won+S.lost?100-S.conv:0}% de los cierres`,"down","rose",ico.lost)}
-    ${kpiCard("Puntos de venta",C.T,`${C.promo} con promo · ${C.msi} con MSI`,"up","violet",ico.pdv)}
+    ${kpiCard("Puntos de venta",C.T,`${C.promo} con promoción activa`,"up","violet",ico.pdv)}
   </div>
   ${sinPromo||overdue||C.none||due?`<div class="card pad section-gap" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 18px"><span class="dl" style="margin-right:6px">Atención</span>
     ${due?`<button class="chip c-rose" onclick="setCrmTipo('renov')"><span class="d"></span>${plural(due,"convenio","convenios")} por vencer sin renovación →</button>`:""}
     ${sinPromo?`<button class="chip c-amber" onclick="comFilter={...comFilter,promo:'sin'};go('comercial')"><span class="d"></span>${plural(sinPromo,"marca afiliada","marcas afiliadas")} sin promoción activa →</button>`:""}
-    ${C.none?`<button class="chip c-amber" onclick="pvF={...PV_DEF,promo:'sin',msi:'nooff'};go('puntos')"><span class="d"></span>${plural(C.none,"PDV","PDV")} sin promoción ni MSI →</button>`:""}
+    ${C.none?`<button class="chip c-amber" onclick="pvF={...PV_DEF,promo:'sin'};go('puntos')"><span class="d"></span>${plural(C.none,"PDV","PDV")} sin promoción →</button>`:""}
     ${overdue?`<button class="chip c-rose" onclick="crmF={...CRM_DEF,tipo:'all',view:'overdue'};go('crm')"><span class="d"></span>${plural(overdue,"acción vencida","acciones vencidas")} en el CRM →</button>`:""}
     ${stale?`<button class="chip c-slate" onclick="crmF={...CRM_DEF,tipo:'all',view:'stale'};go('crm')"><span class="d"></span>${plural(stale,"gestión","gestiones")} sin acciones +${STALE_DAYS}d →</button>`:""}</div>`:""}
   ${pdvCoverageCard(pv)}
@@ -2647,11 +2627,11 @@ VIEWS.ejecutivo=()=>{
     return `<div class="card pad section-gap"><div class="row between" style="margin-bottom:12px"><div><div class="h-title">Motivos de pérdida</div><div class="faint" style="font-size:11.5px">Afiliaciones perdidas, renovaciones no logradas y campañas descartadas</div></div><span class="faint" style="font-size:11.5px">${plural(lost.length,"cierre","cierres")}</span></div>
       ${rs.length?hbars(rs,"#D94F4F",["gestión","gestiones"]):'<span class="faint">Sin cierres negativos</span>'}</div>`;})()}
   <div class="card pad section-gap"><div class="row between" style="margin-bottom:6px"><div class="h-title">Desempeño por KAM</div><span class="faint" style="font-size:11.5px">tasa de firma = convenios firmados / afiliaciones cerradas</span></div>
-    <div class="tbl-wrap"><table class="table" style="min-width:1080px"><thead><tr><th>KAM</th><th style="text-align:center">Marcas afiliadas</th><th style="text-align:center">Afiliaciones en curso</th><th style="text-align:center">Firmados</th><th style="text-align:center">Perdidos</th><th style="text-align:center">Renovaciones abiertas</th><th style="text-align:center">Estacionales abiertas</th><th style="text-align:center">Promos activas</th><th style="text-align:center">Sin promo</th><th style="text-align:center">PDV</th><th style="text-align:center">PDV con promo</th><th style="text-align:center">PDV con MSI</th><th>Tasa de firma</th></tr></thead>
+    <div class="tbl-wrap"><table class="table" style="min-width:1000px"><thead><tr><th>KAM</th><th style="text-align:center">Marcas afiliadas</th><th style="text-align:center">Afiliaciones en curso</th><th style="text-align:center">Firmados</th><th style="text-align:center">Perdidos</th><th style="text-align:center">Renovaciones abiertas</th><th style="text-align:center">Estacionales abiertas</th><th style="text-align:center">Promos activas</th><th style="text-align:center">Sin promo</th><th style="text-align:center">PDV</th><th style="text-align:center">PDV con promo</th><th>Tasa de firma</th></tr></thead>
     <tbody>${byKam.map(k=>`<tr><td>${kamPill(k.k)}</td><td class="tnum" style="text-align:center;font-weight:700">${k.marcas}</td><td class="tnum" style="text-align:center">${k.open}</td><td class="tnum" style="text-align:center">${k.won}</td><td class="tnum" style="text-align:center">${k.lost}</td><td class="tnum" style="text-align:center">${k.renov}</td><td class="tnum" style="text-align:center">${k.estac}</td><td class="tnum" style="text-align:center">${k.promos}</td><td class="tnum" style="text-align:center">${k.wonNoPromo?`<span class="chip c-amber">${k.wonNoPromo}</span>`:"0"}</td>
-      <td class="tnum" style="text-align:center">${k.pdv}</td><td class="tnum" style="text-align:center">${pc(k.pdvPromo,k.pdv)}</td><td class="tnum" style="text-align:center">${pc(k.pdvMsi,k.pdv)}</td>
-      <td><div class="row gap8"><div class="lb-bar" style="max-width:70px"><i style="width:${k.conv}%;background:var(--teal)"></i></div><b class="tnum" style="font-size:12px">${k.conv}%</b></div></td></tr>`).join("")||emptyRow(13,"Sin datos")}</tbody>
-    <tfoot><tr><td style="font-weight:700">Total</td>${["marcas","open","won","lost","renov","estac","promos","wonNoPromo"].map(k=>`<td class="tnum" style="text-align:center;font-weight:700">${sum(k)}</td>`).join("")}<td class="tnum" style="text-align:center;font-weight:700">${C.T}</td><td class="tnum" style="text-align:center;font-weight:700">${pc(C.promo,C.T)}</td><td class="tnum" style="text-align:center;font-weight:700">${pc(C.msi,C.T)}</td><td class="tnum" style="font-weight:700">${S.conv}%</td></tr></tfoot></table></div></div>`;
+      <td class="tnum" style="text-align:center">${k.pdv}</td><td class="tnum" style="text-align:center">${pc(k.pdvPromo,k.pdv)}</td>
+      <td><div class="row gap8"><div class="lb-bar" style="max-width:70px"><i style="width:${k.conv}%;background:var(--teal)"></i></div><b class="tnum" style="font-size:12px">${k.conv}%</b></div></td></tr>`).join("")||emptyRow(12,"Sin datos")}</tbody>
+    <tfoot><tr><td style="font-weight:700">Total</td>${["marcas","open","won","lost","renov","estac","promos","wonNoPromo"].map(k=>`<td class="tnum" style="text-align:center;font-weight:700">${sum(k)}</td>`).join("")}<td class="tnum" style="text-align:center;font-weight:700">${C.T}</td><td class="tnum" style="text-align:center;font-weight:700">${pc(C.promo,C.T)}</td><td class="tnum" style="font-weight:700">${S.conv}%</td></tr></tfoot></table></div></div>`;
 };
 
 /* ---- Datos incompletos de la cartera: se calculan en vivo y desaparecen solos al completarlos ---- */
@@ -2821,7 +2801,7 @@ function openCommerceDetail(id){const b=COMMERCES.find(x=>x.id===id);if(!b)retur
     </div>
     <div style="margin-top:14px"><div class="dl">Objetivo</div><div style="margin-top:4px">${h(b.obj)}</div></div>
     <div style="margin-top:14px"><div class="dl">Oficinas administrativas</div><div style="margin-top:4px">${h(b.oficina)||"—"}</div></div>
-    <div style="margin-top:14px"><div class="dl">Meses sin intereses</div><div style="margin-top:4px">${b.msi?`${msiChip(b)} <span class="muted" style="font-size:12.5px">afiliada desde ${fmtDate(b.msiDesde)} · plazos ${(b.msiPlazos||[]).join(", ")||"—"} meses</span>`:'<span class="faint">No afiliada</span>'}</div></div>
+
     ${b.fields&&b.fields.length?`<div style="margin-top:14px"><div class="dl" style="margin-bottom:6px">Campos personalizados</div>${b.fields.map(f=>`<span class="mini-tag">${h(f.label)}: <b>${h(f.value)}</b></span>`).join("")}</div>`:""}
     <div class="sub-h">Convenios (${ci.list.length})</div>
     ${ci.list.length?ci.list.map(cv=>`<div class="row between" style="padding:9px 0;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap">
@@ -2830,7 +2810,7 @@ function openCommerceDetail(id){const b=COMMERCES.find(x=>x.id===id);if(!b)retur
         :`<span class="chip c-rose">✕ Pendiente</span><label class="btn btn-ghost btn-sm" style="cursor:pointer">Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${cv.id},this,${b.id})"/></label>`}</div></div>`).join("")
       :'<span class="faint" style="font-size:12.5px">Sin convenio registrado. Usa «Editar comercio» para registrarlo y adjuntarlo.</span>'}
     <div class="sub-h">Puntos de venta (${pts.filter(pdvActive).length} activos${pts.some(p=>!pdvActive(p))?` · ${pts.filter(p=>!pdvActive(p)).length} inactivos`:""})</div>
-    ${pts.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;${pdvActive(p)?"":"opacity:.6"}"><div class="row between"><span style="font-weight:600">${h(p.via)} ${h(p.dir)}${pdvActive(p)?"":` <span class="chip c-slate">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`}</span><span class="mini-tag">${h(p.distrito)}${(p.ciudad||ciudadDe(p.distrito))!==p.distrito?" · "+h(p.ciudad||ciudadDe(p.distrito)):""}</span></div><div class="faint" style="font-size:11px;margin-top:3px">${p.codigos?`POS: ${h(p.codigos)} · `:"Sin código · "}${p.ejecutivo?`Capacitador: ${h(p.ejecutivo)}`:"Sin capacitador"}${b.msi?(p.msi!==false?" · MSI activo":" · MSI excluido"):""}</div></div>`).join("")||'<span class="faint" style="font-size:12.5px">Sin puntos registrados</span>'}
+    ${pts.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;${pdvActive(p)?"":"opacity:.6"}"><div class="row between"><span style="font-weight:600">${h(p.via)} ${h(p.dir)}${pdvActive(p)?"":` <span class="chip c-slate">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`}</span><span class="mini-tag">${h(p.distrito)}${(p.ciudad||ciudadDe(p.distrito))!==p.distrito?" · "+h(p.ciudad||ciudadDe(p.distrito)):""}</span></div><div class="faint" style="font-size:11px;margin-top:3px">${p.codigos?`POS: ${h(p.codigos)} · `:"Sin código · "}${p.ejecutivo?`Capacitador: ${h(p.ejecutivo)}`:"Sin capacitador"}</div></div>`).join("")||'<span class="faint" style="font-size:12.5px">Sin puntos registrados</span>'}
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button><button class="btn btn-ghost" onclick="openCommerceModal(${b.id})">Editar comercio</button><button class="btn btn-primary" onclick="closeModal();openCampaignModal('${esc(b.n)}')">Nueva campaña</button></div>`;openModal();
 }
@@ -2872,9 +2852,9 @@ let draftPuntos=[], draftFields=[];
 let _uid=Date.now()*10;const uid=()=>(_uid=Math.max(_uid+1,Date.now()*10+Math.floor(Math.random()*10)));
 /* Gestiones de afiliación cerradas como «Convenio firmado» que aún no tienen comercio registrado */
 const pendingDeals=()=>mine(DEALS.filter(d=>dealTipo(d)==="afil"&&d.etapa==="Convenio firmado"&&!isCommerce(d.brand)).map(d=>({...d,kam:dealKam(d)})));
-/* ---- Registro del comercio en 4 pasos: Marca → Convenio y MSI → Puntos de venta → Revisión ----
+/* ---- Registro del comercio en 4 pasos: Marca → Convenio → Puntos de venta → Revisión ----
    Cada paso se valida antes de avanzar; el borrador se guarda solo y se puede recuperar. */
-const COM_STEPS=["Marca y contacto","Convenio y MSI","Puntos de venta","Revisión"];
+const COM_STEPS=["Marca y contacto","Convenio","Puntos de venta","Revisión"];
 let curStep=1,comOrigin="comercial";
 function openCommerceModal(editId,opts={}){
   const b=editId?COMMERCES.find(x=>x.id===editId):null;
@@ -2883,13 +2863,13 @@ function openCommerceModal(editId,opts={}){
   const ct=b?CONTACTS.find(c=>c.brand===b.n):deal?CONTACTS.find(c=>c.id===deal.contactId||c.brand===deal.brand):null;const[cn,...ca]=(ct?ct.name:"").split(" ");
   const cv=b?convInfo(b.n).main:null;
   if(!$("#overlay").classList.contains("open"))comOrigin=state.view;
-  draftPuntos=b?PUNTOS.filter(p=>p.brandId===b.id).map(p=>({via:p.via,dir:p.dir,ciudad:p.ciudad||ciudadDe(p.distrito),distrito:p.distrito,codigos:p.codigos,ejecutivo:p.ejecutivo||"",msi:p.msi!==false,maps:p.maps||"",orig:pdvLabel(p),...(pdvActive(p)?{}:{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo})})):(()=>{const c=ciudadDefault((deal&&dealKam(deal))||(USER&&USER.kam));
+  draftPuntos=b?PUNTOS.filter(p=>p.brandId===b.id).map(p=>({via:p.via,dir:p.dir,ciudad:p.ciudad||ciudadDe(p.distrito),distrito:p.distrito,codigos:p.codigos,ejecutivo:p.ejecutivo||"",maps:p.maps||"",orig:pdvLabel(p),...(pdvActive(p)?{}:{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo})})):(()=>{const c=ciudadDefault((deal&&dealKam(deal))||(USER&&USER.kam));
       // desde el prospecto: sus direcciones (con su link de Maps) llegan como puntos de venta; el KAM solo completa distrito y códigos POS
-      const fromDeal=deal?pdata(deal).locs.filter(l=>l.n).map(l=>{const [via,dir]=splitVia(l.n);return {via,dir,ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:false,maps:safeUrl(l.maps)};}):[];
-      return fromDeal.length?fromDeal:[{via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:false}];})();
+      const fromDeal=deal?pdata(deal).locs.filter(l=>l.n).map(l=>{const [via,dir]=splitVia(l.n);return {via,dir,ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",maps:safeUrl(l.maps)};}):[];
+      return fromDeal.length?fromDeal:[{via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:""}];})();
   draftFields=b?(b.fields||[]).map(f=>({type:f.type||"Texto",label:f.label,value:f.value})):[];
   draftConvFile=null;
-  draftMsi={on:!!(b&&b.msi),desde:(b&&b.msiDesde)||"",plazos:(b&&b.msiPlazos&&b.msiPlazos.length)?b.msiPlazos.slice():[3,6,12]};
+
   const v=(x)=>h(x||"");const cat=b?b.cat:deal&&deal.cat?deal.cat:CATS[0];
   const dealSel=deal?String(deal.id):pend.length?"":"hist";
   const draft=!b?loadCommerceDraft():null;
@@ -2926,11 +2906,6 @@ function openCommerceModal(editId,opts={}){
     <div class="field-row"><div class="field"><label>Vigente desde${b?"":" *"}</label><input id="c_cvdesde" type="date" value="${v(cv?cv.desde:b?"":todayISO())}"/></div><div class="field"><label>Vigente hasta${b?"":" *"}</label><input id="c_cvvig" type="date" value="${v(cv?cv.vigencia:b?"":addMonths(todayISO(),3))}"/></div></div>
     <div class="row gap8" style="margin:-4px 0 12px;flex-wrap:wrap"><span class="faint" style="font-size:11.5px">Plazo:</span>${[3,6,12].map(m=>`<button type="button" class="btn btn-ghost btn-sm" onclick="setConvPlazo(${m})">${m} meses</button>`).join("")}<span class="faint" style="font-size:11px">· máximo 1 año</span></div>
     <div class="field"><label>Archivo del convenio</label>${convFileDrop(cv&&cv.file)}</div>
-    <div class="sub-h">Medio de pago · Meses sin intereses</div>
-    <label class="msi-toggle"><input type="checkbox" id="c_msi" ${draftMsi.on?"checked":""} onchange="setDraftMsi(this.checked)"/><span><b>Afiliada a pagos / meses sin intereses</b><span class="faint" style="display:block;font-size:11.5px;margin-top:2px">Al activarlo, todos sus puntos de venta quedan afiliados. Desmarca en cada PDV los que no puedan ejecutar el programa.</span></span></label>
-    <div id="msiFields" style="display:${draftMsi.on?"":"none"};margin-top:12px"><div class="field-row">
-      <div class="field"><label>Afiliada desde</label><input type="date" id="c_msidesde" value="${h(draftMsi.desde)}"/></div>
-      <div class="field"><label>Plazos disponibles (meses) *</label><div class="msi-plazos" id="c_msiPlazos">${MSI_PLAZOS.map(m=>`<label><input type="checkbox" class="msiPl" value="${m}" ${draftMsi.plazos.includes(m)?"checked":""}/>${m}</label>`).join("")}</div></div></div></div>
     </div>
     <div class="step" data-step="3" hidden>
     <div class="row gap8" style="margin-bottom:10px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="downloadPdvTemplate()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Descargar plantilla</button><label class="btn btn-navy btn-sm" style="cursor:pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Importar Excel<input type="file" accept=".xlsx,.xls,.csv" hidden onchange="importPdvFile(this.files[0]);this.value=''"/></label><span class="faint" style="font-size:11px">Para muchas sedes, importa la plantilla. Para pocas, agrégalas abajo.</span></div>
@@ -2967,8 +2942,7 @@ function validateComStep(s){clearAllErr();const editId=$("#c_n").dataset.edit?CO
     const em=$("#c_cmail").value.trim();if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return fieldErr("#c_cmail","Revisa el email del contacto");}
   if(s===2){const isNew=!$("#c_n").dataset.edit,desde=$("#c_cvdesde").value,hasta=$("#c_cvvig").value;
     if(isNew&&!$("#c_cvname").value.trim())return fieldErr("#c_cvname","Ingresa el nombre del convenio firmado");
-    if(isNew||desde){const er=convPeriodError(desde,hasta);if(er)return fieldErr(!desde?"#c_cvdesde":"#c_cvvig",er);}
-    if($("#c_msi").checked&&!document.querySelectorAll(".msiPl:checked").length)return fieldErr("#c_msiPlazos","Elige al menos un plazo de meses sin intereses");}
+    if(isNew||desde){const er=convPeriodError(desde,hasta);if(er)return fieldErr(!desde?"#c_cvdesde":"#c_cvvig",er);}}
   if(s===3){const cards=document.querySelectorAll("#posList .pos-card");let i=0;
     for(const p of draftPuntos){const card=cards[i],dirEl=card&&card.querySelector("input[aria-label=Dirección]"),codEl=card&&card.querySelector("input[aria-label='Códigos de comercio']");
       const codes=codesOf(p.codigos).map(c=>c.replace(/\s/g,""));
@@ -2988,7 +2962,7 @@ function renderComReview(){const pdv=draftPuntos.filter(p=>p.dir.trim()),codes=p
     ${row("Comercio",`${h($("#c_n").value)} · ${h($("#c_cat").value)}`)}${row("Razón social · RUC",`${h($("#c_rs").value)||"—"} · ${h($("#c_ruc").value)||"—"}`)}
     ${row("KAM",h($("#c_kam").value))}${row("Contacto",h(($("#c_cnom").value+" "+$("#c_cape").value).trim())||"—")}
     ${row("Convenio",`${h($("#c_cvname").value)||"—"} · ${desde?fmtDate(desde):"—"} → ${hasta?fmtDate(hasta):"—"}${meses?` (${meses} meses)`:""}`)}${row("Archivo del convenio",conv?"✓ Subido":"✕ Pendiente",!conv)}
-    ${row("Meses sin intereses",$("#c_msi").checked?`Sí · plazos ${[...document.querySelectorAll(".msiPl:checked")].map(x=>x.value).join(", ")} · ${pdv.filter(p=>p.msi!==false).length}/${pdv.length} PDV`:"No")}
+
     ${row("Puntos de venta",`${pdv.length}${porCiudad?" · "+porCiudad:""}`)}
     ${row("Códigos POS",`${codes.length} · ${codes.filter(c=>codeType(c)==="Niubiz").length} Niubiz · ${codes.filter(c=>codeType(c)==="Mastercard").length} Mastercard`,sinCod>0)}
     ${warns.length?`<div class="rev-warn"><b>Antes de guardar</b>${warns.map(w=>`<div>⚠ ${w}</div>`).join("")}<div class="faint" style="margin-top:6px">Puedes guardar igual: estos pendientes no bloquean el registro.</div></div>`:`<div class="rev-ok">✓ Todo listo para guardar</div>`}`;}
@@ -2996,13 +2970,12 @@ function renderComReview(){const pdv=draftPuntos.filter(p=>p.dir.trim()),codes=p
 const draftKey=()=>`kamhub:draft:commerce:${CLIENT||""}:${USER?(USER.kam||USER.name):""}`;
 function saveCommerceDraft(){if(!$("#c_n")||$("#c_n").dataset.edit||!$("#overlay").classList.contains("open"))return;const vals={};
   document.querySelectorAll("#modal input[id],#modal select[id],#modal textarea[id]").forEach(e=>{if(e.type!=="file")vals[e.id]=e.type==="checkbox"?e.checked:e.value;});
-  try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),vals,draftPuntos,draftFields,draftMsi:{...draftMsi,plazos:[...document.querySelectorAll(".msiPl:checked")].map(x=>+x.value)},step:curStep}));}catch(e){}}
+  try{localStorage.setItem(draftKey(),JSON.stringify({t:Date.now(),vals,draftPuntos,draftFields,step:curStep}));}catch(e){}}
 function loadCommerceDraft(){try{return JSON.parse(localStorage.getItem(draftKey())||"null");}catch(e){return null;}}
 function clearCommerceDraft(){try{localStorage.removeItem(draftKey());}catch(e){}}
-function applyCommerceDraft(){const d=loadCommerceDraft();if(!d)return;draftPuntos=d.draftPuntos||draftPuntos;draftFields=d.draftFields||[];draftMsi=d.draftMsi||draftMsi;
+function applyCommerceDraft(){const d=loadCommerceDraft();if(!d)return;draftPuntos=d.draftPuntos||draftPuntos;draftFields=d.draftFields||[];
   Object.entries(d.vals).forEach(([id,v])=>{const e=document.getElementById(id);if(!e||e.type==="file")return;if(e.type==="checkbox")e.checked=v;else if(e.tagName!=="SELECT"||[...e.options].some(o=>o.value===String(v)))e.value=v;});
-  document.querySelectorAll(".msiPl").forEach(x=>x.checked=draftMsi.plazos.includes(+x.value));
-  $("#c_subWrap").style.display=$("#c_cat").value==="Experiencias"?"":"none";$("#msiFields").style.display=$("#c_msi").checked?"":"none";
+  $("#c_subWrap").style.display=$("#c_cat").value==="Experiencias"?"":"none";
   renderPos();renderFields();if($("#draftBar"))$("#draftBar").remove();modalDirty=true;toast("Borrador recuperado");}
 function renderPos(){$("#posList").innerHTML=draftPuntos.map((p,i)=>{const ciudad=p.ciudad||ciudadDe(p.distrito);return `<div class="pos-card">
   <div class="pos-num"><span>Punto de venta ${i+1}${p.activo===false?` <span class="chip c-slate" style="margin-left:6px">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`:""}</span><button class="pos-del" title="Quitar punto de venta" aria-label="Quitar punto de venta ${i+1}" onclick="draftPuntos.splice(${i},1);renderPos();modalDirty=true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -3012,14 +2985,12 @@ function renderPos(){$("#posList").innerHTML=draftPuntos.map((p,i)=>{const ciuda
     <select aria-label="Provincia" onchange="draftPuntos[${i}].ciudad=this.value;draftPuntos[${i}].distrito=CIUDADES[this.value][0];renderPos()">${ciudadOpts(ciudad).map(c=>`<option ${c===ciudad?'selected':''}>${c}</option>`).join("")}</select>
     <select aria-label="Distrito" onchange="draftPuntos[${i}].distrito=this.value">${CIUDADES[ciudad].map(d=>`<option ${d===p.distrito?'selected':''}>${d}</option>`).join("")}</select>
   </div>
-  <div class="pos-row" style="grid-template-columns:1.5fr 1fr auto;margin-bottom:0">
+  <div class="pos-row" style="grid-template-columns:1.5fr 1fr;margin-bottom:0">
     <input aria-label="Códigos de comercio" inputmode="numeric" placeholder="Códigos POS · Niubiz 9 dígitos / Mastercard 6 (ej. 123456789, 654321)" value="${h(p.codigos)}" oninput="draftPuntos[${i}].codigos=this.value"/>
     <select aria-label="Capacitador" onchange="draftPuntos[${i}].ejecutivo=this.value"><option value="">Capacitador: sin asignar</option>${EJECUTIVOS.map(e=>`<option ${e===p.ejecutivo?'selected':''}>${h(e)}</option>`).join("")}</select>
-    <label class="pos-msi ${draftMsi.on?"":"off"}" title="${draftMsi.on?"Desmarca si este PDV no puede ejecutar meses sin intereses":"Activa primero la afiliación de la marca a meses sin intereses"}"><input type="checkbox" ${draftMsi.on&&p.msi!==false?"checked":""} ${draftMsi.on?"":"disabled"} onchange="draftPuntos[${i}].msi=this.checked"/>MSI</label>
   </div>
 </div>`;}).join("")||'<div class="faint" style="font-size:12.5px;margin-bottom:10px">Sin puntos de venta.</div>';}
-let draftMsi={on:false,desde:"",plazos:[3,6,12]};
-function setDraftMsi(on){draftMsi.on=on;const dd=$("#c_msidesde");if(on&&dd&&!dd.value)dd.value=TODAY.toISOString().slice(0,10);draftPuntos.forEach(p=>p.msi=on);const f=$("#msiFields");if(f)f.style.display=on?"":"none";renderPos();}
+
 /* Separa la vía escrita al inicio de una dirección («Av. Los Incas 120» → ["Av.","Los Incas 120"]); sin vía reconocible usa «Av.» */
 const VIA_PREF=[[/^(av\.?|avenida)\s+/i,"Av."],[/^(jr\.?|jir[oó]n)\s+/i,"Jr."],[/^(c\.\s?c\.?|centro comercial)\s+/i,"C.C."],[/^(ca\.?|calle)\s+/i,"Ca."],[/^(psje\.?|pasaje)\s+/i,"Psje."],[/^(mz\.?|manzana)\s+/i,"Mz."],[/^lote\s+/i,"Lote"]];
 function splitVia(s){s=String(s||"").trim();for(const [re,v] of VIA_PREF)if(re.test(s))return [v,s.replace(re,"").trim()];return ["Av.",s];}
@@ -3027,7 +2998,7 @@ function splitVia(s){s=String(s||"").trim();for(const [re,v] of VIA_PREF)if(re.t
 function syncPdvCity(){if(!$("#c_kam"))return;const c=ciudadDefault($("#c_kam").value);let ch=false;
   draftPuntos.forEach(p=>{if(!p.dir.trim()&&p.ciudad!==c){p.ciudad=c;p.distrito=CIUDADES[c][0];ch=true;}});if(ch)renderPos();}
 /* PDV nuevo: arranca en la provincia del KAM elegido (Juliaca, Ayacucho…), nunca en Lima */
-function addPunto(){const c=ciudadDefault($("#c_kam")?$("#c_kam").value:(USER&&USER.kam));draftPuntos.push({via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:"",msi:draftMsi.on});renderPos()}
+function addPunto(){const c=ciudadDefault($("#c_kam")?$("#c_kam").value:(USER&&USER.kam));draftPuntos.push({via:"Av.",dir:"",ciudad:c,distrito:CIUDADES[c][0],codigos:"",ejecutivo:""});renderPos()}
 function renderFields(){$("#fieldList").innerHTML=draftFields.map((f,i)=>`<div class="pos-row" style="grid-template-columns:1fr 1.4fr auto">
   <select onchange="draftFields[${i}].type=this.value">${["Texto","Número","Desplegable"].map(t=>`<option ${t===f.type?'selected':''}>${t}</option>`).join("")}</select>
   <input placeholder="Nombre del campo (ej. Segmento)" value="${h(f.label)}" oninput="draftFields[${i}].label=this.value"/>
@@ -3046,14 +3017,14 @@ function saveCommerce(editId){
   const selfIds=editId?new Set(PUNTOS.filter(p=>p.brandId===editId).map(p=>p.id)):new Set();
   const allNew=drafts.flatMap(p=>codesOf(p.codigos));
   const dupCodes=[...new Set(allNew.filter((c,i)=>allNew.indexOf(c)!==i||PUNTOS.some(x=>!selfIds.has(x.id)&&codesOf(x.codigos).includes(c))))];
-  data.msi=$("#c_msi").checked;data.msiDesde=data.msi?($("#c_msidesde").value||todayISO()):"";data.msiPlazos=data.msi?[...document.querySelectorAll(".msiPl:checked")].map(x=>+x.value):[];
+
   let b;
   if(editId){b=COMMERCES.find(x=>x.id===editId);const old=b.n;Object.assign(b,data);if(old!==n)renameBrand(old,n);
     [CAMPAIGNS,INCENTIVOS].forEach(arr=>arr.forEach(x=>{if(x.brand===n){x.kam=b.kam;x.cat=b.cat;}}));}
   else{b={id:uid(),...data};COMMERCES.push(b);}
   const dl=DEALS.find(x=>x.id===+$("#c_dealId").value);if(dl){dl.commerceId=b.id;if(dl.brand!==n)dl.brand=n;}
   PUNTOS=PUNTOS.filter(p=>p.brandId!==b.id);
-  drafts.forEach((p,i)=>PUNTOS.push({id:b.id*100+i,brandId:b.id,brand:n,kam:b.kam,cat:b.cat,via:p.via,dir:p.dir.trim(),distrito:p.distrito,ciudad:p.ciudad||ciudadDe(p.distrito),ejecutivo:p.ejecutivo||"",msi:p.msi!==false,codigos:(p.codigos||"").trim(),...(safeUrl(p.maps)?{maps:safeUrl(p.maps)}:{}),...(p.activo===false?{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo}:{})}));
+  drafts.forEach((p,i)=>PUNTOS.push({id:b.id*100+i,brandId:b.id,brand:n,kam:b.kam,cat:b.cat,via:p.via,dir:p.dir.trim(),distrito:p.distrito,ciudad:p.ciudad||ciudadDe(p.distrito),ejecutivo:p.ejecutivo||"",codigos:(p.codigos||"").trim(),...(safeUrl(p.maps)?{maps:safeUrl(p.maps)}:{}),...(p.activo===false?{activo:false,inactivoDesde:p.inactivoDesde,inactivoMotivo:p.inactivoMotivo}:{})}));
   drafts.forEach(p=>{const nl=`${p.via} ${p.dir.trim()}`;if(p.orig&&p.orig!==nl)[CAMPAIGNS,INCENTIVOS].forEach(a=>a.forEach(c=>{if(c.brand===n&&c.pos)c.pos=c.pos.map(x=>x===p.orig?nl:x);}));});
   const cnom=($("#c_cnom").value+" "+$("#c_cape").value).trim(),cvname=$("#c_cvname").value.trim();
   if(cnom){const cf={name:cnom,role:$("#c_ccargo").value||"Contacto comercial",tel:$("#c_ctel").value,email:$("#c_cmail").value.trim()};
@@ -3082,8 +3053,8 @@ function canon(list,v,alias={}){const n=norm(v).replace(/\.$/,"");if(!n)return n
   return list.find(x=>norm(x).replace(/\.$/,"")===n)||alias[n]||null;}
 const MODALIDADES=["Tienda","Ecommerce","Tienda + Ecommerce"];
 /* Columnas oficiales: clave interna ← encabezado de la plantilla */
-const PDV_COLS=[["via","Vía *"],["dir","Dirección *"],["ciudad","Ciudad"],["distrito","Distrito *"],["codigos","Códigos POS (Niubiz / Mastercard)"],["ejecutivo","Capacitador"],["msi","MSI activo en el PDV"]];
-const BRAND_COLS=[["n","Nombre comercial *"],["razonSocial","Razón social"],["ruc","RUC"],["cat","Categoría *"],["sub","Tipo de experiencia"],["kam","KAM responsable *"],["modalidad","Modalidad *"],["obj","Objetivo comercial"],["oficina","Oficinas administrativas"],["cvname","Nombre del convenio"],["cvdesde","Convenio vigente desde"],["cvvig","Convenio vigente hasta"],["msi","Meses sin intereses"],["msiPlazos","Plazos MSI (meses)"]];
+const PDV_COLS=[["via","Vía *"],["dir","Dirección *"],["ciudad","Ciudad"],["distrito","Distrito *"],["codigos","Códigos POS (Niubiz / Mastercard)"],["ejecutivo","Capacitador"]];
+const BRAND_COLS=[["n","Nombre comercial *"],["razonSocial","Razón social"],["ruc","RUC"],["cat","Categoría *"],["sub","Tipo de experiencia"],["kam","KAM responsable *"],["modalidad","Modalidad *"],["obj","Objetivo comercial"],["oficina","Oficinas administrativas"],["cvname","Nombre del convenio"],["cvdesde","Convenio vigente desde"],["cvvig","Convenio vigente hasta"]];
 const BULK_PDV_COLS=[["n","Nombre comercial *"],...PDV_COLS];
 
 /* --- Plantillas oficiales (ExcelJS): desplegables, bloqueo de valores inválidos y resaltado en rojo --- */
@@ -3099,7 +3070,7 @@ function styleHeader(row,n,allReq){for(let i=1;i<=n;i++){const c=row.getCell(i);
   c.alignment={vertical:"middle"};c.border={bottom:{style:"medium",color:{argb:"FF00C4AA"}}};}row.height=22;}
 /* Hoja «Listas» protegida: fuente única de los valores válidos */
 async function addListas(wb){const ws=wb.addWorksheet("Listas",{properties:{tabColor:{argb:"FF8896AA"}}});
-  const lists=[["Vías",VIAS],["Ciudades",CIUDADES_ACTIVAS()],["Distritos",DISTRITOS_ACTIVOS()],["Ciudad del distrito",DISTRITOS_ACTIVOS().map(ciudadDe)],["Capacitadores",EJECUTIVOS],["Sí / No",["Sí","No"]],["Categorías",CATS],["Tipo de experiencia",EXP_SUBS],["KAM responsable",isAdmin()?KAMS.map(k=>k.n):[USER.kam]],["Modalidad",MODALIDADES]];const ref={};
+  const lists=[["Vías",VIAS],["Ciudades",CIUDADES_ACTIVAS()],["Distritos",DISTRITOS_ACTIVOS()],["Ciudad del distrito",DISTRITOS_ACTIVOS().map(ciudadDe)],["Capacitadores",EJECUTIVOS],["Categorías",CATS],["Tipo de experiencia",EXP_SUBS],["KAM responsable",isAdmin()?KAMS.map(k=>k.n):[USER.kam]],["Modalidad",MODALIDADES]];const ref={};
   lists.forEach(([t,vals],i)=>{const c=colL(i);ws.getCell(`${c}1`).value=t;vals.forEach((v,j)=>{ws.getCell(`${c}${j+2}`).value=v;});ws.getColumn(i+1).width=26;ref[t]=`Listas!$${c}$2:$${c}$${vals.length+1}`;});
   styleHeader(ws.getRow(1),lists.length,true);
   await ws.protect("",{selectLockedCells:true,selectUnlockedCells:true});return ref;}
@@ -3130,7 +3101,6 @@ function pdvValidations(ws,off,ref,nCols){
   ws.getColumn(off+5).numFmt="@";
   vRule(ws,off+4,{type:"textLength",operator:"lessThanOrEqual",formulae:[200],promptTitle:"Códigos POS",prompt:"Niubiz = 9 dígitos · Mastercard = 6 dígitos. Varios separados por coma: 123456789, 654321",errorTitle:"Texto muy largo",error:"Máximo 200 caracteres."});
   vList(ws,off+5,ref["Capacitadores"],"Capacitador","Capacitador asignado (opcional)");
-  vList(ws,off+6,ref["Sí / No"],"MSI activo","Sí / No. Vacío = sigue la afiliación de la marca. «No» excluye este PDV");
   [off,off+1,off+3].forEach(i=>vRequired(ws,i,nCols));}
 function instrWS(wb,title,lines){const ws=wb.addWorksheet("Instrucciones",{properties:{tabColor:{argb:"FF2B80D4"}}});ws.getColumn(1).width=125;
   ws.addRow([title]).font={bold:true,size:14,color:{argb:"FF0D1B4B"}};ws.addRow([]);
@@ -3147,29 +3117,27 @@ async function saveWB(wb,name){const buf=await wb.xlsx.writeBuffer();
   a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},200);}
 
 async function downloadPdvTemplate(){try{const EJ=await loadExcelJS();const wb=new EJ.Workbook();wb.creator="KAM HUB · ASPIRIA";
-  const ws=dataWS(wb,"Puntos de venta",PDV_COLS,[12,46,16,28,32,26,18]);
+  const ws=dataWS(wb,"Puntos de venta",PDV_COLS,[12,46,16,28,32,26]);
   instrWS(wb,"KAM HUB · ASPIRIA — Plantilla de puntos de venta",["CÓMO LLENARLA",
     "1. Completa la hoja «Puntos de venta»: una fila por dirección. Las columnas en azul oscuro (*) son obligatorias.",
     "2. Vía: elige de la lista (Av., C.C., Ca., Jr., Mz., Lote, Psje.). En Dirección no repitas la vía.",
     `3. Provincia (columna Ciudad): solo ${CIUDADES_ACTIVAS().join(" o ")}. Distrito: debe pertenecer a esa provincia; si no coincide se pinta de rojo. Si la dejas vacía, se deduce del distrito.`,
     "4. Capacitador: opcional, elige de la lista.",
-    "5. MSI activo en el PDV: «No» excluye el PDV de meses sin intereses. Vacío = sigue la afiliación de la marca.",
-    "6. Códigos POS: Niubiz tiene 9 dígitos y Mastercard 6. Varios se separan con coma. Si un código ya existe en otro PDV se importa con aviso (el POS pudo rotar). Las direcciones repetidas se omiten.","",...TPL_TIPS,"",
+    "5. Códigos POS: Niubiz tiene 9 dígitos y Mastercard 6. Varios se separan con coma. Si un código ya existe en otro PDV se importa con aviso (el POS pudo rotar). Las direcciones repetidas se omiten.","",...TPL_TIPS,"",
     "EJEMPLO","C.C. | Jockey Plaza, Tienda 245 | Lima | Santiago de Surco | 123456789, 654321 | Rosa Medina","C.C. | Real Plaza Cayma | Arequipa | Cayma | 987654321 | (vacío)"]);
   const ref=await addListas(wb);pdvValidations(ws,0,ref,PDV_COLS.length);
   await saveWB(wb,"plantilla_puntos_de_venta_KAMHUB.xlsx");toast("Plantilla descargada");}catch(e){toast(e.message)}}
 
 async function downloadBulkTemplate(){try{const EJ=await loadExcelJS();const wb=new EJ.Workbook();wb.creator="KAM HUB · ASPIRIA";
-  const wc=dataWS(wb,"Comercios",BRAND_COLS,[26,32,15,18,20,20,22,36,36,30,20,20,20,20]);
-  const wp=dataWS(wb,"Puntos de venta",BULK_PDV_COLS,[26,12,46,16,28,32,26,18]);
+  const wc=dataWS(wb,"Comercios",BRAND_COLS,[26,32,15,18,20,20,22,36,36,30,20,20]);
+  const wp=dataWS(wb,"Puntos de venta",BULK_PDV_COLS,[26,12,46,16,28,32,26]);
   instrWS(wb,"KAM HUB · ASPIRIA — Plantilla de carga masiva de comercios",["CÓMO LLENARLA",
     "1. Hoja «Comercios»: una fila por marca. Hoja «Puntos de venta»: una fila por dirección, enlazada por «Nombre comercial».",
     "2. Las columnas en azul oscuro (*) son obligatorias.",
     "3. RUC: 11 dígitos. Convenio vigente desde / hasta: fechas AAAA-MM-DD. Un convenio dura como máximo 1 año.",
     "4. «Tipo de experiencia» solo se llena cuando la Categoría es Experiencias (Viajes, Terrazas, Eventos).",
     "5. En «Puntos de venta», el Nombre comercial se elige de las marcas de la hoja Comercios. Si la marca ya existe en KAM HUB, escríbela igual y acepta el aviso.",
-    "6. Si la marca ya existe en KAM HUB no se modifican sus datos: solo se agregan sus puntos de venta nuevos.",
-    "7. Meses sin intereses: «Sí» afilia la marca y todos sus PDV. En la hoja Puntos de venta usa «No» en «MSI activo en el PDV» para excluir los que no puedan ejecutarlo.","",...TPL_TIPS,"",
+    "6. Si la marca ya existe en KAM HUB no se modifican sus datos: solo se agregan sus puntos de venta nuevos.","",...TPL_TIPS,"",
     "EJEMPLO · COMERCIOS","Pardos Chicken | Pardos S.A.C. | 20512345670 | Restaurantes | (vacío) | Valentina Herrera Campos | Tienda",
     "Joinnus | Joinnus Perú S.A.C. | 20587654320 | Experiencias | Eventos | Andrea Quiroz Palacios | Ecommerce","",
     "EJEMPLO · PUNTOS DE VENTA","Pardos Chicken | Jr. | Moquegua 210 | Juliaca | Juliaca | 123456789 | Rosa Medina","Pardos Chicken | Av. | Mariscal Cáceres 455 | Ayacucho | Ayacucho | 654321 | Jorge Paredes"]);
@@ -3184,8 +3152,7 @@ async function downloadBulkTemplate(){try{const EJ=await loadExcelJS();const wb=
   vList(wc,5,ref["KAM responsable"],"KAM responsable",isAdmin()?"KAM que gestionará la marca":"Tu cartera");
   vList(wc,6,ref["Modalidad"],"Modalidad",MODALIDADES.join(" · "));
   [11,12].forEach(i=>{wc.getColumn(i).numFmt="yyyy-mm-dd";vRule(wc,i-1,{type:"date",operator:"greaterThan",formulae:[new Date(Date.UTC(2020,0,1))],promptTitle:"Vigencia del convenio",prompt:"Fecha AAAA-MM-DD · máximo 1 año entre inicio y fin",errorTitle:"Fecha no válida",error:"Ingresa una fecha válida posterior a 2020 (AAAA-MM-DD)."});});
-  vList(wc,12,ref["Sí / No"],"Meses sin intereses","¿La marca está afiliada a pagos / meses sin intereses?");
-  vRule(wc,13,{type:"textLength",operator:"lessThanOrEqual",formulae:[40],promptTitle:"Plazos MSI",prompt:`Meses separados por coma: ${MSI_PLAZOS.join(", ")}`,errorTitle:"Texto muy largo",error:"Ej.: 3, 6, 12"});
+
   [0,3,5,6].forEach(i=>vRequired(wc,i,nB));
   // Puntos de venta
   vList(wp,0,`Comercios!$A$2:$A$${TPL_ROWS}`,"Nombre comercial","Elige una marca de la hoja Comercios",false);
@@ -3211,8 +3178,7 @@ function validatePdv(r,seen,sheet,errors,warns){
   if(r.ciudad&&!ciudad){errors.push({hoja:sheet,fila:r._row,msg:`Provincia «${r.ciudad}» no válida: solo trabajamos en ${CIUDADES_ACTIVAS().join(" y ")}`});ok=false;}
   if(!r.ciudad&&distrito&&!CIUDADES_ACTIVAS().includes(ciudadDe(distrito))){errors.push({hoja:sheet,fila:r._row,msg:`El distrito «${distrito}» no está en ${CIUDADES_ACTIVAS().join(" ni en ")}`});ok=false;}
   if(ciudad&&distrito&&ciudadDe(distrito)!==ciudad){errors.push({hoja:sheet,fila:r._row,msg:`El distrito «${distrito}» no pertenece a ${ciudad}`});ok=false;}
-  const msiV=r.msi?canon(["Sí","No"],r.msi,{"si":"Sí","s":"Sí","x":"Sí","1":"Sí","n":"No","0":"No"}):"";
-  if(r.msi&&!msiV){errors.push({hoja:sheet,fila:r._row,msg:`«MSI activo» debe ser Sí o No (vino «${r.msi}»)`});ok=false;}
+
   if(r.ejecutivo&&!ejecutivo){errors.push({hoja:sheet,fila:r._row,msg:`Capacitador «${r.ejecutivo}» no existe (Panel Admin → Capacitadores)`});ok=false;}
   if(!dir){errors.push({hoja:sheet,fila:r._row,msg:"Falta la dirección"});ok=false;}
   if(!via){errors.push({hoja:sheet,fila:r._row,msg:r.via?`Vía «${r.via}» no válida (usa: ${VIAS.join(", ")})`:"Falta la vía"});ok=false;}
@@ -3222,7 +3188,7 @@ function validatePdv(r,seen,sheet,errors,warns){
   const codes=codesOf(r.codigos).map(c=>c.replace(/\s/g,""));const bad=badCodes(codes);
   if(bad.length){errors.push({hoja:sheet,fila:r._row,msg:`Código POS no válido: ${bad.join(", ")} (Niubiz = 9 dígitos, Mastercard = 6)`});return null;}
   const ix=codeIndex();codes.filter(c=>ix.has(c)).forEach(c=>warns.push({hoja:sheet,fila:r._row,msg:`El código ${c} ya está en ${ix.get(c).map(p=>p.brand+" · "+pdvLabel(p)).join(", ")} (posible rotación de POS)`}));
-  seen.add(key);return {via,dir,distrito,ciudad:ciudadDe(distrito),ejecutivo:ejecutivo||"",msi:msiV?msiV==="Sí":undefined,codigos:codes.join(", ")};}
+  seen.add(key);return {via,dir,distrito,ciudad:ciudadDe(distrito),ejecutivo:ejecutivo||"",codigos:codes.join(", ")};}
 async function readWorkbookFile(f){const X=await loadXLSX();
   if(!/\.(xlsx|xls|csv)$/i.test(f.name))throw new Error("Formato no admitido. Usa la plantilla .xlsx");
   if(f.size>15*1024*1024)throw new Error("El archivo supera 15 MB");
@@ -3240,8 +3206,7 @@ async function importPdvFile(f){if(!f)return;const box=$("#pdvImportMsg");
     if(!sh||sh.missing.length)throw new Error(`El archivo no usa la plantilla oficial${sh&&sh.missing.length?" · faltan columnas: "+sh.missing.join(", "):""}. Descarga la plantilla.`);
     const errors=[],warns=[];const seen=new Set(draftPuntos.filter(p=>p.dir.trim()).map(p=>norm(p.dir)+"|"+p.distrito));
     const ok=sh.rows.map(r=>validatePdv(r,seen,sh.name,errors,warns)).filter(Boolean);
-    if(!draftMsi.on&&ok.some(p=>p.msi===true))warns.push({hoja:sh.name,fila:"-",msg:"Hay PDV con «MSI activo = Sí», pero la marca no está afiliada a meses sin intereses en este formulario"});
-    ok.forEach(p=>{p.msi=draftMsi.on&&p.msi!==false;});
+
     draftPuntos=[...draftPuntos.filter(p=>p.dir.trim()),...ok];renderPos();
     box.innerHTML=importReport(errors,warns,`<span class="chip c-emerald">✓ ${ok.length} punto${ok.length!==1?"s":""} importado${ok.length!==1?"s":""}</span>`);
     toast(`${ok.length} puntos de venta importados`);
@@ -3283,16 +3248,12 @@ async function parseBulkFile(f){if(!f)return;const pv=$("#bulkPreview"),go=$("#b
       const modalidad=canon(MODALIDADES,r.modalidad)||(norm(r.modalidad).replace(/\s/g,"")==="tienda+ecommerce"?"Tienda + Ecommerce":null);
       if(!modalidad)errors.push({hoja:sh,fila:r._row,msg:r.modalidad?`Modalidad «${r.modalidad}» no válida`:"Falta la modalidad"});
       const ruc=String(r.ruc).replace(/\D/g,"");if(r.ruc&&ruc.length!==11)errors.push({hoja:sh,fila:r._row,msg:`RUC «${r.ruc}» debe tener 11 dígitos`});
-      const msiB=r.msi?canon(["Sí","No"],r.msi,{"si":"Sí","s":"Sí","x":"Sí","1":"Sí","n":"No","0":"No"}):"No";
-      if(!msiB)errors.push({hoja:sh,fila:r._row,msg:`«Meses sin intereses» debe ser Sí o No (vino «${r.msi}»)`});
-      let plazos=codesOf(r.msiPlazos).map(x=>+String(x).replace(/\D/g,"")).filter(Boolean);
-      const badPl=plazos.filter(x=>!MSI_PLAZOS.includes(x));if(badPl.length)errors.push({hoja:sh,fila:r._row,msg:`Plazos MSI no válidos: ${badPl.join(", ")} (usa ${MSI_PLAZOS.join(", ")})`});
-      if(msiB==="Sí"&&!plazos.length){plazos=[3,6,12];warns.push({hoja:sh,fila:r._row,msg:"MSI sin plazos: se asignan 3, 6 y 12 meses"});}
+
       const cvvig=toISO(r.cvvig),cvdesde=toISO(r.cvdesde);if(cvvig===null)errors.push({hoja:sh,fila:r._row,msg:`Fecha de convenio «${r.cvvig}» no válida (usa AAAA-MM-DD)`});
       if(cvdesde===null)errors.push({hoja:sh,fila:r._row,msg:`Fecha de inicio del convenio «${r.cvdesde}» no válida (usa AAAA-MM-DD)`});
       if(cvdesde&&cvvig){const er=convPeriodError(cvdesde,cvvig);if(er)errors.push({hoja:sh,fila:r._row,msg:er});}
       if(errors.length>e0)return;
-      plan.set(key,{data:{n:r.n.trim(),razonSocial:r.razonSocial,ruc,cat,sub,kam,modalidad,obj:r.obj||"—",oficina:r.oficina,fields:[],msi:msiB==="Sí",msiPlazos:msiB==="Sí"?plazos:[],msiDesde:msiB==="Sí"?TODAY.toISOString().slice(0,10):""},cv:r.cvname||cvvig?{name:r.cvname||`Convenio ${r.n.trim()}`,vigencia:cvvig||"",desde:cvdesde||""}:null,pdvs:[],seen:new Set()});});
+      plan.set(key,{data:{n:r.n.trim(),razonSocial:r.razonSocial,ruc,cat,sub,kam,modalidad,obj:r.obj||"—",oficina:r.oficina,fields:[]},cv:r.cvname||cvvig?{name:r.cvname||`Convenio ${r.n.trim()}`,vigencia:cvvig||"",desde:cvdesde||""}:null,pdvs:[],seen:new Set()});});
     (shP?shP.rows:[]).forEach(r=>{const sh=shP.name;
       if(!r.n){errors.push({hoja:sh,fila:r._row,msg:"Falta el nombre comercial"});return;}
       const key=norm(r.n);let p=plan.get(key);
@@ -3301,7 +3262,7 @@ async function parseBulkFile(f){if(!f)return;const pv=$("#bulkPreview"),go=$("#b
         if(!ex){errors.push({hoja:sh,fila:r._row,msg:`«${r.n}» no está en la hoja Comercios ni existe en KAM HUB`});return;}
         if(!isAdmin()&&ex.kam!==USER.kam){errors.push({hoja:sh,fila:r._row,msg:`«${r.n}» pertenece a otro KAM`});return;}
         p={existing:ex,pdvs:[],seen:new Set(PUNTOS.filter(x=>x.brandId===ex.id).map(x=>norm(x.dir)+"|"+x.distrito))};plan.set(key,p);}
-      const v=validatePdv(r,p.seen,sh,errors,warns);if(v){if(v.msi===true&&!(p.existing?p.existing.msi:p.data.msi))warns.push({hoja:sh,fila:r._row,msg:`«${r.n}» no está afiliada a meses sin intereses: el MSI de este PDV no se activa`});p.pdvs.push(v);}});
+      const v=validatePdv(r,p.seen,sh,errors,warns);if(v)p.pdvs.push(v);});
     const items=[...plan.values()];const nuevos=items.filter(i=>!i.existing),exist=items.filter(i=>i.existing&&i.pdvs.length);
     const nPdv=items.reduce((a,i)=>a+i.pdvs.length,0);
     bulkPlan=items.filter(i=>!i.existing||i.pdvs.length);
@@ -3319,7 +3280,7 @@ function confirmBulkImport(){if(!bulkPlan||!bulkPlan.length)return;let nb=0,np=0
   bulkPlan.forEach(i=>{let b=i.existing;
     if(!b){b={id:uid(),...i.data};COMMERCES.push(b);nb++;
       if(i.cv)CONVENIOS.push({id:uid(),brand:b.n,type:"PDF",contact:"—",name:i.cv.name,desde:i.cv.desde,vigencia:i.cv.vigencia});}
-    i.pdvs.forEach(p=>PUNTOS.push({id:uid(),brandId:b.id,brand:b.n,kam:b.kam,cat:b.cat,...p,msi:p.msi!==false}));np+=i.pdvs.length;});
+    i.pdvs.forEach(p=>PUNTOS.push({id:uid(),brandId:b.id,brand:b.n,kam:b.kam,cat:b.cat,...p}));np+=i.pdvs.length;});
   bulkPlan=null;closeModal();toast(`Importados ${nb} comercios y ${np} puntos de venta`);go("comercial");}
 
 /* --- campaign detail / form --- */
@@ -3683,7 +3644,7 @@ async function downloadSheet(filename,headers,rows,o={}){
   const isNum=headers.map((h,i)=>rows.length>0&&rows.every(r=>r[i]===""||r[i]==null||typeof r[i]==="number"));
   const isDate=headers.map((h,i)=>rows.some(r=>ISO_RE.test(str(r[i])))&&rows.every(r=>r[i]===""||r[i]==null||ISO_RE.test(str(r[i]))));
   const wrap=headers.map((h,i)=>(o.wrap||[]).includes(i)||maxLen[i]>45);
-  const status=new Set(o.status||headers.map((h,i)=>/^(estado|convenio|archivo|etapa|msi)/i.test(h)?i:-1).filter(i=>i>=0));
+  const status=new Set(o.status||headers.map((h,i)=>/^(estado|convenio|archivo|etapa)/i.test(h)?i:-1).filter(i=>i>=0));
   headers.forEach((h,i)=>{ws.getColumn(i+1).width=(o.widths&&o.widths[i])||(wrap[i]?48:isDate[i]?13:Math.min(40,Math.max(9,maxLen[i]+3)));});
   rows.forEach((r,ri)=>{const row=ws.addRow(r.map((v,i)=>isDate[i]&&ISO_RE.test(str(v))?new Date(v+"T12:00:00"):(o.links||[]).includes(i)&&/^https?:\/\//.test(str(v))?{text:str(v),hyperlink:str(v)}:v));row.font={size:10};
     for(let i=0;i<n;i++){const c=row.getCell(i+1);c.alignment={vertical:"top",wrapText:wrap[i],horizontal:isNum[i]||isDate[i]?"center":"left"};
@@ -3707,13 +3668,12 @@ function exportMarcas(all){const list=all?mine(COMMERCES):filteredCommerces();
   const rows=list.map(b=>{const ci=convInfo(b.n),pts=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)),camps=runningCamps(b.n),incs=runningIncs(b.n);
     return [b.n,b.razonSocial||"",b.ruc||"",b.cat,b.sub||"",b.modalidad||"",b.kam,pts.length,brandCodes(b).join(" | "),
       ci.estado,ci.vig||"",ci.has?(ci.uploaded?"Sí":"Pendiente"):"",
-      b.msi?`MSI · ${(b.msiPlazos||[]).join(", ")} meses`:"",
       camps.length,camps.map(c=>c.nombre||c.promo).join(" | "),
       incs.length,incs.map(c=>c.inc).join(" | ")];});
   if(!rows.length)return toast("No hay marcas para exportar con los filtros actuales");
   const tag=!all&&comFilter.inc==="con"?"_con_incentivos":!all&&comFilter.promo==="con"?"_con_promocion":"";
-  downloadSheet(`marcas${tag}.xlsx`,["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Puntos de venta","Códigos POS","Convenio","Vigencia del convenio","Archivo del convenio","Programas","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos"],rows,
-    {sheet:"Marcas",freezeCols:1,wrap:[8,14,16],widths:[26,32,14,16,16,18,26,11,30,13,13,11,22,11,44,11,44]});
+  downloadSheet(`marcas${tag}.xlsx`,["Marca","Razón social","RUC","Categoría","Tipo de experiencia","Modalidad","KAM","Puntos de venta","Códigos POS","Convenio","Vigencia del convenio","Archivo del convenio","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos"],rows,
+    {sheet:"Marcas",freezeCols:1,wrap:[8,13,15],widths:[26,32,14,16,16,18,26,11,30,13,13,11,11,44,11,44]});
   toast(`${rows.length} marca${rows.length!==1?"s":""} exportada${rows.length!==1?"s":""}`);}
 /* Campañas & Incentivos: una fila por promoción. En la vista respeta los filtros activos (tipo, estado, mes, categoría, canal, búsqueda);
    desde el panel Admin exporta toda la base. kind: "Campaña" | "Incentivo" | undefined (ambos). */
@@ -3733,9 +3693,9 @@ function exportPromos(kind,file,sheet){const list=visiblePromos(kind);if(!list.l
 function exportPromociones(){exportPromos(undefined,"promociones.xlsx","Promociones");}
 function exportCampanas(){exportPromos("Campaña","campanas.xlsx","Campañas");}
 function exportIncentivos(){exportPromos("Incentivo","incentivos.xlsx","Incentivos");}
-function exportConvenios(){const rows=mine(CONVENIOS.map(c=>({...c,kam:(COMMERCES.find(b=>b.n===c.brand)||{}).kam}))).map(c=>[c.name,c.tipo||"Convenio",c.brand,c.contact||"",c.desde||"",c.vigencia||"",c.file?"Subido":"Pendiente"]);
+function exportConvenios(){const rows=convOrdenados().map((c,i)=>[i+1,c.brand,c.name,c.tipo||"Convenio",c.contact||"",c.desde||"",c.vigencia||"",c.file?"Subido":"Pendiente"]);
   if(!rows.length)return toast("No hay convenios para exportar");
-  downloadSheet("convenios.xlsx",["Documento","Tipo","Marca","Contacto","Vigente desde","Vigente hasta","Archivo"],rows);}
+  downloadSheet("convenios.xlsx",["N°","Marca","Documento","Tipo","Contacto","Vigente desde","Vigente hasta","Archivo"],rows);}
 
 function askAI(q){if(!q||!q.trim())return;const body=$("#chatBody");$("#chatInput").value="";body.innerHTML+=`<div class="bubble user">${h(q)}</div>`;body.scrollTop=body.scrollHeight;
   setTimeout(()=>{body.innerHTML+=`<div class="bubble ai">${aiAnswer(q)}</div>`;body.scrollTop=body.scrollHeight},400)}
@@ -3810,11 +3770,11 @@ function syncUsers(){if(!fbDb||!USER||USER.role!=="admin")return;const b=fbDb.ba
 /* Estado de vista por usuario (filtros, orden, agrupación, borradores). Nunca se comparte entre sesiones:
    se reinicia al iniciar y al cerrar sesión. Con backend (Sprint 3) se guardará por usuario en su perfil. */
 function resetUserUI(){
-  comView="table";comFilter={cat:"all",sub:"",q:"",kam:"",estado:"",file:"",msi:"",promo:"",inc:""};
+  comView="table";comFilter={cat:"all",sub:"",q:"",kam:"",estado:"",file:"",promo:"",inc:""};
   crmF={...CRM_DEF};crmSort={k:"seg",dir:-1};mdShowAll=false;
   pvF={...PV_DEF};pvGroup="brand";pvCollapsed=new Set();pvEdit=null;pvDraft=null;pvLimit=200;
   dashFilter={kam:"",brand:"",from:"",to:""};bibTab="convenios";bulkPlan=null;
-  draftPuntos=[];draftFields=[];draftConvFile=null;draftMsi={on:false,desde:"",plazos:[3,6,12]};
+  draftPuntos=[];draftFields=[];draftConvFile=null;
   closeModal();toggleNav(false);$("#content").innerHTML="";window.scrollTo(0,0);}
 function login(u){resetUserUI();USER=u;CLIENT=null;try{sessionStorage.setItem("kamhub:user",JSON.stringify({em:u.em}));sessionStorage.removeItem("kamhub:client");}catch(e){}
   $("#loginScreen").classList.add("hidden");$("#appRoot").classList.add("hidden");showClientPicker();}
@@ -4108,7 +4068,7 @@ async function fileClear(){if(!CLIENT)return;const pre=fileKey("");try{const db=
   st.openCursor().onsuccess=e=>{const cur=e.target.result;if(!cur)return;if(String(cur.key).startsWith(pre))cur.delete();cur.continue();};}catch(e){}}
 /* Cliente: solo lectura. Envuelve las funciones que crean o modifican datos para que no actúen con ese rol,
    aunque se invoquen desde la consola, un atajo o un botón que el CSS no haya ocultado. */
-const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","togglePdvMsi","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","deleteBank","createBank","onBankFile","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage","confirmDeleteDeal","openDealEdit","saveDealEdit"];
+const RO_FNS=["openCommerceModal","openBulkImportModal","openConvenioModal","openBankModal","openPvEdit","deactivatePdv","reactivatePdv","openCampaignModal","openIncentiveModal","openNewDeal","openDealAction","openRenewModal","deleteBank","createBank","onBankFile","cancelPromo","createRenewals","confirmReset","openResultsModal","openPortfolioModal","toggleTask","attachConvFile","onConvFile","quickStage","confirmDeleteDeal","openDealEdit","saveDealEdit"];
 RO_FNS.forEach(n=>{const fn=window[n];if(typeof fn!=="function")return;window[n]=function(...a){if(isClient()){if(n!=="openPvEdit")toast("Tu acceso es de solo lectura");return;}return fn.apply(this,a);};});
 try{localStorage.removeItem("kamhub:data:v2");}catch(e){} // almacén anterior (un solo programa, con demo): ya no se usa
 if(USE_FB){$("#gLogin").hidden=loginMode!=="operador";$("#pwLogin").hidden=loginMode!=="cliente";fbInitAuth();}
@@ -4166,20 +4126,21 @@ window.revChip = function (d) {
 /* ---- Mensajes ---- */
 var PROMO_RUBRO = {
   "Restaurantes": "15% de descuento pagando con Sip de lunes a jueves, o un postre o bebida de cortesía",
-  "Experiencias": "10% en la estadía, tour o pasaje, o cuotas sin intereses con Sip",
-  "Moda": "20% en la segunda prenda y 3 cuotas sin intereses con Sip",
+  "Experiencias": "10% en la estadía, tour o pasaje pagando con Sip",
+  "Moda": "20% en la segunda prenda pagando con Sip",
   "Belleza": "15% de descuento pagando con Sip",
-  "Tecnología": "hasta 6 cuotas sin intereses con Sip",
-  "Electrohogar": "hasta 12 cuotas sin intereses con Sip",
-  "Hogar": "cuotas sin intereses desde S/ 300 con Sip",
-  "Motos": "10% en mantenimiento o repuestos y cuotas con Sip",
-  "Automotriz": "10% en mantenimiento o repuestos y cuotas con Sip",
-  "Salud": "20% en lunas o tratamientos y cuotas sin intereses con Sip",
+  "Tecnología": "10% de descuento en accesorios pagando con Sip",
+  "Electrohogar": "un descuento exclusivo pagando con Sip",
+  "Hogar": "10% de descuento en compras desde S/ 300 pagando con Sip",
+  "Motos": "10% en mantenimiento o repuestos pagando con Sip",
+  "Automotriz": "10% en mantenimiento o repuestos pagando con Sip",
+  "Salud": "20% en lunas o tratamientos pagando con Sip",
   "Entretenimiento": "2x1 un día a la semana pagando con Sip",
   "Deporte": "matrícula gratis o 15% de descuento pagando con Sip",
   "Educación": "15% de descuento pagando con Sip"
 };
-function _ciudad(d) { return /^Brian/.test(d.kam || "") ? "Juliaca" : "Ayacucho"; }
+// Ciudad del mensaje: la zona del KAM dueño (Juliaca → Patricia, Ayacucho → Rommel…), siguiendo los relevos de cartera
+function _ciudad(d) { var k = (typeof dealKam === "function" && dealKam(d)) || d.kam || ""; k = KAM_RELEVOS[k] || k; return kamGeo(k)[0] || CIUDADES_ACTIVAS()[0]; }
 function _contacto(d) { return (typeof CONTACTS !== "undefined" && CONTACTS.find(function (c) { return c.id === d.contactId; })) || {}; }
 function _saludo(c) { var n = (c.name || "").trim(); return !n || /^canal oficial/i.test(n) ? "Hola" : "Hola, " + n.split(/\s+/)[0].replace(/^./, function (x) { return x.toUpperCase(); }).replace(/^(.)(.*)$/, function (m, a, b) { return a + b.toLowerCase(); }); }
 function _kamNombre(d) { return (USER && USER.role === "kam" ? USER.name : d.kam) || "el equipo"; }
@@ -17431,7 +17392,7 @@ window.logMsg = function (id, canal) {
       const campos = {};
       Object.entries(u.campos_nuevos_o_cambiados).forEach(([k, v]) => {
         if (same(d[k], v)) return;
-        if (PROTEGIDO(d) && (["etapa", "next", "nextDate", "lostReason", "lostNote"].includes(k) || !vacio(d[k]))) { r.conflictos.push(u.brand + ": «" + k + "» es de Francisco, se respeta"); return; }
+        if (PROTEGIDO(d) && (["etapa", "next", "nextDate", "lostReason", "lostNote"].includes(k) || !vacio(d[k]))) { r.conflictos.push(u.brand + ": «" + k + "» es de la cartera de Ayacucho (Francisco, hoy Rommel), se respeta"); return; }
         if (!same(d[k], (u.valor_anterior || {})[k])) { r.conflictos.push(u.brand + ": «" + k + "» lo cambió un KAM después del 05-dic, se respeta"); return; }
         campos[k] = v;
       });
