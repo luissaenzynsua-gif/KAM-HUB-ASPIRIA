@@ -25,7 +25,7 @@ _Push del 17-dic-2026: después de «Published», pegar las reglas y entrar como
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| — | — | (se irán agregando aquí) |
+| `ebccb23` | 18-dic-2026 | Rommel Oriundo reemplaza a Francisco Huamantinco en Ayacucho (recibe toda su cartera). **Al publicar:** entrar como Admin a Tarjeta SIP (las reglas no cambian). |
 
 ## Día de publicación
 
