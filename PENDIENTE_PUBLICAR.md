@@ -18,14 +18,17 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 | `42e4e72` | 17-dic-2026 | Patricia Valdivia reemplaza a Brian Huaquipaco en Juliaca (recibe toda su cartera); Brian y Francisco Huamantinco ya no entran; Ayacucho queda a nombre de Francisco. |
 | `29ac81d` | 17-dic-2026 | Ayacucho con KAM pendiente: los prospectos de Francisco siguen en la zona Ayacucho del CRM (no «Sin zona asignada»). |
 | `a61c52b` | 17-dic-2026 | Ayacucho sin KAM: sigue como zona de trabajo y editar sus comercios no los pasa a otro KAM. **Al publicar:** pegar `firestore.rules` en la consola de Firebase y entrar como Admin a Tarjeta SIP. |
+| `ebccb23` | 18-dic-2026 | Rommel Oriundo reemplaza a Francisco Huamantinco en Ayacucho (recibe toda su cartera). **Al publicar:** entrar como Admin a Tarjeta SIP (las reglas no cambian). |
+| `8c6a37b` | 18-dic-2026 | Sin MSI en todo el sistema; Biblioteca foliada (N°), marca antes que convenio y en orden alfabético; los mensajes a prospectos toman la ciudad de la zona del KAM. |
 
 _Push del 17-dic-2026: después de «Published», pegar las reglas y entrar como Admin a Tarjeta SIP (aplica el relevo y crea el perfil de Patricia)._
+_Push del 18-dic-2026: después de «Published», entrar como Admin a Tarjeta SIP (pasa Ayacucho a Rommel y crea su perfil). Las reglas no cambian._
 
 ## Solo en local, sin push
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| `ebccb23` | 18-dic-2026 | Rommel Oriundo reemplaza a Francisco Huamantinco en Ayacucho (recibe toda su cartera). **Al publicar:** entrar como Admin a Tarjeta SIP (las reglas no cambian). |
+| — | — | (se irán agregando aquí) |
 
 ## Día de publicación
 
