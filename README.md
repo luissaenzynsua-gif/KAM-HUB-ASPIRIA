@@ -28,8 +28,9 @@ El login tiene dos pestañas: **Cliente** y **Operador** (KAM y administradores)
 |---|---|---|---|---|
 | `luis.saenz@aspiriateam.com` · `stefano.agurto@aspiriateam.com` | Operador | Admin | Todos | Todo, consolidado, y gestiona todo (panel Admin incluido) |
 | `patricia.valdivia@aspiriateam.com` (Juliaca; desde el 17-dic-2026 reemplaza a Brian Huaquipaco, que antes reemplazó a Oscar Cano: ambas carteras pasan a Patricia vía `KAM_RELEVOS`) | Operador | KAM | Tarjeta SIP | Solo su cartera: Mi día, CRM, campañas, PDV, Biblioteca, dashboards y exportables |
+| `rommel.oriundo@aspiriateam.com` (Ayacucho; desde el 18-dic-2026 reemplaza a Francisco Huamantinco: su cartera pasa a Rommel vía `KAM_RELEVOS`) | Operador | KAM | Tarjeta SIP | Solo su cartera: Mi día, CRM, campañas, PDV, Biblioteca, dashboards y exportables |
 
-Sin acceso desde el 17-dic-2026: Francisco Huamantinco (su cartera de Ayacucho queda a su nombre, sin reasignar; la ven los administradores) y Brian Huaquipaco.
+Sin acceso desde el 17-dic-2026: Francisco Huamantinco (su cartera de Ayacucho pasó a Rommel Oriundo el 18-dic) y Brian Huaquipaco (su cartera pasó a Patricia Valdivia). Si un KAM sale sin reemplazo, su zona se anota en `KAM_PENDIENTE` para que sus marcas sigan en esa zona.
 
 Pestaña **Cliente**: el cliente escribe solo su **usuario** (ej. `gestionsip`) y la app completa `@aspiriateam.com`. Usuario actual: `gestionsip` → `gestionsip@aspiriateam.com` (Tarjeta SIP, solo lectura). Para crear otro: (1) agregarlo a `USERS` con `role:"cliente"` y su lista `clients`, y publicar; (2) crearlo en la consola de Firebase → Authentication → Usuarios → Agregar usuario (usuario@aspiriateam.com + contraseña); (3) que un administrador entre una vez. Si olvida la contraseña, se restablece desde la consola (el buzón no existe).
 
