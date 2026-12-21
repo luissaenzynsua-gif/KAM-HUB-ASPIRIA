@@ -49,6 +49,12 @@ La instancia arranca **vacía** (`DEMO_MODE=false` en `index.html`): sin comerci
 - Los PDF de convenios y adendas y los logos y fotos del banco se guardan en **Firestore** partidos en trozos de ~900 KB (`clients/{cliente}/files/{idConvenio}` y `clients/{cliente}/assets/{idArchivo}`, cada uno con `chunks/{i}`), así no hace falta Firebase Storage ni el plan Blaze. Los descargan el admin y el cliente (todos) y cada KAM (solo su cartera); los KAM y admin suben, editan y eliminan logos y fotos; las reglas lo exigen en el servidor. Los PDF que un navegador tenía guardados de antes se suben solos cuando esa persona vuelve a entrar.
 - Capacidad del plan gratuito (Spark): 1 GiB guardado en total y 10 GiB de descarga al mes. Con PDF de 1–2 MB alcanza para cientos de convenios; con el máximo de 10 MB, unos 80.
 
+## Categorías y malla de promociones
+
+- **Categorías y subcategorías oficiales:** las de la pestaña «CATEG. Y SUBCATEGORIAS» de la malla del cliente (`CATEG_DEF` en `index.html`). Se usan en el CRM, en Comercios y en Campañas. El admin añade categorías y subcategorías en **Panel Admin → Categorías y subcategorías** (por programa); el KAM puede escribir una subcategoría nueva con «Otra (especificar)» y el admin la suma a la lista. Los registros con las categorías anteriores (Moda, Tecnología…) no se reescriben: `catOf()` las traduce al leerlas (Moda → Moda y belleza · Ropa; Belleza → Moda y belleza · Bienestar; Automotriz → Viajes y Transportes · Automotriz; las demás → Otros con la categoría anterior como subcategoría).
+- **Malla de promociones:** Campañas & Incentivos → Exportar → «Malla de promociones». Excel con las pestañas COMERCIOS, PROMOS y CATEG. Y SUBCATEGORIAS, mismas columnas y colores que la plantilla (`ACTIVOS/ESTRUCTURA MALLA ASPIRIA (1).xlsx`). Entran las campañas vigentes y programadas. Las columnas negras (Slug, Disponibilidad, Info, Descripción) se arman solas desde el título, el cupón y el detalle del legal (`mallaAuto()`); el KAM las ve y corrige en el formulario de la campaña.
+- **Fecha de entrega:** la programa el admin en **Panel Admin → Malla de promociones**. Los KAM la ven en Campañas & Incentivos y en Mi día (desde 14 días antes) con los comercios afiliados que aún no tienen campaña.
+
 ## Firebase
 
 - `index.html` trae la configuración web (`FIREBASE_CONFIG`); no es secreta, la seguridad la dan las reglas.
