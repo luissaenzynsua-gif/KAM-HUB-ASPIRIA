@@ -2236,7 +2236,9 @@ function openCrmExport(){const rows=crmRows();if(!rows.length)return toast("No h
     ["exportCrmPdf()","PDF","Informe PDF","Indicadores, distribución por etapa y una fila por prospecto: validación, redes, locales, Maps, última y próxima acción. Listo para enviar o presentar."],
     ["exportCrm(true)","XLS","Excel · Resumen simplificado","Solo identificación y calificación: marca, categoría, KAM, provincia, etapa, validación del cliente, redes y seguidores, locales y transacciones mensuales (de mayor a menor)."],
     ["exportCrm()","XLS","Excel · Gestiones","Una fila por prospecto: etapa, validación del cliente, redes y seguidores, locales, transacciones, link de Maps, contactos, última y próxima acción."]]);}
-function openComExport(){exportMenu("Exportar comercios","",[
+function openComExport(){exportMenu("Exportar comercios",MALLA.entrega?`Fecha de entrega de la malla: <b style="color:var(--ink)">${fmtDate(MALLA.entrega)}</b>`:"",[
+  // la malla también se exporta desde aquí: el cliente no tiene la sección Campañas
+  ["exportMalla()","XLS","Excel · Malla de promociones (formato del cliente)","Pestañas COMERCIOS, PROMOS y CATEG. Y SUBCATEGORIAS con las campañas vigentes y programadas de todos los comercios."],
   ["exportMarcas()","XLS","Excel · Comercios (vista actual)","Una fila por comercio con los filtros y la búsqueda aplicados: PDV, códigos, convenio, programas e incentivos."],
   ["exportClientes()","XLS","Excel · Contactos","Contacto, cargo, celular, email, salud y convenio de cada comercio."],
   ["exportConvenios()","XLS","Excel · Convenios","Convenio, comercio, contacto y vigencia."],
