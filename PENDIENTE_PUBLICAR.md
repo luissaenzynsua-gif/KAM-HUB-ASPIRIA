@@ -29,7 +29,9 @@ _Push del 21-dic-2026: después de «Published», entrar como Admin a Tarjeta SI
 
 ## Solo en local, sin push
 
-_(Nada por ahora.)_
+| Commit | Fecha | Cambio |
+|---|---|---|
+| `58c3341` | 21-dic-2026 | CRM en celular: botón «Filtros» con KAM, provincia, categoría, validación, etapa y acción; barra de etapas (Prospecto, Contactado…) e indicadores visibles. Antes se ocultaban en pantallas pequeñas. |
 
 ## Día de publicación
 
