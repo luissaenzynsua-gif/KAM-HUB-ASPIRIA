@@ -548,13 +548,17 @@ th.sortable:hover,th.sorted{color:var(--navy)}
   .app{grid-template-columns:minmax(0,1fr)}.main,.content,.crm-topbar{min-width:0}
   .crm-views{max-width:100%;min-width:0}
   .m-only{display:flex}.d-only{display:none!important}
-  /* CRM: tarjetas en vez de tabla (la tabla de 980px no cabe); sin indicadores ni filtros. Solo el CRM: Mi día y PDV conservan los suyos */
-  #crmStats,#crmStages,#crmFilters,#crmTable{display:none!important}
+  /* CRM: tarjetas en vez de tabla (la tabla de 980px no cabe). Indicadores y etapas en versión compacta; filtros (KAM, provincia, etapa…) en un panel plegable */
+  #crmTable{display:none!important}
+  .crm-stats{gap:6px;margin-top:12px}.crm-stat{padding:8px 10px}.crm-stat-v{font-size:20px}
+  .crm-stage{flex:0 0 auto;min-width:96px;padding:6px 10px}
+  #crmFilters{display:none;flex-direction:column;align-items:stretch;padding:10px 12px}#crmFilters.m-open{display:flex}
+  #crmFilters .crm-fw{width:100%;height:40px}#crmFilters .crm-fw select{flex:1;max-width:none;font-size:16px;height:38px}
   .crm-mlist{display:block}
   .crm-main-top{flex-direction:column;align-items:stretch}
   .crm-main-top .search{width:auto!important;margin:8px 12px!important}
   .crm-main-top>.btn{display:none}
-  .crm-zona-m{padding:0 12px 10px}.crm-zona-m .crm-fw{width:100%}.crm-zona-m .crm-fw select{flex:1;max-width:none}
+  .crm-zona-m{padding:0 12px 10px}.crm-zona-m .btn{width:100%;justify-content:center}
   .crm-head-actions .btn{flex:1;justify-content:center}
   .crm-head-actions .btn-ghost:not([onclick="openCrmExport()"]){display:none} /* en celular y tablet solo quedan Exportar y Nueva gestión */
   .crm-mcard .crm-next{flex-direction:row;align-items:center;gap:8px}.crm-mcard .crm-next>span:last-child{white-space:normal;max-width:none}
@@ -2056,8 +2060,8 @@ VIEWS.crm=()=>{const all=allDealRows(),T=crmF.tipo;
   <div class="card" style="margin-top:14px">
     <div class="crm-topbar crm-main-top"><div class="crm-views" id="crmViews"></div>
       <div class="search" style="margin:0 8px 0 auto;width:240px;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><input id="crmQ" value="${h(crmF.q)}" placeholder="Buscar marca, contacto, acción…" oninput="crmF.q=this.value;renderCrm()"/></div><button class="btn btn-ghost btn-sm" style="margin-right:12px" onclick="setCrmTipo(crmF.tipo)">Limpiar filtros</button></div>
-    <div class="m-only crm-zona-m" style="flex-direction:column;gap:6px">${seesAll()?zonaSel.replace('id="crmZona"','id="crmZonaM"'):""}${catSel.replace('id="crmCat"','id="crmCatM"')}</div>
-    <div class="crm-filters" id="crmFilters">
+    <div class="m-only crm-zona-m" style="flex-direction:column;gap:6px"><button id="crmFiltBtn" class="btn btn-sm ${CRM_FKEYS.some(k=>crmF[k])?"btn-primary":"btn-ghost"}" onclick="toggleCrmFiltM()">${crmFiltLbl()}</button></div>
+    <div class="crm-filters ${crmFiltM?"m-open":""}" id="crmFilters">
       ${catSel}
       ${seesAll()?zonaSel:""}
       ${seesAll()?sel("crmKam","kam","KAM",kams.map(k=>[k,k])):""}
@@ -2066,12 +2070,19 @@ VIEWS.crm=()=>{const all=allDealRows(),T=crmF.tipo;
       ${T==="estac"||T==="all"?sel("crmTemp","temp","Temporada",TEMPORADAS.map(t=>[t.n,t.n.replace("Campaña ","")])):""}
       ${T==="renov"?sel("crmConv","conv","Convenio",[["Vigente","Vigente"],["Por vencer","Por vencer"],["Vencido","Vencido"],["alerta","Por vencer o vencido"],["pendiente","Archivo pendiente"]]):""}
       ${sel("crmNext","next","Acción",[["overdue","Vencida"],["today","Hoy"],["week","Hoy y 7 días"],["later","Más adelante"],["none","Sin acción"]])}
+      <button class="btn btn-ghost btn-sm m-only" style="justify-content:center" onclick="setCrmTipo(crmF.tipo)">Limpiar filtros</button>
     </div>
     <div id="crmTable"></div>
     <div id="crmMobile" class="crm-mlist"></div>
   </div>`;};
 function setCrmF(k,v){crmF[k]=v;const id="#crm"+k[0].toUpperCase()+k.slice(1);
-  [$(id),$(id+"M")].forEach(el=>{if(el){el.value=v;el.parentElement.classList.toggle("active",!!v);}});renderCrm();}
+  [$(id),$(id+"M")].forEach(el=>{if(el){el.value=v;el.parentElement.classList.toggle("active",!!v);}});crmFiltLbl();renderCrm();}
+// celular y tablet: los filtros van en un panel plegable (abierto o cerrado se recuerda al volver al CRM)
+const CRM_FKEYS=["cat","zona","kam","val","etapa","temp","conv","next"];let crmFiltM=false;
+function toggleCrmFiltM(){crmFiltM=!crmFiltM;$("#crmFilters").classList.toggle("m-open",crmFiltM);crmFiltLbl();}
+function crmFiltLbl(){const n=CRM_FKEYS.filter(k=>crmF[k]).length,b=$("#crmFiltBtn");
+  const t=`${crmFiltM?"Ocultar filtros":"Filtros"}${seesAll()?" · KAM, provincia, etapa…":" · categoría, etapa, acción…"}${n?` (${n} activo${n>1?"s":""})`:""}`;
+  if(b){b.textContent=t;b.className="btn btn-sm "+(n?"btn-primary":"btn-ghost");}return t;}
 function setCrmView(k){crmF.view=k;renderCrm();}
 function setCrmSort(k){crmSort=crmSort.k===k?{k,dir:-crmSort.dir}:{k,dir:k==="salud"||k==="seg"||k==="trx"?-1:1};renderCrm();}
 const stageChip=e=>`<span class="chip" style="background:${ETAPA_COLOR[e]}1f;color:${ETAPA_COLOR[e]}"><span class="d" style="background:${ETAPA_COLOR[e]}"></span>${h(e)}</span>`;
@@ -2131,7 +2142,7 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
       ${isClient()?"":`<div class="mc-next">${nextCell(r)}</div>`}
       ${r.tipo==="afil"&&(r.val||isClient())?`<div class="mc-acts" style="align-items:center;flex-wrap:wrap">${r.val?valChip(r.val)+(isRej(r.val)?`<span class="faint" style="font-size:11.5px">${h(valMotivo(r.val))}</span>`:""):""}${valBtns(r.d,"btn-sm mc-act")}${rejLostBtn(r,"btn-sm mc-act")}</div>`:""}
       ${isClient()?"":`<div class="mc-acts"><button class="btn btn-primary btn-sm mc-act" onclick="event.stopPropagation();openDealEdit(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>Editar datos</button>${r.open?`<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button>`:""}</div><div class="mc-acts" style="margin-top:8px">${contactIcons(r.d,1)}</div>`}
-    </div>`;}).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")} · la gestión completa (filtros e indicadores) está en la versión de escritorio</div>`
+    </div>`;}).join("")+`<div class="faint" style="font-size:11.5px;padding:10px 14px">${plural(S.total,"gestión","gestiones")}</div>`
     :`<div class="crm-mempty"><div style="font-weight:600">Sin gestiones en esta vista</div><div class="faint" style="margin-top:4px;font-size:12.5px">${isClient()?"Cambia la vista o los filtros.":"Crea una con «Nueva gestión»."}</div></div>`;
   $("#crmTable").innerHTML=rows.length?`<div class="tbl-wrap crm-scroll"><table class="table crm-table"><thead><tr>${C.map(c=>c[0]).join("")}</tr></thead>
     <tbody>${rows.map(r=>`<tr class="${r.nextSt==="overdue"?"row-alert":""} ${rejOpen(r)?"row-rej":""}" onclick="openDealDetail(${r.d.id})">${C.map(c=>`<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody>
