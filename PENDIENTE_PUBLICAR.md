@@ -29,6 +29,7 @@ _Push del 18-dic-2026: después de «Published», entrar como Admin a Tarjeta SI
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `46a6045` | 21-dic-2026 | CRM: contactos adicionales en el prospecto, transacciones mensuales (columna ordenable de mayor a menor) y Excel «Resumen simplificado». Categorías y subcategorías oficiales de la malla en todo el sistema (editables en Admin). Exportable «Malla de promociones» (formato del cliente) con fecha de entrega programada por el admin. **Al publicar:** entrar como Admin a Tarjeta SIP y programar la fecha de entrega en Panel Admin. Las reglas no cambian. |
+| `d22d851` | 21-dic-2026 | El cliente también exporta la malla de promociones (Comercial → Exportar), porque no tiene la sección Campañas. |
 
 ## Día de publicación
 
