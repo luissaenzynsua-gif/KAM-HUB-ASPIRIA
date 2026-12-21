@@ -20,16 +20,16 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 | `a61c52b` | 17-dic-2026 | Ayacucho sin KAM: sigue como zona de trabajo y editar sus comercios no los pasa a otro KAM. **Al publicar:** pegar `firestore.rules` en la consola de Firebase y entrar como Admin a Tarjeta SIP. |
 | `ebccb23` | 18-dic-2026 | Rommel Oriundo reemplaza a Francisco Huamantinco en Ayacucho (recibe toda su cartera). **Al publicar:** entrar como Admin a Tarjeta SIP (las reglas no cambian). |
 | `8c6a37b` | 18-dic-2026 | Sin MSI en todo el sistema; Biblioteca foliada (N°), marca antes que convenio y en orden alfabético; los mensajes a prospectos toman la ciudad de la zona del KAM. |
+| `46a6045` | 21-dic-2026 | CRM: contactos adicionales en el prospecto, transacciones mensuales (columna ordenable de mayor a menor) y Excel «Resumen simplificado». Categorías y subcategorías oficiales de la malla en todo el sistema (editables en Admin). Exportable «Malla de promociones» (formato del cliente) con fecha de entrega programada por el admin. **Al publicar:** entrar como Admin a Tarjeta SIP y programar la fecha de entrega en Panel Admin. Las reglas no cambian. |
+| `d22d851` | 21-dic-2026 | El cliente también exporta la malla de promociones (Comercial → Exportar), porque no tiene la sección Campañas. |
 
 _Push del 17-dic-2026: después de «Published», pegar las reglas y entrar como Admin a Tarjeta SIP (aplica el relevo y crea el perfil de Patricia)._
 _Push del 18-dic-2026: después de «Published», entrar como Admin a Tarjeta SIP (pasa Ayacucho a Rommel y crea su perfil). Las reglas no cambian._
+_Push del 21-dic-2026: después de «Published», entrar como Admin a Tarjeta SIP y programar la fecha de entrega de la malla en Panel Admin. Las reglas no cambian._
 
 ## Solo en local, sin push
 
-| Commit | Fecha | Cambio |
-|---|---|---|
-| `46a6045` | 21-dic-2026 | CRM: contactos adicionales en el prospecto, transacciones mensuales (columna ordenable de mayor a menor) y Excel «Resumen simplificado». Categorías y subcategorías oficiales de la malla en todo el sistema (editables en Admin). Exportable «Malla de promociones» (formato del cliente) con fecha de entrega programada por el admin. **Al publicar:** entrar como Admin a Tarjeta SIP y programar la fecha de entrega en Panel Admin. Las reglas no cambian. |
-| `d22d851` | 21-dic-2026 | El cliente también exporta la malla de promociones (Comercial → Exportar), porque no tiene la sección Campañas. |
+_(Nada por ahora.)_
 
 ## Día de publicación
 
