@@ -17,7 +17,9 @@ _(Nada por ahora.)_
 
 ## Solo en local, sin push
 
-_(Nada por ahora.)_
+| Commit | Fecha | Cambio |
+|---|---|---|
+| `8d201d2` | 22-dic-2026 | Convenios (PDF), logos, fotos y editables hasta **40 MB**. Se guardan comprimidos sin pérdida cuando el formato lo permite y se descarga siempre el archivo original. Las fotos ya no se recomprimen. Las reglas no cambian. |
 
 ## Día de publicación
 
