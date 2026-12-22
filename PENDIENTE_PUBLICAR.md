@@ -13,13 +13,15 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 
 ## En GitHub, esperando deploy
 
-_(Nada por ahora.)_
-
-## Solo en local, sin push
-
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `8d201d2` | 22-dic-2026 | Convenios (PDF), logos, fotos y editables hasta **40 MB**. Se guardan comprimidos sin pérdida cuando el formato lo permite y se descarga siempre el archivo original. Las fotos ya no se recomprimen. Las reglas no cambian. |
+
+_Push del 22-dic-2026 (archivos 40 MB): después de «Published», recargar con Ctrl + F5. Las reglas no cambian._
+
+## Solo en local, sin push
+
+_(Nada por ahora.)_
 
 ## Día de publicación
 
