@@ -25,6 +25,7 @@ _Push del 22-dic-2026 (archivos 40 MB): después de «Published», recargar con 
 |---|---|---|
 | `0dd989d` | 22-dic-2026 | Malla de promociones: Descripción y Disponibilidad ya no salen vacías. Un campo de malla borrado en la campaña vuelve a lo automático. «Válido (únicamente) en el local / la barbería» va a Descripción. Si el legal no dice dónde se usa, se pone «Válido en <producto>». Los medios de pago no se cuelan. Probado con Cusi, Frutelli y Hotel Illari Wari, sin cambios en los ejemplos anteriores. |
 | `ddd270f` | 22-dic-2026 | **Ortografía:** tildes y errores frecuentes se corrigen al guardar la campaña (título, legal, detalle, malla) y al exportar la malla; las marcas y los links no se tocan. **Revisión de la malla** antes de descargar: vigencia del legal vs la campaña, % del título vs el legal, Info/Descripción/Disponibilidad vacías, slug, RUC y razón social, fecha de entrega. **Slugs únicos** automáticos. **Banco:** descarga de logos en 165×165 (PNG transparente) y fotos en 512×476, 636×400 y 790×790 (JPG), una por una o en ZIP. |
+| `a0f5ad1` | 22-dic-2026 | **Puntos de venta y Dashboard:** nuevo estado «Promoción programada» (campaña registrada que aún no empieza); ya no cuenta como «Sin promoción». Filtro y tarjeta nuevos. El PDV marcado en la campaña se reconoce aunque esté escrito con otras mayúsculas, tildes o espacios. |
 
 ## Día de publicación
 
