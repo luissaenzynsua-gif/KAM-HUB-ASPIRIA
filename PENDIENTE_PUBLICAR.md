@@ -23,7 +23,9 @@ _Push del 22-dic-2026 (urgente): después de «Published», entrar como Admin a 
 
 ## Solo en local, sin push
 
-_(Nada por ahora.)_
+| Commit | Fecha | Cambio |
+|---|---|---|
+| `25bd76e` | 22-dic-2026 | **Protección de datos.** Antes de cambiar o borrar cualquier registro del servidor se guarda su versión anterior (colección «historial»): todo cambio se puede deshacer. Si un guardado va a reescribir más de 30 registros existentes de golpe, se frena: el Admin confirma o cancela, y a un KAM se le recarga la página. Las reglas no cambian. |
 
 ## Día de publicación
 
