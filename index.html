@@ -3071,7 +3071,7 @@ function openCommerceDetail(id){const b=COMMERCES.find(x=>x.id===id);if(!b)retur
 /* --- convenio: archivo real (se detecta si fue subido) --- */
 let draftConvFile=null;
 function readConvFile(f){if(!f)return null;
-  if(f.size>10*1024*1024){toast("El archivo supera 10 MB");return null;}
+  if(f.size>FILE_IN_MAX){toast(`El archivo pesa ${mb(f.size)}: el máximo es 40 MB`);return null;}
   if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf"){toast("Solo se aceptan archivos PDF");return null;}
   return {name:f.name,url:URL.createObjectURL(f),blob:f};}
 /* kind: "conv" (convenio en el formulario del comercio) · "adenda" (campaña estacional) */
@@ -3079,7 +3079,7 @@ function convFileDrop(current,kind="conv"){const lbl=kind==="adenda"?"adFileLbl"
   return `<label class="filedrop" style="display:block" ondragover="event.preventDefault();this.style.borderColor='var(--teal)'" ondragleave="this.style.borderColor=''" ondrop="event.preventDefault();this.style.borderColor='';onConvFile(event.dataTransfer.files[0],'${kind}')">
     <input type="file" accept=".pdf,application/pdf" hidden onchange="onConvFile(this.files[0],'${kind}')"/>
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
-    <div class="fd-t" id="${lbl}">${current?`✓ ${h(current)}`:"Arrastra o elige un archivo"}</div><div class="fd-s">${current?"Elige otro archivo para reemplazarlo":"PDF · máx. 10 MB · se guarda en Biblioteca"}</div></label>`;}
+    <div class="fd-t" id="${lbl}">${current?`✓ ${h(current)}`:"Arrastra o elige un archivo"}</div><div class="fd-s">${current?"Elige otro archivo para reemplazarlo":"PDF · hasta 40 MB · se comprime al guardarlo y se descarga el original · queda en Biblioteca"}</div></label>`;}
 function onConvFile(f,kind="conv"){const r=readConvFile(f);if(!r)return;if(kind==="adenda")draftAdenda=r;else draftConvFile=r;
   const l=$(kind==="adenda"?"#adFileLbl":"#cvFileLbl");if(l){l.textContent="✓ "+r.name;l.nextElementSibling.textContent="Listo para guardar";}}
 /* Archivo real: nombre + URL de sesión; el PDF se sube al servidor (lo ven admin, cliente y el KAM de la cartera)
@@ -3797,30 +3797,20 @@ const BANK_TYPES={"image/png":"PNG","image/jpeg":"JPG","image/webp":"WEBP","imag
 const BANK_EXT={png:"PNG",jpg:"JPG",jpeg:"JPG",webp:"WEBP",svg:"SVG",ai:"AI",eps:"EPS",pdf:"PDF",psd:"PSD",cdr:"CDR"};
 /* Editables (vectoriales o con capas): se guardan tal cual y comprimidos sin pérdida; no tienen miniatura */
 const BANK_EDIT=["AI","EPS","PDF","PSD","CDR"],BANK_RASTER=["PNG","JPG","WEBP"];
-const BANK_IMG_MAX=5*1024*1024,BANK_EDIT_MAX=30*1024*1024,BANK_IN_MAX=30*1024*1024;
+
 const isBankImg=a=>!!a&&!BANK_EDIT.includes(a.type);
 const mb=n=>(n/1048576).toLocaleString("es-PE",{maximumFractionDigits:1})+" MB";
-/* Fotos y logos PNG/JPG/WEBP pesados: se reducen en el navegador (lado mayor 2.500 px). Si no baja, queda el original */
-async function shrinkImage(f,T){if(f.size<=1.5*1024*1024)return null;
-  try{const bmp=await createImageBitmap(f),M=2500,k=Math.min(1,M/Math.max(bmp.width,bmp.height));
-    const c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
-    const mime=T==="JPG"?"image/jpeg":"image/webp"; // WEBP conserva la transparencia del PNG
-    const b=await new Promise(r=>c.toBlob(r,mime,T==="JPG"?.86:.9));if(!b||b.size>=f.size)return null;
-    return {blob:b,type:T==="JPG"?"JPG":"WEBP",name:f.name.replace(/\.[^.]+$/,"")+(T==="JPG"?".jpg":".webp")};}catch(e){return null;}}
 async function readBankFile(f){if(!f)return null;const ext=(f.name.split(".").pop()||"").toLowerCase();
   const T=BANK_EXT[ext]||BANK_TYPES[f.type];
   if(!T){toast("Formatos admitidos: SVG, PNG, JPG, WEBP y editables AI, EPS, PDF, PSD o CDR");return null;}
-  if(f.size>BANK_IN_MAX){toast(`El archivo pesa ${mb(f.size)}: el máximo es 30 MB`);return null;}
-  let r={name:f.name,blob:f,type:T,orig:f.size};
-  if(BANK_RASTER.includes(T)){const sm=await shrinkImage(f,T);if(sm)r={...r,...sm};
-    if(r.blob.size>BANK_IMG_MAX){toast(`La imagen sigue pesando ${mb(r.blob.size)} después de comprimirla: el máximo es 5 MB`);return null;}}
-  else if(T==="SVG"&&f.size>BANK_IMG_MAX&&!window.CompressionStream){toast("El SVG supera 5 MB");return null;}
-  r.url=URL.createObjectURL(r.blob);return r;}
+  if(f.size>FILE_IN_MAX){toast(`El archivo pesa ${mb(f.size)}: el máximo es 40 MB`);return null;}
+  // se guarda el archivo original (sin recomprimir la imagen): al descargarlo sale idéntico
+  return {name:f.name,blob:f,type:T,orig:f.size,url:URL.createObjectURL(f)};}
 async function onBankFile(f){const lbl=$("#bkFileLbl");if(f&&lbl){lbl.textContent="Preparando "+f.name+"…";}
   const r=await readBankFile(f);if(!r){if(lbl)lbl.textContent="Arrastra o elige un archivo";return;}draftBank=r;modalDirty=true;
   $("#bkPrev").innerHTML=BANK_EDIT.includes(r.type)?`<div class="bk-edit">${r.type}<small>editable</small></div>`:`<img src="${r.url}" alt=""/>`;
   $("#bkFileLbl").textContent="✓ "+r.name;
-  $("#bkFileLbl").nextElementSibling.textContent=r.blob.size<r.orig?`Listo para guardar · comprimido de ${mb(r.orig)} a ${mb(r.blob.size)}`:`Listo para guardar · ${mb(r.blob.size)}${BANK_EDIT.includes(r.type)||r.type==="SVG"?" (se comprime al subirlo, sin perder calidad)":""}`;
+  $("#bkFileLbl").nextElementSibling.textContent=`Listo para guardar · ${mb(r.blob.size)} · se comprime al subirlo y se descarga el original`;
   if(BANK_EDIT.includes(r.type)&&$("#bk_kind").value==="Logo")$("#bk_kind").value="Logo editable";
   if(!$("#bk_name").value.trim())$("#bk_name").value=r.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ");}
 function openBankModal(editId){const a=editId?BANK.find(x=>x.id===editId):null;if(editId&&!a)return;draftBank=null;
@@ -3834,7 +3824,7 @@ function openBankModal(editId){const a=editId?BANK.find(x=>x.id===editId):null;i
       <label class="filedrop" style="display:block" ondragover="event.preventDefault();this.style.borderColor='var(--teal)'" ondragleave="this.style.borderColor=''" ondrop="event.preventDefault();this.style.borderColor='';onBankFile(event.dataTransfer.files[0])">
         <input type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.ai,.eps,.pdf,.psd,.cdr" hidden onchange="onBankFile(this.files[0])"/>
         <div id="bkPrev" class="bk-prev">${a&&a.file?(isBankImg(a)?`<img data-bk="${a.id}" alt=""/>`:`<div class="bk-edit">${h(a.type)}<small>editable</small></div>`):""}</div>
-        <div class="fd-t" id="bkFileLbl">${a&&a.file?"✓ "+h(a.file):"Arrastra o elige un archivo"}</div><div class="fd-s">${a&&a.file?"Elige otro archivo para reemplazarlo":"Imagen: SVG · PNG · JPG · WEBP (las pesadas se comprimen solas) · Editable: AI · EPS · PDF · PSD · CDR, hasta 30 MB"}</div></label></div>
+        <div class="fd-t" id="bkFileLbl">${a&&a.file?"✓ "+h(a.file):"Arrastra o elige un archivo"}</div><div class="fd-s">${a&&a.file?"Elige otro archivo para reemplazarlo":"Imagen: SVG · PNG · JPG · WEBP · Editable: AI · EPS · PDF · PSD · CDR · hasta 40 MB · se descarga el original"}</div></label></div>
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createBank(${a?a.id:0})">${a?"Guardar cambios":"Guardar archivo"}</button></div>`;
   openModal();if(a)loadBankThumbs();}
 function setBankFile(a,r){a.file=r.name;a.type=r.type;a.fileV=Date.now();a.fileUrl=r.url;_thumbs.delete(a.id);
@@ -4479,7 +4469,7 @@ async function fileGet(key){try{const db=await idb();return await new Promise(ok
    (un documento admite hasta 1 MiB): clients/{cliente}/files/{idConvenio} (nombre, tamaño, n° de trozos) y .../chunks/{i} (bytes).
    Las reglas dejan leerlos al admin, al cliente y al KAM dueño del comercio (campo kam del convenio, que fbPersist mantiene al día).
    IndexedDB queda como copia local: sirve sin conexión y para subir lo que se guardó antes de existir esta capa. */
-const FILE_CHUNK=900*1024,FILE_MAX_CHUNKS=Math.ceil(30*1024*1024/FILE_CHUNK);
+const FILE_IN_MAX=40*1024*1024,FILE_CHUNK=900*1024,FILE_MAX_CHUNKS=Math.ceil(FILE_IN_MAX/FILE_CHUNK);
 /* Compresión sin pérdida (gzip del navegador) para editables y SVG: al descargar el archivo sale idéntico al original */
 const gzOk=()=>typeof CompressionStream!=="undefined"&&typeof DecompressionStream!=="undefined";
 const gzip=async b=>new Uint8Array(await new Response(b.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
@@ -4494,8 +4484,9 @@ const fileDoc=(id,K=FK.conv)=>fbClient().collection(K.col).doc(String(id));
 const _upl=new Map(); // subidas en curso (colección:id → promesa)
 function fileUpload(rec,blob,quiet,K=FK.conv){if(!USE_FB||!fbDb||!CLIENT||!canWriteData())return Promise.resolve(false);const id=String(rec.id),uk=K.col+":"+id;
   const p=(async()=>{let u8=new Uint8Array(await blob.arrayBuffer()),gz=false;const size=u8.length;
-    if(K===FK.bank&&!BANK_RASTER.includes(rec.type)&&gzOk()){const z=await gzip(blob);if(z.length<u8.length*.95){u8=z;gz=true;}}
-    if(u8.length>FILE_MAX_CHUNKS*FILE_CHUNK)throw new Error(`pesa ${mb(u8.length)} aun comprimido; el máximo es 30 MB`);
+    // compresión sin pérdida (gzip): se usa solo si ahorra espacio; al descargar se descomprime y sale el archivo original
+    if(gzOk()){const z=await gzip(blob);if(z.length<u8.length*.97){u8=z;gz=true;}}
+    if(u8.length>FILE_MAX_CHUNKS*FILE_CHUNK)throw new Error(`pesa ${mb(u8.length)} aun comprimido; el máximo es 40 MB`);
     const n=Math.max(1,Math.ceil(u8.length/FILE_CHUNK)),ref=fileDoc(id,K);
     const kam=ownerKam(K===FK.conv?"CONVENIOS":"BANK",rec)||(isKamUser()?USER.kam:null);rec.kam=kam;
     await Promise.all(Array.from({length:n},(_,i)=>ref.collection("chunks").doc(String(i)).set({kam,b:firebase.firestore.Blob.fromUint8Array(u8.subarray(i*FILE_CHUNK,(i+1)*FILE_CHUNK))})));
