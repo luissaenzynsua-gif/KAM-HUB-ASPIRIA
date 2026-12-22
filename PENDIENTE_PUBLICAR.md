@@ -6,19 +6,14 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 
 ## Estado
 
-- **Último publicado en Netlify:** `332353c` (21-dic-2026)
+- **Último publicado en Netlify:** `74ca8bb` (21-dic-2026, 7:09 p. m.)
 - **Quién publica:** desde el 14-dic, el sitio `kamhubaspiria` está en la **cuenta personal** de Netlify (mismo enlace). El sitio viejo de la cuenta aspiriateam pasó a `kamhubaspiria-old`, sin créditos hasta el 17-dic.
 - **Regla:** solo un sitio con builds activos a la vez. **17-dic: `kamhubaspiria-old` quedó en «Stopped builds»** (Deploys → Deploy settings → Build settings → Build status). Para volver a la cuenta aspiriateam: reactivarlo y hacer el cambio de nombres al revés.
 - **Créditos:** cada cuenta Free tiene 300 al mes (unas 20 publicaciones); la de aspiriateam se renueva el 17 de cada mes.
 
 ## En GitHub, esperando deploy
 
-| Commit | Fecha | Cambio |
-|---|---|---|
-| `58c3341` | 21-dic-2026 | CRM en celular: botón «Filtros» con KAM, provincia, categoría, validación, etapa y acción; barra de etapas (Prospecto, Contactado…) e indicadores visibles. Antes se ocultaban en pantallas pequeñas. |
-| `e0a6665` | 21-dic-2026 | CRM en celular: «Registrar acción» pasa a ser el botón verde (actividad comercial) en cada tarjeta y en la ficha del prospecto; «Editar datos» queda como secundario. |
-
-_Push del 21-dic-2026 (2.º): después de «Published», recargar con Ctrl + F5. No hay que entrar como Admin ni tocar las reglas._
+_(Nada por ahora.)_
 
 ## Solo en local, sin push
 
@@ -42,3 +37,6 @@ _(Nada por ahora.)_
 | 17-dic-2026 | `6352cd1` (incluye `42e4e72`, `a61c52b` y `29ac81d`) | 15 · cuenta personal |
 | 18-dic-2026 | `6710f56` (incluye `ebccb23` y `8c6a37b`) | 15 · cuenta personal |
 | 21-dic-2026 | `332353c` (incluye `46a6045` y `d22d851`) | 15 · cuenta personal |
+| 21-dic-2026 | `74ca8bb` (incluye `58c3341` y `e0a6665`) | 15 · cuenta personal |
+
+_21-dic-2026, después del 2.º deploy: Netlify muestra **240 créditos disponibles** en la cuenta personal (60 usados en el periodo actual)._
