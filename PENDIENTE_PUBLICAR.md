@@ -21,7 +21,9 @@ _Push del 22-dic-2026 (archivos 40 MB): después de «Published», recargar con 
 
 ## Solo en local, sin push
 
-_(Nada por ahora.)_
+| Commit | Fecha | Cambio |
+|---|---|---|
+| `0dd989d` | 22-dic-2026 | Malla de promociones: Descripción y Disponibilidad ya no salen vacías. Un campo de malla borrado en la campaña vuelve a lo automático. «Válido (únicamente) en el local / la barbería» va a Descripción. Si el legal no dice dónde se usa, se pone «Válido en <producto>». Los medios de pago no se cuelan. Probado con Cusi, Frutelli y Hotel Illari Wari, sin cambios en los ejemplos anteriores. |
 
 ## Día de publicación
 
