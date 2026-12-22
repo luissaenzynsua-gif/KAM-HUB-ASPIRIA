@@ -2916,7 +2916,7 @@ function fixRun(SN){try{
     rep.push({brand:d.brand,kam:dealKam(d)||"",antes:prevE,despues:d.etapa,ch:ch.join(", ")||"sin cambios",foto:!!s});});
   const otros=["COMMERCES","CONTACTS","PUNTOS"].map(n=>[n,(SYNC_COLS[n][0]()||[]).filter(o=>o&&inWin(meta(n,o.id),W0,W1)).length]).filter(x=>x[1]);
   FIXES={...FIXES,r2112:{ts:new Date().toISOString(),by:USER.em,gestiones:hits.length,restauradas:rep.filter(r=>r.ch!=="sin cambios").length}};
-  persist();window.__FIX2112=rep;
+  bulkPersist();window.__FIX2112=rep;
   if(!hits.length){console.info("Restauración 22-dic: no se encontraron gestiones reescritas");return;}
   $("#modal").className="modal wide";
   $("#modal").innerHTML=modalHead("Restauración del CRM · listo")+`<div class="modal-body">
@@ -2954,7 +2954,7 @@ function restoreDesfasadas(){const L=crmDesfasadas(),sel=[...document.querySelec
   sel.forEach(x=>{const d=x.d,prev=d.etapa;d.etapa=x.last.etapa;d.next=x.closed?"":x.next;d.nextDate=x.closed?"":x.nextDate;
     if(x.last.lostReason!==undefined)d.lostReason=x.last.lostReason;
     INTERACTIONS.push({...stampBy(),id:uid(),dealId:d.id,contactId:d.contactId||null,contactName:d.brand,brand:d.brand,tipo:"Seguimiento",t:`Etapa restaurada desde el historial: ${prev} → ${d.etapa}`,fecha:todayISO(),next:"",etapa:d.etapa});});
-  persist();closeModal();go("admin");toast(`${plural(sel.length,"gestión restaurada","gestiones restauradas")} · respaldo descargado`);}
+  bulkPersist();closeModal();go("admin");toast(`${plural(sel.length,"gestión restaurada","gestiones restauradas")} · respaldo descargado`);}
 VIEWS.admin=()=>{
   if(!isAdmin())return emptyState("Acceso restringido","Solo administradores");
   const dz=crmDesfasadas();
@@ -4379,13 +4379,13 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
     let offline=false;
     const done=()=>{if(--pending===0&&!failed){_fbReady=!offline;if(!offline&&isAdmin())applyKamRelevos();ok();
       if(offline)toast("Sin conexión: ves los datos guardados en este navegador. Los cambios se activan al volver la señal (recarga la página).");
-      if(_fbReady&&canWriteData()){fbPersist();fileMigrate();setTimeout(fix2112,1200);}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
+      if(_fbReady&&canWriteData()){_bulkOK=true;try{fbPersist();}finally{_bulkOK=false;}fileMigrate();setTimeout(fix2112,1200);}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
     // sin internet al entrar: se espera 15 s al servidor y luego se muestra la copia local (sin escribir)
     const offT=setTimeout(()=>{if(_fbReady||failed||CLIENT!==cid)return;if(navigator.onLine===false||pending>0){offline=true;firstFromCache.forEach(f=>f());}},15000);
     const firstFromCache=[];let srvPending=names.length+1;
     // arrancó sin conexión y ya llegó todo del servidor: se activa el guardado
     const srvSeen=()=>{if(--srvPending===0&&offline&&!_fbReady&&CLIENT===cid){offline=false;_fbReady=true;if(isAdmin())applyKamRelevos();
-      if(canWriteData()){fbPersist();fileMigrate();setTimeout(fix2112,1200);}toast("Conexión recuperada: ya puedes guardar cambios");remoteRefresh();}};
+      if(canWriteData()){_bulkOK=true;try{fbPersist();}finally{_bulkOK=false;}fileMigrate();setTimeout(fix2112,1200);}toast("Conexión recuperada: ya puedes guardar cambios");remoteRefresh();}};
     const fail=e=>{if(failed)return;failed=true;fbStop();ko(e);};
     names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();_fbMeta[n]=new Map();let first=true;
       const col=fbClient().collection(n.toLowerCase()),q=isKamUser()?col.where("kam","==",USER.kam):col;
@@ -4430,20 +4430,39 @@ function ownerKam(n,o){switch(n){
   case "INTERACTIONS":{const d=o.dealId&&DEALS.find(x=>x.id===o.dealId);return (d&&dealKam(d))||kamByBrand(o.brand)||o.kam||null;}
   case "TASKS":return o.kam||null;
   default:return kamByBrand(o.brand)||o.kam||null;}}
-function fbPersist(){if(!_fbReady||!CLIENT||!fbDb||!canWriteData())return;const ops=[],by=USER.em,ts=firebase.firestore.FieldValue.serverTimestamp();
-  const kamU=isKamUser()?USER.kam:null;
+/* Guardado en Firestore, con dos protecciones (desde el 22-dic-2026):
+   1. Historial: antes de cambiar o borrar un registro que ya está en el servidor, se guarda su versión anterior en clients/{c}/historial
+      (colección, id, versión anterior, quién y cuándo). Ningún error de código puede borrar trabajo sin dejar copia.
+   2. Freno a reescrituras masivas: si un solo guardado va a cambiar o borrar más de MASS_MAX registros que ya existen y no es una
+      operación masiva declarada (bulkPersist), no se escribe: el Admin ve un aviso para confirmar o cancelar; a un KAM se le recarga la página. */
+const MASS_MAX=30;let _bulkOK=false,_massHold=false;
+function bulkPersist(){_bulkOK=true;try{persist();}finally{_bulkOK=false;}}
+function fbPersist(){if(!_fbReady||!CLIENT||!fbDb||!canWriteData()||_massHold)return;const by=USER.em,ts=firebase.firestore.FieldValue.serverTimestamp();
+  const kamU=isKamUser()?USER.kam:null,ch=[],hist=fbClient().collection("historial");
   Object.entries(SYNC_COLS).forEach(([n,[get]])=>{const cache=_fbCache[n],col=fbClient().collection(n.toLowerCase()),seen=new Set();
     get().forEach(o=>{if(!o||typeof o!=="object")return;if(o.id==null)o.id=uid();const id=String(o.id);if(seen.has(id))return;seen.add(id);
       const k=ownerKam(n,o)||kamU;if((o.kam||null)!==k)o.kam=k;
       if(kamU&&o.kam!==kamU)return; // un KAM no escribe registros de otra cartera (el servidor lo rechazaría)
-      const j=JSON.stringify(o,STORE_REP),prev=cache.get(id);if(prev!==j){cache.set(id,j);ops.push(b=>b.set(col.doc(id),{d:j,kam:o.kam||null,by,ts}));
-        // el admin reasignó la cartera: el archivo pasa al nuevo KAM
-        const K=n==="CONVENIOS"?FK.conv:n==="BANK"?FK.bank:null;if(K&&prev&&o.fileSrv){let pk=null;try{pk=JSON.parse(prev).kam||null;}catch(e){}if(pk!==(o.kam||null))fileRekam(id,K,o.kam||null);}}});
-    [...cache.keys()].forEach(id=>{if(!seen.has(id)){cache.delete(id);ops.push(b=>b.delete(col.doc(id)));if(n==="CONVENIOS")fileRemoteDelete(id,FK.conv);if(n==="BANK")fileRemoteDelete(id,FK.bank);}});});
-  const cj=JSON.stringify(cfgSnapshot());if(cj!==_fbCfg&&isAdmin()){ // la configuración del programa solo la cambia un administrador
-_fbCfg=cj;ops.push(b=>b.set(fbClient().collection("meta").doc("config"),{d:cj,by,ts}));}
-  for(let i=0;i<ops.length;i+=400){const b=fbDb.batch();ops.slice(i,i+400).forEach(f=>f(b));
-    b.commit().catch(e=>{console.error("guardar",e);if(!_fbWarned){_fbWarned=true;toast("No se pudieron guardar cambios en el servidor ("+(e.code||e.message)+")");}});}}
+      const j=JSON.stringify(o,STORE_REP),prev=cache.get(id);if(prev!==j)ch.push({n,col,cache,id,j,prev,kam:o.kam||null,fileSrv:o.fileSrv});});
+    [...cache.keys()].forEach(id=>{if(!seen.has(id)){const prev=cache.get(id);let pk=null;try{pk=JSON.parse(prev).kam||null;}catch(e){}
+      if(kamU&&pk!==kamU)return;ch.push({n,col,cache,id,prev,kam:pk,del:true});}});});
+  const cj=JSON.stringify(cfgSnapshot()),cfgCh=cj!==_fbCfg&&isAdmin(); // la configuración del programa solo la cambia un administrador
+  const mods=ch.filter(c=>c.prev!=null).length;
+  const commit=()=>{const ops=[];
+    ch.forEach(c=>{if(c.prev!=null)ops.push(b=>b.set(hist.doc(),{col:c.n,id:c.id,d:c.prev,kam:c.kam,accion:c.del?"borrado":"cambio",by,ts}));
+      if(c.del){c.cache.delete(c.id);ops.push(b=>b.delete(c.col.doc(c.id)));if(c.n==="CONVENIOS")fileRemoteDelete(c.id,FK.conv);if(c.n==="BANK")fileRemoteDelete(c.id,FK.bank);return;}
+      c.cache.set(c.id,c.j);ops.push(b=>b.set(c.col.doc(c.id),{d:c.j,kam:c.kam,by,ts}));
+      // el admin reasignó la cartera: el archivo pasa al nuevo KAM
+      const K=c.n==="CONVENIOS"?FK.conv:c.n==="BANK"?FK.bank:null;if(K&&c.prev&&c.fileSrv){let pk=null;try{pk=JSON.parse(c.prev).kam||null;}catch(e){}if(pk!==c.kam)fileRekam(c.id,K,c.kam);}});
+    if(cfgCh){_fbCfg=cj;ops.push(b=>b.set(fbClient().collection("meta").doc("config"),{d:cj,by,ts}));}
+    for(let i=0;i<ops.length;i+=400){const b=fbDb.batch();ops.slice(i,i+400).forEach(f=>f(b));
+      b.commit().catch(e=>{console.error("guardar",e);if(!_fbWarned){_fbWarned=true;toast("No se pudieron guardar cambios en el servidor ("+(e.code||e.message)+")");}});}};
+  if(mods>MASS_MAX&&!_bulkOK){console.warn(`Guardado masivo frenado: ${mods} registros existentes`,ch.filter(c=>c.prev!=null).slice(0,20).map(c=>c.n+"/"+c.id));
+    _massHold=true;
+    if(!isAdmin()){toast("Se frenó un guardado que iba a cambiar muchos registros a la vez. La página se recarga con los datos del servidor.");setTimeout(()=>location.reload(),2500);return;}
+    confirmBox({title:"Guardado masivo frenado",msg:`Este guardado iba a cambiar o borrar <b>${mods}</b> registros que ya están en el servidor de una sola vez. Si no estás haciendo una carga, un cambio de cartera o una restauración, <b>cancela</b>: la página se recarga con los datos del servidor y no se pierde nada. Si sí es a propósito, guarda (se conserva una copia de cada versión anterior).`,
+      ok:"Guardar igual",cancel:"Cancelar y recargar",onOk:()=>{_massHold=false;commit();},onCancel:()=>location.reload()});return;}
+  commit();}
 /* Cambios de otro usuario: se repinta la vista sin interrumpir (espera a que se cierre el formulario o se termine de escribir) */
 function remoteRefresh(){if(!USER||!CLIENT||$("#appRoot").classList.contains("hidden"))return;
   const a=document.activeElement,typing=a&&a.closest&&a.closest("#content")&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);
@@ -17917,7 +17936,7 @@ window.logMsg = function (id, canal) {
       }
       hecho.completadas++;
     });
-    persist();
+    (typeof bulkPersist === "function" ? bulkPersist : persist)();
     try { localStorage.setItem(FLAG, new Date().toISOString()); } catch (e) { }
     try { go("crm"); } catch (e) { }
     return { ...hecho, saltadas: r.saltar, conflictos: r.conflictos, noEncontradas: r.noEncontradas };
