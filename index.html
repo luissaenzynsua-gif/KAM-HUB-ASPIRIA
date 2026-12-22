@@ -2836,9 +2836,41 @@ VIEWS.ia=()=>`<div style="max-width:840px;margin:0 auto">
   </div></div>`;
 
 /* ---- ADMIN ---- */
+/* ---- Gestiones desfasadas: la etapa guardada no coincide con la última registrada en su historial de acciones ----
+   Ocurrió el 22-dic-2026: un navegador con una copia vieja reescribió gestiones en el servidor. El historial (INTERACTIONS) no se tocó:
+   cada acción guarda la etapa a la que llevó la gestión y quién la registró, así que de ahí se recupera la etapa y la próxima acción. */
+const intTs=i=>i.ts||((i.fecha||"")+"T00:00:00");
+function crmDesfasadas(){const byDeal=new Map();
+  INTERACTIONS.forEach(i=>{if(i&&i.dealId!=null){const k=String(i.dealId);(byDeal.get(k)||byDeal.set(k,[]).get(k)).push(i);}});
+  const out=[];DEALS.forEach(d=>{const L=(byDeal.get(String(d.id))||[]).slice().sort((a,b)=>intTs(b).localeCompare(intTs(a)));
+    const last=L.find(i=>i.etapa&&tipoCfg(d).etapas.includes(i.etapa));if(!last||last.etapa===d.etapa)return;
+    const cfg=tipoCfg(d),closed=last.etapa===cfg.won||last.etapa===cfg.lost;let next="",nextDate="";
+    if(!closed&&last.next){const pa=L.find(i=>i.tipo==="Próxima acción"&&i.t===last.next&&intTs(i)>=intTs(last).slice(0,16));next=last.next;nextDate=pa?pa.fecha:"";}
+    out.push({d,last,next,nextDate,closed});});
+  return out.sort((a,b)=>String(dealKam(a.d)||"").localeCompare(String(dealKam(b.d)||""))||a.d.brand.localeCompare(b.d.brand));}
+function openDesfasadas(){const L=crmDesfasadas();if(!L.length)return toast("No hay gestiones por restaurar");
+  $("#modal").className="modal wide";
+  $("#modal").innerHTML=modalHead(`Restaurar gestiones · ${L.length}`)+`<div class="modal-body">
+    <div class="faint" style="font-size:12.5px;margin-bottom:12px">Etapa que hoy tiene la gestión frente a la última que se registró en su historial (con fecha y quién la registró). Marca las que quieres devolver a la etapa del historial: se restauran la etapa y la próxima acción. Antes se descarga un respaldo del CRM.</div>
+    <div class="row gap8" style="margin-bottom:8px"><button class="btn btn-ghost btn-sm" onclick="document.querySelectorAll('.dz-ck').forEach(c=>c.checked=true)">Marcar todas</button><button class="btn btn-ghost btn-sm" onclick="document.querySelectorAll('.dz-ck').forEach(c=>c.checked=false)">Desmarcar</button></div>
+    <div class="tbl-wrap"><table class="table" style="min-width:720px"><thead><tr><th></th><th>Marca</th><th>KAM</th><th>Etapa hoy</th><th>Última en el historial</th><th>Próxima acción</th></tr></thead><tbody>
+    ${L.map((x,i)=>`<tr><td><input type="checkbox" class="dz-ck" data-i="${i}" checked/></td><td style="font-weight:600">${h(x.d.brand)}</td><td style="font-size:12px">${h(kamShort(dealKam(x.d)||"—"))}</td>
+      <td>${stageChip(x.d.etapa)}</td><td>${stageChip(x.last.etapa)}<div class="faint" style="font-size:11px;margin-top:3px">${fmtDate((x.last.ts||x.last.fecha||"").slice(0,10))}${x.last.by?" · "+h(x.last.by.split("@")[0]):""}</div></td>
+      <td style="font-size:12px">${x.closed?'<span class="faint">Cerrada</span>':x.next?`${h(x.next)}${x.nextDate?` <span class="faint">· ${fmtShort(x.nextDate)}</span>`:""}`:'<span class="faint">—</span>'}</td></tr>`).join("")}
+    </tbody></table></div></div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="restoreDesfasadas()">Restaurar marcadas</button></div>`;
+  openModal();}
+function restoreDesfasadas(){const L=crmDesfasadas(),sel=[...document.querySelectorAll(".dz-ck")].filter(c=>c.checked).map(c=>L[+c.dataset.i]).filter(Boolean);
+  if(!sel.length)return toast("Marca al menos una gestión");
+  saveBlob(new Blob([JSON.stringify({fecha:new Date().toISOString(),cliente:CLIENT,DEALS,INTERACTIONS})],{type:"application/json"}),`respaldo_CRM_${CLIENT}_antes_de_restaurar_${todayISO()}.json`);
+  sel.forEach(x=>{const d=x.d,prev=d.etapa;d.etapa=x.last.etapa;d.next=x.closed?"":x.next;d.nextDate=x.closed?"":x.nextDate;
+    if(x.last.lostReason!==undefined)d.lostReason=x.last.lostReason;
+    INTERACTIONS.push({...stampBy(),id:uid(),dealId:d.id,contactId:d.contactId||null,contactName:d.brand,brand:d.brand,tipo:"Seguimiento",t:`Etapa restaurada desde el historial: ${prev} → ${d.etapa}`,fecha:todayISO(),next:"",etapa:d.etapa});});
+  persist();closeModal();go("admin");toast(`${plural(sel.length,"gestión restaurada","gestiones restauradas")} · respaldo descargado`);}
 VIEWS.admin=()=>{
   if(!isAdmin())return emptyState("Acceso restringido","Solo administradores");
+  const dz=crmDesfasadas();
   return `<div class="page-h"><h2>Panel de administración</h2><p>Gestiona usuarios, la fuente de resultados y el reinicio de datos por cliente</p></div>
+  <div class="card pad row between" style="margin-bottom:16px;gap:10px;flex-wrap:wrap;padding:12px 16px;${dz.length?"border-color:#F1C6C6;background:var(--rose-soft)":""}"><span><b>Revisión del CRM</b> · <span class="${dz.length?"down":"faint"}">${dz.length?`${plural(dz.length,"gestión tiene","gestiones tienen")} una etapa distinta a la última registrada en su historial (posible reescritura con datos viejos)`:"todas las gestiones coinciden con la última etapa de su historial"}</span></span>${dz.length?'<button class="btn btn-primary btn-sm" onclick="openDesfasadas()">Revisar y restaurar</button>':""}</div>
   <div class="grid cols-2e section-gap">
     <div class="card pad"><div class="h-title" style="margin-bottom:12px">Usuarios & accesos</div>
       <div class="tbl-wrap"><table class="table" style="min-width:auto"><thead><tr><th>Usuario</th><th>Rol</th><th>Gestión</th></tr></thead>
@@ -4252,17 +4284,30 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
   DEMO_DATA=false;Object.values(SYNC_COLS).forEach(([,set])=>set([]));
   RESULTS={updatedBy:"—",updated:"—",metrics:[]};PORTFOLIO={activos:0,inactivos:0,proceso:0};GEO={provincias:[],distritos:[]};
   return new Promise((ok,ko)=>{const names=Object.keys(SYNC_COLS);let pending=names.length+1,failed=false;
-    const done=()=>{if(--pending===0&&!failed){_fbReady=true;if(isAdmin())applyKamRelevos();ok();if(canWriteData()){fbPersist();fileMigrate();}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
+    /* Con la caché sin conexión, Firestore entrega primero la copia guardada en este navegador (puede tener días) y después la del servidor.
+       Solo se arranca con la del servidor: si se arrancara con la copia vieja, el relevo de cartera y el guardado reescribirían en el servidor
+       gestiones con datos viejos (pasó el 22-dic-2026 con la cartera de Juliaca). Sin internet se arranca con la copia, pero en solo lectura hasta reconectar. */
+    let offline=false;
+    const done=()=>{if(--pending===0&&!failed){_fbReady=!offline;if(!offline&&isAdmin())applyKamRelevos();ok();
+      if(offline)toast("Sin conexión: ves los datos guardados en este navegador. Los cambios se activan al volver la señal (recarga la página).");
+      if(_fbReady&&canWriteData()){fbPersist();fileMigrate();}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
+    // sin internet al entrar: se espera 15 s al servidor y luego se muestra la copia local (sin escribir)
+    const offT=setTimeout(()=>{if(_fbReady||failed||CLIENT!==cid)return;if(navigator.onLine===false||pending>0){offline=true;firstFromCache.forEach(f=>f());}},15000);
+    const firstFromCache=[];let srvPending=names.length+1;
+    // arrancó sin conexión y ya llegó todo del servidor: se activa el guardado
+    const srvSeen=()=>{if(--srvPending===0&&offline&&!_fbReady&&CLIENT===cid){offline=false;_fbReady=true;if(isAdmin())applyKamRelevos();
+      if(canWriteData()){fbPersist();fileMigrate();}toast("Conexión recuperada: ya puedes guardar cambios");remoteRefresh();}};
     const fail=e=>{if(failed)return;failed=true;fbStop();ko(e);};
     names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();let first=true;
       const col=fbClient().collection(n.toLowerCase()),q=isKamUser()?col.where("kam","==",USER.kam):col;
-      _fbSubs.push(q.onSnapshot(snap=>{if(CLIENT!==cid)return;let changed=false;const arr=get().slice();
+      let cacheSeen=false,srv=false;firstFromCache.push(()=>{if(first&&cacheSeen){first=false;done();}});
+      _fbSubs.push(q.onSnapshot({includeMetadataChanges:true},snap=>{if(CLIENT!==cid)return;let changed=false;const arr=get().slice();
         snap.docChanges().forEach(ch=>{const id=ch.doc.id,i=arr.findIndex(x=>x&&String(x.id)===id);
           if(ch.type==="removed"){_fbCache[n].delete(id);if(i>=0){arr.splice(i,1);changed=true;}return;}
           const j=(ch.doc.data()||{}).d;if(typeof j!=="string")return;if(i>=0&&_fbCache[n].get(id)===j)return;_fbCache[n].set(id,j);
           let o;try{o=JSON.parse(j);}catch(e){return;}
           if(i>=0){if(JSON.stringify(arr[i],STORE_REP)!==j){if(arr[i].fileUrl&&arr[i].file===o.file&&arr[i].fileV===o.fileV&&!o.fileSrv===!arr[i].fileSrv)o.fileUrl=arr[i].fileUrl;arr[i]=o;changed=true;}}else{arr.push(o);changed=true;}});
-        set(arr);if(first){first=false;done();}else if(changed)remoteRefresh();},
+        set(arr);if(!srv&&!snap.metadata.fromCache){srv=true;srvSeen();}if(first){if(snap.metadata.fromCache){cacheSeen=true;return;}first=false;done();}else if(changed)remoteRefresh();},
         e=>{console.error(n,e);if(first){first=false;fail(e);}else toast("Se perdió la sincronización con el servidor: recarga la página");}));});
     // validaciones del cliente: no bloquean el arranque (si las reglas aún no las permiten, el resto del programa carga igual)
     VALIDACIONES={};const vcol=fbClient().collection("validaciones");
@@ -4270,10 +4315,11 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
       snap.docChanges().forEach(ch=>{if(ch.type==="removed")delete VALIDACIONES[ch.doc.id];else VALIDACIONES[ch.doc.id]=ch.doc.data();});
       if(isAdmin())relevoValidaciones();
       if(_fbReady&&snap.docChanges().length)remoteRefresh();},e=>console.warn("validaciones",e.code||e)));
-    let cfgFirst=true;
-    _fbSubs.push(fbClient().collection("meta").doc("config").onSnapshot(doc=>{if(CLIENT!==cid)return;const j=doc.exists?(doc.data()||{}).d:null;
+    let cfgFirst=true,cfgCache=false,cfgSrv=false;firstFromCache.push(()=>{if(cfgFirst&&cfgCache){cfgFirst=false;done();}});
+    _fbSubs.push(fbClient().collection("meta").doc("config").onSnapshot({includeMetadataChanges:true},doc=>{if(CLIENT!==cid)return;const j=doc.exists?(doc.data()||{}).d:null;
       if(typeof j==="string"&&j!==_fbCfg){_fbCfg=j;try{applyCfg(JSON.parse(j));}catch(e){}if(!cfgFirst)remoteRefresh();}
-      if(cfgFirst){cfgFirst=false;done();}},e=>{console.error("config",e);if(cfgFirst){cfgFirst=false;fail(e);}}));});}
+      if(!cfgSrv&&!doc.metadata.fromCache){cfgSrv=true;srvSeen();}
+      if(cfgFirst){if(doc.metadata.fromCache){cfgCache=true;return;}cfgFirst=false;done();}},e=>{console.error("config",e);if(cfgFirst){cfgFirst=false;fail(e);}}));});}
 /* Pasa los registros del KAM que salió al que lo reemplaza (KAM_RELEVOS); fbPersist los sube con su nuevo dueño */
 function applyKamRelevos(){let n=0;Object.values(SYNC_COLS).forEach(([get])=>get().forEach(o=>{if(o&&KAM_RELEVOS[o.kam]){o.kam=KAM_RELEVOS[o.kam];n++;}}));
   if(n)console.info(`Relevo de KAM: ${n} registros reasignados`);}
