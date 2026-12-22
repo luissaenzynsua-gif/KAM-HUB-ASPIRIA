@@ -4552,7 +4552,11 @@ const cfgSnapshot=()=>({TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,LEGAL,CATEG,MALL
 let FIXES={},_fbMeta={},_fbSubs=[],_fbCache={},_fbCfg=null,_fbReady=false,_remoteDirty=false,_rrT=null,_fbWarned=false;
 const fbClient=()=>fbDb.collection("clients").doc(CLIENT);
 function fbStop(){_fbSubs.forEach(un=>{try{un();}catch(e){}});_fbSubs=[];VALIDACIONES={};_fbReady=false;_fbCache={};_fbMeta={};_fbCfg=null;_remoteDirty=false;}
+/* Versión de la app: súbela en cada publicación. Si el servidor tiene una configuración guardada por una versión más nueva,
+   esta pestaña (abierta desde antes del deploy) no la reescribe y pide recargar. */
+const APP_VER=20261222.2;let _cfgOld=false;
 function applyCfg(c){if(!c||typeof c!=="object")return;
+  if((+c._appv||0)>APP_VER&&!_cfgOld){_cfgOld=true;setTimeout(()=>toast("Hay una versión nueva de KAM HUB: recarga la página (Ctrl + F5) para seguir con la última versión."),800);}
   if(Array.isArray(c.TEMPORADAS))TEMPORADAS=c.TEMPORADAS;if(Array.isArray(c.EJECUTIVOS))EJECUTIVOS=c.EJECUTIVOS;
   if(c.RESULTS)RESULTS=c.RESULTS;if(c.PORTFOLIO)PORTFOLIO=c.PORTFOLIO;if(c.LEGAL&&c.LEGAL.qr)LEGAL=c.LEGAL;if(Array.isArray(c.CATEG))setCateg(c.CATEG);if(c.MALLA&&typeof c.MALLA==="object")MALLA=c.MALLA;if(c.FIXES&&typeof c.FIXES==="object")FIXES=c.FIXES;
   if((c._tver||1)<TEMPORADAS_VER){const isDef=n=>TEMPORADAS_DEF.some(d=>d.n===n),used=n=>CAMPAIGNS.some(x=>x.nombre===n)||DEALS.some(d=>d.temporada===n);
@@ -4567,13 +4571,13 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
     let offline=false;
     const done=()=>{if(--pending===0&&!failed){_fbReady=!offline;if(!offline&&isAdmin())applyKamRelevos();ok();
       if(offline)toast("Sin conexión: ves los datos guardados en este navegador. Los cambios se activan al volver la señal (recarga la página).");
-      if(_fbReady&&canWriteData()){_bulkOK=true;try{fbPersist();}finally{_bulkOK=false;}fileMigrate();setTimeout(fix2112,1200);}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
+      if(_fbReady&&canWriteData()){_bulkOK=true;try{fbPersist();}finally{_bulkOK=false;}fileMigrate();}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
     // sin internet al entrar: se espera 15 s al servidor y luego se muestra la copia local (sin escribir)
     const offT=setTimeout(()=>{if(_fbReady||failed||CLIENT!==cid)return;if(navigator.onLine===false||pending>0){offline=true;firstFromCache.forEach(f=>f());}},15000);
     const firstFromCache=[];let srvPending=names.length+1;
     // arrancó sin conexión y ya llegó todo del servidor: se activa el guardado
     const srvSeen=()=>{if(--srvPending===0&&offline&&!_fbReady&&CLIENT===cid){offline=false;_fbReady=true;if(isAdmin())applyKamRelevos();
-      if(canWriteData()){_bulkOK=true;try{fbPersist();}finally{_bulkOK=false;}fileMigrate();setTimeout(fix2112,1200);}toast("Conexión recuperada: ya puedes guardar cambios");remoteRefresh();}};
+      if(canWriteData()){_bulkOK=true;try{fbPersist();}finally{_bulkOK=false;}fileMigrate();}toast("Conexión recuperada: ya puedes guardar cambios");remoteRefresh();}};
     const fail=e=>{if(failed)return;failed=true;fbStop();ko(e);};
     names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();_fbMeta[n]=new Map();let first=true;
       const col=fbClient().collection(n.toLowerCase()),q=isKamUser()?col.where("kam","==",USER.kam):col;
@@ -4634,7 +4638,9 @@ function fbPersist(){if(!_fbReady||!CLIENT||!fbDb||!canWriteData()||_massHold)re
       const j=JSON.stringify(o,STORE_REP),prev=cache.get(id);if(prev!==j)ch.push({n,col,cache,id,j,prev,kam:o.kam||null,fileSrv:o.fileSrv});});
     [...cache.keys()].forEach(id=>{if(!seen.has(id)){const prev=cache.get(id);let pk=null;try{pk=JSON.parse(prev).kam||null;}catch(e){}
       if(kamU&&pk!==kamU)return;ch.push({n,col,cache,id,prev,kam:pk,del:true});}});});
-  const cj=JSON.stringify(cfgSnapshot()),cfgCh=cj!==_fbCfg&&isAdmin(); // la configuración del programa solo la cambia un administrador
+  // la configuración del programa solo la cambia un administrador. Se parte de la del servidor: nada que esta versión no conozca se pierde.
+  const srvCfg=(()=>{try{const o=JSON.parse(_fbCfg||"{}");return o&&typeof o==="object"?o:{};}catch(e){return {};}})();
+  const cj=JSON.stringify({...srvCfg,...cfgSnapshot(),_appv:Math.max(APP_VER,+srvCfg._appv||0)}),cfgCh=cj!==_fbCfg&&isAdmin()&&!_cfgOld;
   const mods=ch.filter(c=>c.prev!=null).length;
   const commit=()=>{const ops=[];
     ch.forEach(c=>{if(c.prev!=null)ops.push(b=>b.set(hist.doc(),{col:c.n,id:c.id,d:c.prev,kam:c.kam,accion:c.del?"borrado":"cambio",by,ts}));
