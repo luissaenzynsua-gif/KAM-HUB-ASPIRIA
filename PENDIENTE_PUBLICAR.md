@@ -13,13 +13,16 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 
 ## En GitHub, esperando deploy
 
-_(Nada por ahora.)_
-
-## Solo en local, sin push
-
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `abfc1fa` | 22-dic-2026 | Biblioteca → Banco: se pueden subir logos editables (AI, EPS, PDF, PSD, CDR) de hasta 30 MB, con el tipo «Logo editable»; se guardan comprimidos sin pérdida y se descargan idénticos. Las fotos PNG/JPG/WEBP pesadas se reducen solas a menos de 5 MB. Las reglas no cambian. |
+| `642ba93` | 22-dic-2026 | **Urgente.** La app ya no arranca con la copia vieja guardada en el navegador: espera los datos del servidor (sin señal abre en solo lectura). Evita que un navegador desactualizado reescriba gestiones, como pasó con Juliaca. Panel Admin: «Revisión del CRM» detecta gestiones cuya etapa no coincide con la última de su historial y las restaura (etapa y próxima acción), con respaldo. **Al publicar:** entrar como Admin, Panel Admin → «Revisar y restaurar». |
+
+_Push del 22-dic-2026 (urgente): después de «Published», entrar como Admin a Tarjeta SIP → Panel Admin → «Revisar y restaurar». Las reglas no cambian._
+
+## Solo en local, sin push
+
+_(Nada por ahora.)_
 
 ## Día de publicación
 
