@@ -3663,7 +3663,7 @@ function promoRulesErr(brand,ini,fin,est,p){const ci=convInfo(brand);
   return null;}
 function createCampaign(){clearAllErr();
   const brand=$("#f_brand").value,b=COMMERCES.find(x=>x.n===brand);
-  const inc=$("#f_inc").value.trim(),ini=$("#f_ini").value,fin=$("#f_fin").value,tyc=$("#f_tyc").value.trim(),promo=$("#f_promo").value.trim();
+  const inc=$("#f_inc").value.trim(),ini=$("#f_ini").value,fin=$("#f_fin").value;let tyc=$("#f_tyc").value.trim(),promo=$("#f_promo").value.trim();
   const e=promoRulesErr(brand,ini,fin,campEst,"#f_");if(e)return fieldErr(e[0],e[1]);
   if(!promo)return fieldErr("#f_promo","Describe la promoción o beneficio");
   const lg=legalData();
@@ -3675,6 +3675,10 @@ function createCampaign(){clearAllErr();
   if(document.querySelectorAll(".posck").length&&!pos.length)return fieldErr("#posChecks","Elige al menos un punto de venta");
   const ck=readCat("f_",true);if(ck.err)return fieldErr(...ck.err);
   const ml={};ML_KEYS.forEach(k=>{const v=$("#ml_"+k).value.trim();if(mlManual[k]&&v)ml[k]=v;}); // un campo borrado vuelve a lo automático
+  // ortografía: título, legal, detalle del aliado y textos de la malla se guardan corregidos (las marcas no se tocan)
+  const prot=[brand,...COMMERCES.map(x=>x.n)],fx=[];const of=x=>{const r=ortoFix(x,prot);fx.push(...r.fixes);return r.t;};
+  promo=of(promo);tyc=of(tyc);if(lg&&lg.det)lg.det=of(lg.det);if(lg&&lg.txt)lg.txt=of(lg.txt);["desc","disp"].forEach(k=>{if(ml[k])ml[k]=of(ml[k]);});
+  const fxl=ortoLista(fx);if(fxl.length)setTimeout(()=>toast(`Ortografía corregida: ${fxl.slice(0,6).join(", ")}${fxl.length>6?"…":""}`),400);
   const fields={cat:ck.cat,sub:ck.sub||"",malla:Object.keys(ml).length?ml:undefined,promo,canal:$("#f_canal").value,inc:inc||"Por definir",cupon:inc||"—",material:$("#f_material").value.trim(),ini,fin,tyc,legal:lg,tycManual,pos};
   if(campEditId){const c=CAMPAIGNS.find(x=>x.id===campEditId);Object.assign(c,fields);
     if(c.estacional){const ad=CONVENIOS.find(x=>x.id===c.adendaId);if(ad){ad.desde=ini;ad.vigencia=fin;if(draftAdenda)setConvFile(ad,draftAdenda);}}
@@ -3840,7 +3844,34 @@ function deleteBank(id){const a=BANK.find(x=>x.id===id);if(!a)return;
   confirmBox({title:`Eliminar «${h(a.name)}»`,msg:`Se borra del banco de ${h(a.brand)} para todos los usuarios. No se puede deshacer.`,ok:"Eliminar",danger:true,
     onOk:()=>{BANK=BANK.filter(x=>x.id!==id);_thumbs.delete(id);persist();go("biblioteca");toast("Archivo eliminado");}});}
 const bankFileName=a=>a.file||`${a.name}.${(a.type||"png").toLowerCase()}`;
+/* ---- Medidas del cliente (app y web): logo 165×165 · fotos 512×476, 636×400 y 790×790 ----
+   Logo: entero, centrado y con fondo transparente (PNG). Fotos: llenan el cuadro recortando al centro (JPG de alta calidad).
+   Si la imagen original es más chica que la medida, se avisa (se agranda y puede verse borrosa). */
+const CLI_SIZES={logo:[[165,165]],foto:[[512,476],[636,400],[790,790]]};
+const bankSizeKind=a=>/^logo/i.test(a.kind||"")?"logo":"foto";
+function imgLoad(blob,type){return new Promise((ok,ko)=>{const b=type==="SVG"&&blob.type!=="image/svg+xml"?new Blob([blob],{type:"image/svg+xml"}):blob,u=URL.createObjectURL(b),im=new Image();
+  im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),1000);};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("No se pudo leer la imagen"));};im.src=u;});}
+async function imgSized(im,w,h,mode){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.imageSmoothingQuality="high";
+  const iw=im.naturalWidth||im.width||w,ih=im.naturalHeight||im.height||h;
+  if(mode==="logo"){const k=Math.min(w/iw,h/ih),dw=iw*k,dh=ih*k;g.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);}
+  else{g.fillStyle="#fff";g.fillRect(0,0,w,h);const k=Math.max(w/iw,h/ih),dw=iw*k,dh=ih*k;g.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);}
+  const blob=await new Promise(r=>c.toBlob(r,mode==="logo"?"image/png":"image/jpeg",.92));
+  return {blob,ext:mode==="logo"?"png":"jpg",small:iw<w||ih<h};}
+const fileSafe=x=>String(x).replace(/[\\/:*?"<>|]+/g,"_").trim();
+async function bankSizedFiles(a){const b=await recBlob(a,FK.bank);if(!b)return null;const im=await imgLoad(b,a.type),k=bankSizeKind(a),out=[];let small=false;
+  for(const [w,h] of CLI_SIZES[k]){const r=await imgSized(im,w,h,k);small=small||r.small;out.push({name:`${fileSafe(a.brand)}_${k}_${w}x${h}.${r.ext}`,blob:r.blob});}
+  return {files:out,small,k};}
+async function downloadBankSized(id){const a=BANK.find(x=>x.id===id);if(!a)return;
+  try{const r=await bankSizedFiles(a);if(!r)return toast("El archivo aún no está en el servidor");
+    if(r.files.length===1)saveBlob(r.files[0].blob,r.files[0].name);
+    else saveBlob(zipStore(await Promise.all(r.files.map(async f=>({name:f.name,data:new Uint8Array(await f.blob.arrayBuffer())})))),`${fileSafe(a.brand)}_fotos_medidas_cliente.zip`);
+    toast(`${r.k==="logo"?"Logo 165×165":"Fotos 512×476, 636×400 y 790×790"} descargado${r.files.length>1?"s":""}${r.small?" · ojo: la imagen original es más chica que la medida y puede verse borrosa":""}`);}
+  catch(e){toast("No se pudo preparar la imagen: "+(e.message||e));}}
 async function downloadBank(id){const a=BANK.find(x=>x.id===id);if(!a)return;if(!a.file)return toast("Este registro no tiene archivo: usa «Editar» para subirlo");
+  if(isBankImg(a)&&!downloadBank._direct){const k=bankSizeKind(a);
+    return exportMenu(`Descargar · ${h(a.name)}`,"",[
+      [`downloadBankSized(${a.id})`,k==="logo"?"PNG":"ZIP",k==="logo"?"Logo para el cliente · 165×165":"Fotos para el cliente · 512×476, 636×400 y 790×790",k==="logo"?"Listo para subir a la app y la web: logo entero, centrado y con fondo transparente.":"Las tres medidas de la app y la web en un ZIP: la foto llena cada cuadro, recortada al centro."],
+      [`downloadBank._direct=true;downloadBank(${a.id}).finally(()=>{downloadBank._direct=false;})`,a.type||"IMG","Archivo original","Tal como se subió, sin cambios."]]);}
   let b=null;try{b=await recBlob(a,FK.bank);}catch(e){if(e.code==="permission-denied")return toast("No tienes acceso a este archivo: pertenece a otra cartera");}
   if(b)return saveBlob(b,bankFileName(a));
   toast("El archivo aún no está en el servidor: se sincroniza cuando quien lo subió vuelva a entrar");}
@@ -3856,17 +3887,21 @@ function filterBank(){const q=norm($("#bkSearch").value||""),br=$("#bkBrand").va
   document.querySelectorAll("#bkGrid .asset").forEach(el=>{const ok=(!br||el.dataset.brand===br)&&(!k||el.dataset.kind===k)&&(!q||el.dataset.search.includes(q));el.style.display=ok?"":"none";if(ok)n++;});
   $("#bkCount").innerHTML=`<span class="d"></span>${plural(n,"archivo","archivos")}`;}
 function openBankExport(){exportMenu("Exportar banco de logos y fotos",seesAll()?"Incluye los archivos de todas las carteras.":"Incluye los archivos de tu cartera.",[
-  ["downloadBankZip()","ZIP","Logos y fotos (ZIP)","Todos los archivos del banco en un solo ZIP, con una carpeta por comercio."]]);}
-async function downloadBankZip(){const list=mine(BANK.map(a=>({a,kam:(COMMERCES.find(b=>b.n===a.brand)||{}).kam}))).map(x=>x.a).filter(a=>a.file);
+  ["downloadBankZip(true)","ZIP","Logos y fotos en medidas del cliente (ZIP)","Logos 165×165 y fotos 512×476, 636×400 y 790×790, listos para la app y la web, con una carpeta por comercio. Los editables (AI, EPS, PDF…) no se incluyen."],
+  ["downloadBankZip()","ZIP","Logos y fotos originales (ZIP)","Todos los archivos del banco tal como se subieron, con una carpeta por comercio."]]);}
+async function downloadBankZip(sized){const list=mine(BANK.map(a=>({a,kam:(COMMERCES.find(b=>b.n===a.brand)||{}).kam}))).map(x=>x.a).filter(a=>a.file&&(!sized||isBankImg(a)));
   if(!list.length)return toast("No hay archivos en el banco para descargar");
   const safe=x=>String(x).replace(/[\\/:*?"<>|]+/g,"_"),files=[],used=new Set();let miss=0;
   for(let i=0;i<list.length;i++){const a=list[i];toast(`Preparando archivo ${i+1} de ${list.length}…`);
+    if(sized){let r=null;try{r=await bankSizedFiles(a);}catch(e){}if(!r){miss++;continue;}
+      for(const f of r.files){let k=`${safe(a.brand)}/${f.name}`,j=2;while(used.has(k.toLowerCase()))k=`${safe(a.brand)}/${f.name.replace(/(\.\w+)$/,` (${j++})$1`)}`;used.add(k.toLowerCase());files.push({name:k,data:new Uint8Array(await f.blob.arrayBuffer())});}
+      continue;}
     let b=null;try{b=await recBlob(a,FK.bank);}catch(e){}if(!b){miss++;continue;}
     const nm=`${safe(a.brand)}/${safe(bankFileName(a))}`,dot=nm.lastIndexOf(".");let k=nm,j=2;
     while(used.has(k.toLowerCase()))k=dot>nm.lastIndexOf("/")?`${nm.slice(0,dot)} (${j++})${nm.slice(dot)}`:`${nm} (${j++})`;used.add(k.toLowerCase());
     files.push({name:k,data:new Uint8Array(await b.arrayBuffer())});}
   if(!files.length)return toast("Ninguno de estos archivos está disponible todavía en el servidor");
-  saveBlob(zipStore(files),`banco_${CLIENT}_${todayISO()}.zip`);
+  saveBlob(zipStore(files),`banco_${CLIENT}_${sized?"medidas_cliente_":""}${todayISO()}.zip`);
   toast(`${plural(files.length,"archivo descargado","archivos descargados")}${miss?` · ${miss} aún sin archivo en el servidor`:""}`);}
 
 /* --- admin: results / portfolio --- */
@@ -4035,6 +4070,50 @@ function exportConvenios(){const rows=convOrdenados().map((c,i)=>[i+1,c.brand,c.
 const MALLA_CANAL={"InStore":"FÍSICO","Tienda":"FÍSICO","Web":"ONLINE","Web + InStore":"FÍSICO Y ONLINE"};
 const MALLA_MOD={"Tienda":"FÍSICO","Ecommerce":"ONLINE","Tienda + Ecommerce":"FÍSICO Y ONLINE"};
 const MALLA_PAGO={sip:"tarjetas Sip y/u oh!"};
+/* ===== Ortografía de campañas y malla =====
+   Corrige tildes y errores frecuentes de los legales y títulos (al registrar la campaña y al exportar la malla). Solo palabras sin
+   ambigüedad: no toca «esta/está», «solo», «si/sí», «tu/tú», «el/él», «publico», «periodo» ni nombres de marcas.
+   Además: espacios dobles, espacio antes de signos, falta de espacio tras el punto y mayúscula al inicio de cada oración. */
+const ORTO_W={mas:"más",unicamente:"únicamente",unica:"única",unico:"único",unicas:"únicas",unicos:"únicos",sabado:"sábado",sabados:"sábados",miercoles:"miércoles",
+  dia:"día",dias:"días",mediodia:"mediodía",valido:"válido",valida:"válida",validos:"válidos",validas:"válidas",credito:"crédito",creditos:"créditos",debito:"débito",
+  informacion:"información",promocion:"promoción",terminos:"términos",tambien:"también",ademas:"además",despues:"después",asi:"así",aqui:"aquí",
+  maximo:"máximo",maxima:"máxima",maximos:"máximos",maximas:"máximas",minimo:"mínimo",minima:"mínima",minimos:"mínimos",minimas:"mínimas",
+  telefono:"teléfono",telefonos:"teléfonos",menu:"menú",cafe:"café",cafes:"cafés",salon:"salón",atencion:"atención",codigo:"código",codigos:"códigos",cupon:"cupón",
+  ultimo:"último",ultima:"última",numero:"número",numeros:"números",categoria:"categoría",categorias:"categorías",pagina:"página",vehiculo:"vehículo",vehiculos:"vehículos",
+  pizzeria:"pizzería",heladeria:"heladería",panaderia:"panadería",pasteleria:"pastelería",libreria:"librería",cerveceria:"cervecería",chicharroneria:"chicharronería",
+  optica:"óptica",clinica:"clínica",clinicas:"clínicas",medico:"médico",medica:"médica",odontologico:"odontológico",odontologica:"odontológica",estetica:"estética",
+  jardin:"jardín",almacen:"almacén",envio:"envío",envios:"envíos",aplicacion:"aplicación",transaccion:"transacción",condicion:"condición",region:"región",
+  tecnologia:"tecnología",electronica:"electrónica",electronico:"electrónico",economico:"económico",basico:"básico",garantia:"garantía",accion:"acción",
+  excepcion:"excepción",devolucion:"devolución",seleccion:"selección",opcion:"opción",opciones:"opciones",porcion:"porción",porciones:"porciones",limon:"limón",jamon:"jamón",
+  musica:"música",matricula:"matrícula",pension:"pensión",facil:"fácil",rapido:"rápido",rapida:"rápida",vispera:"víspera",util:"útil",utiles:"útiles",
+  tamano:"tamaño",nino:"niño",ninos:"niños",nina:"niña",ninas:"niñas",ano:"año",anos:"años",manana:"mañana",
+  gratuito:"gratuito",cortesia:"cortesía",bebida:"bebida",pasaje:"pasaje",hotel:"hotel",energia:"energía",peluqueria:"peluquería",barberia:"barbería",
+  cafeteria:"cafetería",carniceria:"carnicería",polleria:"pollería",cevicheria:"cevichería",juguteria:"juguetería",jugueteria:"juguetería",ferreteria:"ferretería",
+  lavanderia:"lavandería",zapateria:"zapatería",perfumeria:"perfumería",joyeria:"joyería",floreria:"florería",veterinaria:"veterinaria",odontologia:"odontología",
+  traumatologia:"traumatología",fisioterapia:"fisioterapia",psicologia:"psicología",nutricion:"nutrición",depilacion:"depilación",manicure:"manicure",
+  reservacion:"reservación",inscripcion:"inscripción",suscripcion:"suscripción",afiliacion:"afiliación",vigencia:"vigencia",publicacion:"publicación",
+  sesion:"sesión",sesiones:"sesiones",tecnico:"técnico",tecnica:"técnica",automovil:"automóvil",autobus:"autobús",kilometro:"kilómetro",kilometros:"kilómetros",
+  vehicular:"vehicular",habitacion:"habitación",habitaciones:"habitaciones",turistico:"turístico",turistica:"turística",gastronomico:"gastronómico",gastronomica:"gastronómica",
+  tipico:"típico",tipica:"típica",clasico:"clásico",clasica:"clásica",especifico:"específico",especifica:"específica",periodico:"periódico",
+  adicion:"adición",exhibicion:"exhibición",informatica:"informática",dermatologico:"dermatológico",oftalmologico:"oftalmológico",
+  diseno:"diseño",disenos:"diseños",senor:"señor",senora:"señora",companero:"compañero",compania:"compañía",montana:"montaña",espanol:"español",
+  linea:"línea",lineas:"líneas",ingles:"inglés",frances:"francés",japones:"japonés",chifa:"chifa",parrilla:"parrilla",calzon:"calzón",pantalon:"pantalón",
+  pantalones:"pantalones",camion:"camión",avion:"avión",estacion:"estación",direccion:"dirección",ubicacion:"ubicación",region:"región"};
+const ORTO_PHRASE=[[/\bdescuento en en\b/gi,"descuento en"],[/\bde de\b/gi,"de"],[/\bla la\b/gi,"la"],[/\ben en\b/gi,"en"],[/\by y\b/gi,"y"],[/\bno no\b/gi,"no"]];
+function ortoFix(t,protect=[]){t=String(t==null?"":t);if(!t.trim())return {t,fixes:[]};const fixes=[];
+  // las marcas (y los links) no se tocan
+  const keep=[];const hold=x=>`\u0001${keep.push(x)-1}\u0001`;
+  t=t.replace(/(https?:\/\/\S+|www\.\S+|\S+@\S+\.\S+|\b[\w-]+\.(com|pe|net|org|io|app|info)(\.[a-z]{2})?\b\S*|\boh!(pay)?|\b[ap]\.\s?m\.|\b(etc|av|jr|nro|dr|sr|sra|srta|s\.a\.c|s\.a)\.)/gi,hold);
+  protect.filter(Boolean).sort((a,b)=>b.length-a.length).forEach(b=>{t=t.split(b).join(hold(b));});
+  t=t.replace(/[A-Za-zÁÉÍÓÚÑáéíóúñÜü]+/g,w=>{const lw=w.toLowerCase(),r=ORTO_W[lw];if(!r||r===lw)return w;
+    const out=w===w.toUpperCase()&&w.length>1?r.toUpperCase():w[0]===w[0].toUpperCase()?r[0].toUpperCase()+r.slice(1):r;if(out!==w)fixes.push([w,out]);return out;});
+  ORTO_PHRASE.forEach(([re,to])=>{t=t.replace(re,m=>{fixes.push([m,to]);return to;});});
+  const b0=t;
+  t=t.replace(/[ \t]{2,}/g," ").replace(/\s+([.,;:!?])/g,"$1").replace(/([a-záéíóúñ)])\.([A-Za-zÁÉÍÓÚÑáéíóúñ¿¡])/g,"$1. $2").replace(/([.!?]\s+)([a-záéíóúñ])/g,(m,a,c)=>a+c.toUpperCase()).replace(/^\s*([a-záéíóúñ])/,(m,c)=>c.toUpperCase());
+  if(t!==b0)fixes.push(["espacios y mayúsculas",""]);
+  t=t.replace(/\u0001(\d+)\u0001/g,(m,i)=>keep[+i]);return {t,fixes};}
+const ortoTxt=(t,protect)=>ortoFix(t,protect).t;
+const ortoLista=fx=>[...new Map(fx.filter(([a,b])=>b).map(([a,b])=>[a+"→"+b,`${a} → ${b}`])).values()];
 const ML_KEYS=["slug","info","desc","disp"];
 const slugify=s=>norm(s).replace(/['’`´]/g,"").replace(/&/g," y ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
 const cupOf=c=>{const v=String(c&&c.inc||"").trim().replace(/^(c[oó]digo( promocional)?|cup[oó]n)\s*:?\s*/i,"").replace(/\s*\([^)]*\)\s*$/,"").trim();
@@ -4083,7 +4162,7 @@ function mallaAuto(c){const brand=String(c.brand||""),title=legalClean(c.promo),
   const donde=canal==="ONLINE"?`en la web de ${brand}`:canal==="FÍSICO"?"al momento de pagar en tienda":`en la web de ${brand} o al pagar en tienda`;
   const desc=[...(cup?[`Código promocional: ${cup}`,`Para acceder a la promoción, ingresa el código ${cup} ${donde} y paga con ${pago}${/[.!?]$/.test(pago)?"":"."}`]:[]),
     ...(regular?[`Precio regular: ${regular}`]:[]),...[...acc,...otr].map(legalSent)].join("\n");
-  return {slug,info,desc,disp:[...lim,...res,...alc].map(legalSent).join(" ")};}
+  const prot=[brand];return {slug,info,desc:ortoTxt(desc,prot),disp:ortoTxt([...lim,...res,...alc].map(legalSent).join(" "),prot)};}
 /* Valores finales de la malla: los corregidos a mano por el KAM mandan sobre los automáticos */
 const mallaVals=c=>({...mallaAuto(c),...Object.fromEntries(Object.entries(c.malla||{}).filter(([k,v])=>ML_KEYS.includes(k)&&v!=null&&String(v).trim()!==""))}); // vacío = automático
 /* Campañas que entran a la malla: no canceladas, vigentes o programadas (termina hoy o después) */
@@ -4110,8 +4189,44 @@ function mallaBanner(compact){if(isClient())return "";const s=mallaStatus();
   return `<div class="card pad row between malla-bar" style="margin-bottom:16px;gap:10px;flex-wrap:wrap;padding:12px 16px;border-color:var(--${tone==="rose"?"rose":tone==="amber"?"amber":"line"})">
     <span><span class="chip c-${tone}"><span class="d"></span>Entrega de la malla: ${fmtDate(s.e)} · ${when}</span> <b style="font-size:13px;margin-left:6px">${plural(s.camps.length,"campaña cargada","campañas cargadas")}</b>${sinTxt}${s.inc.length?`<span class="down" style="font-size:12px"> · ${plural(s.inc.length,"campaña sin «Info»","campañas sin «Info»")}: revisa su título</span>`:""}</span>
     <span class="row gap8">${compact?`<button class="btn btn-ghost btn-sm" onclick="go('campanas')">Ver campañas</button>`:`<button class="btn btn-ghost btn-sm" onclick="exportMalla()">Exportar malla</button>`}${s.sin.length&&!isClient()?`<button class="btn btn-primary btn-sm" onclick="openCampaignModal('${esc(s.sin[0].n)}')">Cargar campaña</button>`:""}</span></div>`;}
-async function exportMalla(){const camps=mallaCamps().slice().sort((a,b)=>a.brand.localeCompare(b.brand)||(a.ini||"").localeCompare(b.ini||""));
+/* Revisión de la malla antes de descargarla: reglas de llenado automático, coherencia con el legal y datos del comercio */
+function legalVigencia(t){const m=String(t||"").match(/desde\s+el\s+(\d{1,2})\s+de\s+([a-záé]+)\s+(?:del?\s+)?(\d{4})\s+(?:hasta|al)\s+el\s+(\d{1,2})\s+de\s+([a-záé]+)\s+(?:del?\s+)?(\d{4})/i);if(!m)return null;
+  const mi=x=>{x=norm(x);if(x==="setiembre")x="septiembre";return MESES_ES.indexOf(x);},f=(d,mo,y)=>mi(mo)<0?null:`${y}-${String(mi(mo)+1).padStart(2,"0")}-${String(+d).padStart(2,"0")}`;
+  return {ini:f(m[1],m[2],m[3]),fin:f(m[4],m[5],m[6])};}
+/* Slugs únicos en la malla: si dos promociones dan el mismo, se agrega lo que tiene el descuento (ej. 25-frutelli-lattes) */
+function mallaSlugs(camps){const base=new Map(camps.map(c=>[c.id,mallaVals(c).slug])),cnt=new Map(),used=new Set(),out=new Map();
+  base.forEach(v=>cnt.set(v,(cnt.get(v)||0)+1));
+  camps.forEach(c=>{let v=base.get(c.id);if(cnt.get(v)>1&&!(c.malla&&c.malla.slug)){const w=slugify(legalClean(c.promo).replace(/^.*?\b(?:descuento|dscto|dcto|dto)\b\s*(?:en|para)?\s*/i,"")).split("-").filter(x=>x&&!ML_STOP.has(x)&&!/^\d+$/.test(x)).slice(0,2).join("-");if(w)v=v+"-"+w;}
+    let k=v,j=2;while(used.has(k))k=`${v}-${j++}`;used.add(k);out.set(c.id,k);});return out;}
+function mallaRevision(camps){const out=[],SL=mallaSlugs(camps);
+  camps.forEach(c=>{const m={...mallaVals(c),slug:SL.get(c.id)},is=[],fx=[];
+    [c.promo,c.tyc,m.desc,m.disp].forEach(x=>fx.push(...ortoFix(x,[c.brand]).fixes));
+    if(!m.slug)is.push("Slug vacío");else if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(m.slug))is.push(`Slug con caracteres no válidos («${m.slug}»)`);
+    if(!m.info)is.push("Info vacía: el título no trae el % ni el precio");
+    if(!m.desc)is.push("Descripción vacía");if(!m.disp)is.push("Disponibilidad vacía: el legal no trae topes ni restricciones");
+    const tp=(mallaInfoDe(legalClean(c.promo))||{}).pct,lp=[...new Set([...legalClean(c.legal&&c.legal.det||c.tyc).matchAll(/(\d{1,3}(?:[.,]\d+)?)\s*%/g)].map(x=>x[1].replace(",",".")))];
+    if(tp&&lp.length&&!lp.includes(tp))is.push(`El título dice ${tp}% y el legal ${lp.join("% / ")}%`);
+    const v=legalVigencia(c.tyc);if(v&&((v.ini&&v.ini!==c.ini)||(v.fin&&v.fin!==c.fin)))is.push(`La vigencia del legal (${fmtDate(v.ini)} al ${fmtDate(v.fin)}) no coincide con la de la campaña (${fmtDate(c.ini)} al ${fmtDate(c.fin)})`);
+    if(/\[[^\]]*\]/.test(c.tyc||""))is.push("El legal tiene campos sin completar […]");
+    out.push({c,m,is,fx:ortoLista(fx)});});
+  const com=[...new Set(camps.map(c=>c.brand))].map(n=>{const b=COMMERCES.find(x=>x.n===n)||{n},is=[];
+    if(!/^\d{11}$/.test(String(b.ruc||"")))is.push("RUC vacío o sin 11 dígitos");if(!b.razonSocial)is.push("Falta la razón social");return {n,is};}).filter(x=>x.is.length);
+  return {rows:out,com,entrega:!!MALLA.entrega};}
+function exportMalla(){const camps=mallaCamps().slice().sort((a,b)=>a.brand.localeCompare(b.brand)||(a.ini||"").localeCompare(b.ini||""));
   if(!camps.length)return toast("No hay campañas vigentes ni programadas para la malla");
+  const R=mallaRevision(camps),bad=R.rows.filter(r=>r.is.length),fixed=R.rows.filter(r=>r.fx.length);
+  if(!bad.length&&!R.com.length&&R.entrega)return exportMallaXls(camps,fixed.length);
+  $("#modal").className="modal wide";
+  $("#modal").innerHTML=modalHead("Revisión de la malla")+`<div class="modal-body">
+    <div style="font-size:13px;margin-bottom:10px"><b>${R.rows.length-bad.length} de ${R.rows.length}</b> promociones cumplen todas las reglas.${fixed.length?` Ortografía corregida en ${plural(fixed.length,"promoción","promociones")} (se exporta corregida).`:""}</div>
+    ${R.entrega?"":'<div class="chip c-amber" style="margin-bottom:10px"><span class="d"></span>Sin fecha de entrega programada (Panel Admin → Malla de promociones)</div>'}
+    ${bad.length?`<div class="h-title" style="font-size:13px;margin:6px 0">Por revisar en la campaña</div><div class="tbl-wrap"><table class="table" style="min-width:600px"><thead><tr><th>Comercio</th><th>Promoción</th><th>Qué revisar</th></tr></thead><tbody>
+      ${bad.map(r=>`<tr><td style="font-weight:600">${h(r.c.brand)}</td><td style="font-size:12px">${h(r.c.promo||"")}</td><td style="font-size:12px">${r.is.map(h).join("<br>")}</td></tr>`).join("")}</tbody></table></div>`:""}
+    ${R.com.length?`<div class="h-title" style="font-size:13px;margin:14px 0 6px">Datos del comercio (pestaña COMERCIOS)</div>${R.com.map(x=>`<div style="font-size:12px;padding:4px 0"><b>${h(x.n)}</b> · ${x.is.map(h).join(" · ")}</div>`).join("")}`:""}
+    ${fixed.length?`<div class="h-title" style="font-size:13px;margin:14px 0 6px">Ortografía corregida al exportar</div>${fixed.map(r=>`<div style="font-size:12px;padding:3px 0"><b>${h(r.c.brand)}</b> · ${r.fx.map(h).join(", ")}</div>`).join("")}`:""}
+  </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="closeModal();exportMallaXls(mallaCamps().slice().sort((a,b)=>a.brand.localeCompare(b.brand)||(a.ini||'').localeCompare(b.ini||'')),${fixed.length})">Descargar malla</button></div>`;
+  openModal();}
+async function exportMallaXls(camps,nFix=0){
   let EJ;try{EJ=await loadExcelJS();}catch(e){return toast("Sin conexión: no se pudo generar el Excel de la malla. Inténtalo de nuevo.");}
   const wb=new EJ.Workbook();wb.creator="KAM HUB · ASPIRIA";wb.created=new Date();
   const U=x=>String(x==null?"":x).toUpperCase(),dt=iso=>iso&&ISO_RE.test(iso)?new Date(Date.UTC(+iso.slice(0,4),+iso.slice(5,7)-1,+iso.slice(8,10))):null;
@@ -4130,14 +4245,16 @@ async function exportMalla(){const camps=mallaCamps().slice().sort((a,b)=>a.bran
   // PROMOS
   const wsP=sheet("PROMOS",["N° Promo","Nombre Comercial","Clasificación de promo","Categoría","Subcategoría","Canal(es) aplicable(s) a la promo ","Alcance","Detalle dptos","Inicio vigencia","Fin vigencia","Título Promoción","Términos y Condiciones","Slug","Disponibilidad","Info","Descripción","Bines/Cupón/Pago Link","Fecha de entrega"],
     [11.14,18.29,18.86,16,17.86,18.86,15.86,15,10.86,13,39.29,64,22,18.29,14.57,17.57,17.14,16.57],"Arial",[12,13,14,15]);
-  camps.forEach((c,i)=>{const b=COMMERCES.find(x=>x.n===c.brand)||{n:c.brand,kam:c.kam},cv=catOf(c.cat?c:b),g=mallaGeo(b,c),m=mallaVals(c);
-    const r=wsP.addRow([i+1,c.brand,mallaClasPromo(c),U(cv.cat),U(cv.sub===SUB_ESPEC?"":cv.sub),MALLA_CANAL[c.canal]||"FÍSICO",g.alc,g.det,dt(c.ini),dt(c.fin),c.promo||"",c.tyc||"",m.slug,m.disp,m.info,m.desc,cupOf(c)||"NO",dt(MALLA.entrega)]);
+  const SL=mallaSlugs(camps);
+  camps.forEach((c,i)=>{const b=COMMERCES.find(x=>x.n===c.brand)||{n:c.brand,kam:c.kam},cv=catOf(c.cat?c:b),g=mallaGeo(b,c),m={...mallaVals(c),slug:SL.get(c.id)};
+    const O=x=>ortoTxt(x||"",[c.brand]); // ortografía corregida al exportar (las marcas no se tocan)
+    const r=wsP.addRow([i+1,c.brand,mallaClasPromo(c),U(cv.cat),U(cv.sub===SUB_ESPEC?"":cv.sub),MALLA_CANAL[c.canal]||"FÍSICO",g.alc,g.det,dt(c.ini),dt(c.fin),O(c.promo),O(c.tyc),m.slug,O(m.disp),m.info,O(m.desc),cupOf(c)||"NO",dt(MALLA.entrega)]);
     body(r,"Arial",[11,12,13,14,16]);[9,10,18].forEach(k=>{r.getCell(k).numFmt="d-mmm";});r.getCell(1).alignment={horizontal:"center",vertical:"top"};});
   // CATEG. Y SUBCATEGORIAS (oficiales del programa, con las que añadió el admin)
   const wsK=sheet("CATEG. Y SUBCATEGORIAS",["CATEGORÍAS","SUBCATEGORÍAS"],[17.57,21],"Arial");
   CATEG.forEach(k=>k.s.forEach(sv=>body(wsK.addRow([k.c,sv]),"Arial")));
   await saveWB(wb,`malla_promociones_${CLIENT||"programa"}_${MALLA.entrega||todayISO()}.xlsx`);
-  toast(`Malla exportada · ${plural(camps.length,"promoción","promociones")} de ${plural(brands.length,"comercio","comercios")}`);}
+  toast(`Malla exportada · ${plural(camps.length,"promoción","promociones")} de ${plural(brands.length,"comercio","comercios")}${nFix?` · ortografía corregida en ${nFix}`:""}`);}
 
 function askAI(q){if(!q||!q.trim())return;const body=$("#chatBody");$("#chatInput").value="";body.innerHTML+=`<div class="bubble user">${h(q)}</div>`;body.scrollTop=body.scrollHeight;
   setTimeout(()=>{body.innerHTML+=`<div class="bubble ai">${aiAnswer(q)}</div>`;body.scrollTop=body.scrollHeight},400)}
