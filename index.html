@@ -543,6 +543,8 @@ th.sortable:hover,th.sorted{color:var(--navy)}
 @media (max-width:520px){.kpis,.res-grid{grid-template-columns:1fr}.field-row,.field-row-3,.detail-grid{grid-template-columns:1fr}}
 /* ---- Celular y tablet: crear prospectos y registrar acciones (la gestión completa queda para la laptop) ---- */
 .m-only{display:none}
+.bk-edit{display:grid;place-items:center;align-content:center;gap:2px;height:100%;min-height:90px;font:700 22px var(--display);color:#5B3FA8;background:#F1EDFA;border-radius:var(--r-sm)}.bk-edit small{font:600 10px var(--sans,inherit);letter-spacing:.12em;text-transform:uppercase;color:#7C67B8}
+.bk-edit-t{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7)}
 .crm-mlist{display:none}
 @media (max-width:860px){
   .app{grid-template-columns:minmax(0,1fr)}.main,.content,.crm-topbar{min-width:0}
@@ -2654,7 +2656,7 @@ let bibTab="convenios";
 VIEWS.biblioteca=()=>{
   const conv=convOrdenados();
   const bank=mine(BANK.map(c=>({...c,kam:(COMMERCES.find(b=>b.n===c.brand)||{}).kam})));
-  const tcol={Logo:"#0D1B4B",Foto:"#00796A","Gráfica":"#1C5CAB"};
+  const tcol={Logo:"#0D1B4B","Logo editable":"#5B3FA8",Foto:"#00796A","Gráfica":"#1C5CAB"};
   const convBrands=[...new Set(conv.map(c=>c.brand))].sort();
   return `<div class="row between page-h"><div><h2>Biblioteca</h2><p>Convenios que se depositan automáticamente al registrar un comercio, y un banco de logos y fotos por marca</p></div>
   <div class="row gap8">${`<button class="btn btn-ghost" onclick="${bibTab==='convenios'?'openConvExport()':'openBankExport()'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar</button>`}<button class="btn btn-primary" onclick="${bibTab==='convenios'?'openConvenioModal()':'openBankModal()'}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>${bibTab==='convenios'?'Subir convenio':'Subir logo o foto'}</button></div></div>
@@ -2670,11 +2672,11 @@ VIEWS.biblioteca=()=>{
   :`<div class="filterbar" style="margin-top:0">
       <input class="input" id="bkSearch" placeholder="Buscar archivo…" oninput="filterBank()" style="min-width:220px"/>
       <select class="input" id="bkBrand" onchange="filterBank()"><option value="">Todas las marcas</option>${[...new Set(bank.map(a=>a.brand))].sort().map(b=>`<option>${h(b)}</option>`).join("")}</select>
-      <select class="input" id="bkKind" onchange="filterBank()"><option value="">Todos los tipos</option><option>Logo</option><option>Foto</option><option>Gráfica</option></select>
+      <select class="input" id="bkKind" onchange="filterBank()"><option value="">Todos los tipos</option>${BANK_KINDS.map(k=>`<option>${k}</option>`).join("")}</select>
       <span class="chip c-slate" id="bkCount"><span class="d"></span>${plural(bank.length,"archivo","archivos")}</span>
     </div>
     <div class="asset-grid" id="bkGrid">${bank.length?bank.map(a=>`<div class="asset" data-brand="${attr(a.brand)}" data-kind="${attr(a.kind)}" data-search="${attr(norm(a.name+" "+a.brand))}">
-      <div class="thumb" style="background:${tcol[a.kind]||'#0D1B4B'}">${a.file?`<img data-bk="${a.id}" alt="${attr(a.name)}"/>`:""}<span class="thumb-t">${h(a.type||"")}</span>
+      <div class="thumb" style="background:${tcol[a.kind]||'#0D1B4B'}">${a.file&&isBankImg(a)?`<img data-bk="${a.id}" alt="${attr(a.name)}"/>`:a.file?'<span class="bk-edit-t">editable</span>':""}<span class="thumb-t">${h(a.type||"")}</span>
         <button class="a-dl" title="Descargar" aria-label="Descargar ${attr(a.name)}" onclick="event.stopPropagation();downloadBank(${a.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg></button></div>
       <div class="a-body"><div class="a-name">${h(a.name)}</div><div class="a-meta">${h(a.brand)} · ${h(a.kind)}</div>
         ${a.file&&USE_FB&&!a.fileSrv?`<div style="margin-top:6px">${fileChip(a)}</div>`:!a.file?'<div style="margin-top:6px"><span class="chip c-rose">✕ Sin archivo</span></div>':""}
@@ -3669,34 +3671,56 @@ function createConvenio(){clearAllErr();const brand=$("#cv_brand").value;if(!bra
   toast((draftConvFile?"Convenio subido a la Biblioteca":"Convenio registrado · falta subir el archivo")+(rd?" · renovación cerrada en el CRM":""));go("biblioteca");}
 /* --- Banco de logos y fotos: archivo real, compartido en vivo (mismas reglas de acceso que los convenios) --- */
 let draftBank=null;
-const BANK_TYPES={"image/png":"PNG","image/jpeg":"JPG","image/webp":"WEBP","image/svg+xml":"SVG"};
-function readBankFile(f){if(!f)return null;const ext=(f.name.split(".").pop()||"").toLowerCase();
-  const T=BANK_TYPES[f.type]||{png:"PNG",jpg:"JPG",jpeg:"JPG",webp:"WEBP",svg:"SVG"}[ext];
-  if(!T){toast("Formatos admitidos: SVG, PNG, JPG o WEBP");return null;}
-  if(f.size>5*1024*1024){toast("La imagen supera 5 MB");return null;}
-  return {name:f.name,url:URL.createObjectURL(f),blob:f,type:T};}
-function onBankFile(f){const r=readBankFile(f);if(!r)return;draftBank=r;modalDirty=true;
-  $("#bkPrev").innerHTML=`<img src="${r.url}" alt=""/>`;$("#bkFileLbl").textContent="✓ "+r.name;$("#bkFileLbl").nextElementSibling.textContent="Listo para guardar";
+const BANK_KINDS=["Logo","Logo editable","Foto","Gráfica"];
+const BANK_TYPES={"image/png":"PNG","image/jpeg":"JPG","image/webp":"WEBP","image/svg+xml":"SVG","application/pdf":"PDF","application/postscript":"EPS","application/illustrator":"AI","image/vnd.adobe.photoshop":"PSD"};
+const BANK_EXT={png:"PNG",jpg:"JPG",jpeg:"JPG",webp:"WEBP",svg:"SVG",ai:"AI",eps:"EPS",pdf:"PDF",psd:"PSD",cdr:"CDR"};
+/* Editables (vectoriales o con capas): se guardan tal cual y comprimidos sin pérdida; no tienen miniatura */
+const BANK_EDIT=["AI","EPS","PDF","PSD","CDR"],BANK_RASTER=["PNG","JPG","WEBP"];
+const BANK_IMG_MAX=5*1024*1024,BANK_EDIT_MAX=30*1024*1024,BANK_IN_MAX=30*1024*1024;
+const isBankImg=a=>!!a&&!BANK_EDIT.includes(a.type);
+const mb=n=>(n/1048576).toLocaleString("es-PE",{maximumFractionDigits:1})+" MB";
+/* Fotos y logos PNG/JPG/WEBP pesados: se reducen en el navegador (lado mayor 2.500 px). Si no baja, queda el original */
+async function shrinkImage(f,T){if(f.size<=1.5*1024*1024)return null;
+  try{const bmp=await createImageBitmap(f),M=2500,k=Math.min(1,M/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
+    const mime=T==="JPG"?"image/jpeg":"image/webp"; // WEBP conserva la transparencia del PNG
+    const b=await new Promise(r=>c.toBlob(r,mime,T==="JPG"?.86:.9));if(!b||b.size>=f.size)return null;
+    return {blob:b,type:T==="JPG"?"JPG":"WEBP",name:f.name.replace(/\.[^.]+$/,"")+(T==="JPG"?".jpg":".webp")};}catch(e){return null;}}
+async function readBankFile(f){if(!f)return null;const ext=(f.name.split(".").pop()||"").toLowerCase();
+  const T=BANK_EXT[ext]||BANK_TYPES[f.type];
+  if(!T){toast("Formatos admitidos: SVG, PNG, JPG, WEBP y editables AI, EPS, PDF, PSD o CDR");return null;}
+  if(f.size>BANK_IN_MAX){toast(`El archivo pesa ${mb(f.size)}: el máximo es 30 MB`);return null;}
+  let r={name:f.name,blob:f,type:T,orig:f.size};
+  if(BANK_RASTER.includes(T)){const sm=await shrinkImage(f,T);if(sm)r={...r,...sm};
+    if(r.blob.size>BANK_IMG_MAX){toast(`La imagen sigue pesando ${mb(r.blob.size)} después de comprimirla: el máximo es 5 MB`);return null;}}
+  else if(T==="SVG"&&f.size>BANK_IMG_MAX&&!window.CompressionStream){toast("El SVG supera 5 MB");return null;}
+  r.url=URL.createObjectURL(r.blob);return r;}
+async function onBankFile(f){const lbl=$("#bkFileLbl");if(f&&lbl){lbl.textContent="Preparando "+f.name+"…";}
+  const r=await readBankFile(f);if(!r){if(lbl)lbl.textContent="Arrastra o elige un archivo";return;}draftBank=r;modalDirty=true;
+  $("#bkPrev").innerHTML=BANK_EDIT.includes(r.type)?`<div class="bk-edit">${r.type}<small>editable</small></div>`:`<img src="${r.url}" alt=""/>`;
+  $("#bkFileLbl").textContent="✓ "+r.name;
+  $("#bkFileLbl").nextElementSibling.textContent=r.blob.size<r.orig?`Listo para guardar · comprimido de ${mb(r.orig)} a ${mb(r.blob.size)}`:`Listo para guardar · ${mb(r.blob.size)}${BANK_EDIT.includes(r.type)||r.type==="SVG"?" (se comprime al subirlo, sin perder calidad)":""}`;
+  if(BANK_EDIT.includes(r.type)&&$("#bk_kind").value==="Logo")$("#bk_kind").value="Logo editable";
   if(!$("#bk_name").value.trim())$("#bk_name").value=r.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ");}
 function openBankModal(editId){const a=editId?BANK.find(x=>x.id===editId):null;if(editId&&!a)return;draftBank=null;
   const brands=mine(COMMERCES).slice().sort((x,y)=>x.n.localeCompare(y.n));
   $("#modal").className="modal";
   $("#modal").innerHTML=modalHead(a?`Editar archivo · ${h(a.name)}`:"Subir logo o foto")+`<div class="modal-body">
     <div class="field-row"><div class="field"><label>Comercio *</label><select id="bk_brand"><option value="">Elige el comercio…</option>${brands.map(b=>`<option ${a&&a.brand===b.n?"selected":""}>${h(b.n)}</option>`).join("")}</select></div>
-      <div class="field"><label>Tipo</label><select id="bk_kind">${["Logo","Foto","Gráfica"].map(k=>`<option ${a&&a.kind===k?"selected":""}>${k}</option>`).join("")}</select></div></div>
+      <div class="field"><label>Tipo</label><select id="bk_kind">${BANK_KINDS.map(k=>`<option ${a&&a.kind===k?"selected":""}>${k}</option>`).join("")}</select></div></div>
     <div class="field"><label>Nombre *</label><input id="bk_name" value="${a?h(a.name):""}" placeholder="Ej. Logo vectorizado"/></div>
     <div class="field"><label>Archivo${a?"":" *"}</label>
       <label class="filedrop" style="display:block" ondragover="event.preventDefault();this.style.borderColor='var(--teal)'" ondragleave="this.style.borderColor=''" ondrop="event.preventDefault();this.style.borderColor='';onBankFile(event.dataTransfer.files[0])">
-        <input type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" hidden onchange="onBankFile(this.files[0])"/>
-        <div id="bkPrev" class="bk-prev">${a&&a.file?`<img data-bk="${a.id}" alt=""/>`:""}</div>
-        <div class="fd-t" id="bkFileLbl">${a&&a.file?"✓ "+h(a.file):"Arrastra o elige un archivo"}</div><div class="fd-s">${a&&a.file?"Elige otro archivo para reemplazarlo":"SVG · PNG · JPG · WEBP · máx. 5 MB"}</div></label></div>
+        <input type="file" accept=".svg,.png,.jpg,.jpeg,.webp,.ai,.eps,.pdf,.psd,.cdr" hidden onchange="onBankFile(this.files[0])"/>
+        <div id="bkPrev" class="bk-prev">${a&&a.file?(isBankImg(a)?`<img data-bk="${a.id}" alt=""/>`:`<div class="bk-edit">${h(a.type)}<small>editable</small></div>`):""}</div>
+        <div class="fd-t" id="bkFileLbl">${a&&a.file?"✓ "+h(a.file):"Arrastra o elige un archivo"}</div><div class="fd-s">${a&&a.file?"Elige otro archivo para reemplazarlo":"Imagen: SVG · PNG · JPG · WEBP (las pesadas se comprimen solas) · Editable: AI · EPS · PDF · PSD · CDR, hasta 30 MB"}</div></label></div>
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createBank(${a?a.id:0})">${a?"Guardar cambios":"Guardar archivo"}</button></div>`;
   openModal();if(a)loadBankThumbs();}
 function setBankFile(a,r){a.file=r.name;a.type=r.type;a.fileV=Date.now();a.fileUrl=r.url;_thumbs.delete(a.id);
   fileSave(FK.bank.key(a),r.blob);if(USE_FB){a.fileSrv=false;fileUpload(a,r.blob,false,FK.bank);}}
 function createBank(editId){clearAllErr();const brand=$("#bk_brand").value,kind=$("#bk_kind").value,name=$("#bk_name").value.trim();
   if(!brand)return fieldErr("#bk_brand","Elige el comercio");if(!name)return fieldErr("#bk_name","Ponle un nombre al archivo");
-  if(!editId&&!draftBank)return toast("Elige el archivo de imagen");
+  if(!editId&&!draftBank)return toast("Elige el archivo");
   const b=COMMERCES.find(x=>x.n===brand);let a=editId?BANK.find(x=>x.id===editId):null;
   if(a)Object.assign(a,{brand,kind,name,kam:b?b.kam:a.kam});else{a={id:uid(),brand,kind,name,kam:b?b.kam:null,type:""};BANK.push(a);}
   if(draftBank)setBankFile(a,draftBank);draftBank=null;
@@ -3711,7 +3735,7 @@ async function downloadBank(id){const a=BANK.find(x=>x.id===id);if(!a)return;if(
   toast("El archivo aún no está en el servidor: se sincroniza cuando quien lo subió vuelva a entrar");}
 /* Miniaturas: se cargan después de pintar (copia local primero; del servidor solo la primera vez en cada navegador) */
 const _thumbs=new Map();
-function loadBankThumbs(){document.querySelectorAll("img[data-bk]").forEach(async img=>{const id=+img.dataset.bk,a=BANK.find(x=>x.id===id);if(!a)return;
+function loadBankThumbs(){document.querySelectorAll("img[data-bk]").forEach(async img=>{const id=+img.dataset.bk,a=BANK.find(x=>x.id===id);if(!a||!isBankImg(a))return;
   const k=id+":"+(a.fileV||0);let u=_thumbs.get(id);
   if(!u||u.k!==k){let b=null;try{b=await recBlob(a,FK.bank);}catch(e){}if(!b)return img.remove();
     if(a.type==="SVG"&&b.type!=="image/svg+xml")b=new Blob([b],{type:"image/svg+xml"}); // un SVG sin tipo no se dibuja
@@ -4300,7 +4324,11 @@ async function fileGet(key){try{const db=await idb();return await new Promise(ok
    (un documento admite hasta 1 MiB): clients/{cliente}/files/{idConvenio} (nombre, tamaño, n° de trozos) y .../chunks/{i} (bytes).
    Las reglas dejan leerlos al admin, al cliente y al KAM dueño del comercio (campo kam del convenio, que fbPersist mantiene al día).
    IndexedDB queda como copia local: sirve sin conexión y para subir lo que se guardó antes de existir esta capa. */
-const FILE_CHUNK=900*1024,FILE_MAX_CHUNKS=Math.ceil(10*1024*1024/FILE_CHUNK);
+const FILE_CHUNK=900*1024,FILE_MAX_CHUNKS=Math.ceil(30*1024*1024/FILE_CHUNK);
+/* Compresión sin pérdida (gzip del navegador) para editables y SVG: al descargar el archivo sale idéntico al original */
+const gzOk=()=>typeof CompressionStream!=="undefined"&&typeof DecompressionStream!=="undefined";
+const gzip=async b=>new Uint8Array(await new Response(b.stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+const gunzip=async u8=>new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 /* Tipos de archivo: colección en Firestore, lista de registros, clave local y orden de lectura.
    · conv: PDF de convenios y adendas (CONVENIOS) · el servidor primero: es la versión vigente para todos.
    · bank: logos y fotos (BANK) · la copia local primero: su clave lleva la versión (fileV), así nunca queda vieja. */
@@ -4310,10 +4338,13 @@ const FK={
 const fileDoc=(id,K=FK.conv)=>fbClient().collection(K.col).doc(String(id));
 const _upl=new Map(); // subidas en curso (colección:id → promesa)
 function fileUpload(rec,blob,quiet,K=FK.conv){if(!USE_FB||!fbDb||!CLIENT||!canWriteData())return Promise.resolve(false);const id=String(rec.id),uk=K.col+":"+id;
-  const p=(async()=>{const u8=new Uint8Array(await blob.arrayBuffer()),n=Math.max(1,Math.ceil(u8.length/FILE_CHUNK)),ref=fileDoc(id,K);
+  const p=(async()=>{let u8=new Uint8Array(await blob.arrayBuffer()),gz=false;const size=u8.length;
+    if(K===FK.bank&&!BANK_RASTER.includes(rec.type)&&gzOk()){const z=await gzip(blob);if(z.length<u8.length*.95){u8=z;gz=true;}}
+    if(u8.length>FILE_MAX_CHUNKS*FILE_CHUNK)throw new Error(`pesa ${mb(u8.length)} aun comprimido; el máximo es 30 MB`);
+    const n=Math.max(1,Math.ceil(u8.length/FILE_CHUNK)),ref=fileDoc(id,K);
     const kam=ownerKam(K===FK.conv?"CONVENIOS":"BANK",rec)||(isKamUser()?USER.kam:null);rec.kam=kam;
     await Promise.all(Array.from({length:n},(_,i)=>ref.collection("chunks").doc(String(i)).set({kam,b:firebase.firestore.Blob.fromUint8Array(u8.subarray(i*FILE_CHUNK,(i+1)*FILE_CHUNK))})));
-    await ref.set({kam,name:rec.file||"archivo",type:blob.type||K.mime||"",size:u8.length,n,v:rec.fileV||0,by:USER.em,ts:firebase.firestore.FieldValue.serverTimestamp()});
+    await ref.set({kam,name:rec.file||"archivo",type:blob.type||K.mime||"",size,n,gz,v:rec.fileV||0,by:USER.em,ts:firebase.firestore.FieldValue.serverTimestamp()});
     for(let i=n;i<FILE_MAX_CHUNKS;i++)ref.collection("chunks").doc(String(i)).delete().catch(()=>{}); // restos de una versión anterior más larga
     const c=K.list().find(x=>String(x.id)===id)||rec;c.fileSrv=true;persist();
     if(state.view==="biblioteca"&&!$("#overlay").classList.contains("open"))go("biblioteca");return true;})();
@@ -4322,7 +4353,10 @@ function fileUpload(rec,blob,quiet,K=FK.conv){if(!USE_FB||!fbDb||!CLIENT||!canWr
     .finally(()=>_upl.delete(uk));}
 async function fileFetch(rec,K=FK.conv){const ref=fileDoc(rec.id,K),m=await ref.get();if(!m.exists)return null;const d=m.data()||{};
   const parts=await Promise.all(Array.from({length:d.n||0},(_,i)=>ref.collection("chunks").doc(String(i)).get().then(s=>{if(!s.exists)throw new Error("Archivo incompleto en el servidor");return s.data().b.toUint8Array();})));
-  return new Blob(parts,{type:d.type||K.mime||rec.mime||""});}
+  const type=d.type||K.mime||rec.mime||"";
+  if(d.gz){const all=new Uint8Array(parts.reduce((t,x)=>t+x.length,0));let o=0;parts.forEach(x=>{all.set(x,o);o+=x.length;});
+    if(!gzOk())throw new Error("Este navegador no puede abrir el archivo comprimido: usa Chrome, Edge o Safari actualizados");return new Blob([await gunzip(all)],{type});}
+  return new Blob(parts,{type});}
 /* El archivo de un registro, desde donde esté disponible (servidor, sesión o copia local) */
 async function recBlob(rec,K=FK.conv){const id=String(rec.id),uk=K.col+":"+id;if(_upl.has(uk))await _upl.get(uk).catch(()=>{});
   const local=async()=>{if(rec.fileUrl){try{return await (await fetch(rec.fileUrl)).blob();}catch(e){}}return await fileGet(K.key(rec));};
