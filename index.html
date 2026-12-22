@@ -3674,7 +3674,7 @@ function createCampaign(){clearAllErr();
   const pos=[...document.querySelectorAll(".posck:checked")].map(x=>x.value);
   if(document.querySelectorAll(".posck").length&&!pos.length)return fieldErr("#posChecks","Elige al menos un punto de venta");
   const ck=readCat("f_",true);if(ck.err)return fieldErr(...ck.err);
-  const ml={};ML_KEYS.forEach(k=>{if(mlManual[k])ml[k]=$("#ml_"+k).value.trim();});
+  const ml={};ML_KEYS.forEach(k=>{const v=$("#ml_"+k).value.trim();if(mlManual[k]&&v)ml[k]=v;}); // un campo borrado vuelve a lo automático
   const fields={cat:ck.cat,sub:ck.sub||"",malla:Object.keys(ml).length?ml:undefined,promo,canal:$("#f_canal").value,inc:inc||"Por definir",cupon:inc||"—",material:$("#f_material").value.trim(),ini,fin,tyc,legal:lg,tycManual,pos};
   if(campEditId){const c=CAMPAIGNS.find(x=>x.id===campEditId);Object.assign(c,fields);
     if(c.estacional){const ad=CONVENIOS.find(x=>x.id===c.adendaId);if(ad){ad.desde=ini;ad.vigencia=fin;if(draftAdenda)setConvFile(ad,draftAdenda);}}
@@ -4046,6 +4046,8 @@ const ML_RESTR=/\bno (es |son |est[aá] )?(v[aá]lid|aplica|incluye|participa|co
 const ML_DIAS=/\b(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?|feriados?|festivos?|fines? de semana|horario)\b|\b\d{1,2}(:\d{2})?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs?\.?)(?=\s|$|[.,;])/i;
 const ML_ALCANCE=/\b(aplica|v[aá]lid[oa])\s+(solo\s+|[uú]nicamente\s+)?(para compras|en (todas|todos|tiendas|locales|sedes|nuestr|el local|la tienda|puntos|las tiendas|los locales))|a nivel nacional|tiendas? f[ií]sicas?|puntos f[ií]sicos|locales participantes|tiendas participantes|seleccionad[oa]s\b/i;
 const ML_ACCESO=/consumo en|en sal[oó]n|para llevar|\bllevar\b|delivery propio|presenta|mostrando|\bmuestra|ingresa|escane|reserva|c[oó]digo|cup[oó]n|en caja|al (momento de )?pagar|\bapp\b|whatsapp|\bweb\b|link/i;
+const ML_LUGAR=/^v[aá]lid[oa]s?\s+((u|ú)nicamente\s+|s[oó]lo\s+|solamente\s+|exclusivamente\s+)?(en|para)\s+(?!(todas|todos|tiendas|locales|sedes|puntos|compras|nuestr\w*\s+(tiendas|locales|sedes|puntos)))/i;
+const ML_DIAS_OBJ=/\s+(de|los|del|todos los)\s+(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?)\b.*$/i;
 const ML_STOP=new Set(["en","con","la","el","los","las","de","del","y","a","para","por","al","un","una","tu","su"]);
 const ML_VIG=/^(v[aá]lid[oa]s?\s+)?(del|desde el|desde)\s+\d{1,2}(\/\d{1,2}|\s+de\s+[a-z]+)?\s+(al|hasta)\b/i;
 const ML_OFERTA=/\d\s*%|S\/\.?\s*\d|\b\d\s*[x×]\s*\d\b|gratis|cortes[ií]a|de regalo/i;
@@ -4066,20 +4068,24 @@ function mallaAuto(c){const brand=String(c.brand||""),title=legalClean(c.promo),
   const slug=val?[/\bhasta\b/i.test(title)?"hasta":"",val,slugify(brand)].filter(Boolean).join("-")
     :[slugify(brand),...slugify(title).split("-").filter(w=>w&&!ML_STOP.has(w)).slice(0,4)].filter(Boolean).join("-");
   // Descripción y Disponibilidad: cada frase del detalle va a su lugar
-  const lim=[],res=[],alc=[],acc=[],otr=[];let regular="";const tkey=norm(title).slice(0,24);
+  const lim=[],res=[],alc=[],acc=[],otr=[];let regular="",obj="";const tkey=norm(title).slice(0,24);
+  const objDe=t=>{const m=String(t||"").match(/(?:descuento|dscto\.?|dcto\.?|dto\.?)\s+(?:en|para)\s+(.+?)\.?$/i);return m?m[1].replace(ML_DIAS_OBJ,"").trim():"";};
   fr.forEach(f0=>{let f=f0.replace(/[,;]?\s*(y\s+)?(promoci[oó]n\s+)?no\s+(es\s+)?acumulables?\b[^.;]*/i,"").replace(/^[,;.\s]+/,"").trim();
-    if(f.length<4||ML_VIG.test(f))return;f=f.replace(/^promoci[oó]n\s+(?=no\b)/i,"");f=f.charAt(0).toUpperCase()+f.slice(1);if(ML_SKIP.test(f))return;
+    if(f.length<4||ML_VIG.test(f)||/pagando con|para pagos con|medios? de pago/i.test(f))return;/* medios de pago: van en el legal, no en la malla */f=f.replace(/^promoci[oó]n\s+(?=no\b)/i,"");f=f.charAt(0).toUpperCase()+f.slice(1);if(ML_SKIP.test(f))return;
     const pr=f.match(/precio (regular|normal)[^0-9]*(\d+(?:[.,]\d+)*)/i);
     if(pr){regular=mlMoney(pr[2]);f=legalClean(f.replace(/precio (regular|normal)[^0-9]*\d+(?:[.,]\d+)*\.?/i,"")).replace(/^[,;.\s]+/,"");if(f.length<4)return;f=f.charAt(0).toUpperCase()+f.slice(1);}
-    if(ML_LIMITE.test(f))lim.push(f);else if(ML_RESTR.test(f)||ML_DIAS.test(f))res.push(f);else if(ML_ALCANCE.test(f))alc.push(f);
-    else if(ML_ACCESO.test(f))acc.push(f);else if(ML_OFERTA.test(f)||(tkey.length>8&&norm(f).includes(tkey)))return;else otr.push(f);});
+    if(ML_LIMITE.test(f))lim.push(f);else if(ML_RESTR.test(f)||ML_DIAS.test(f))res.push(f);
+    else if(ML_LUGAR.test(f)&&!/participantes|seleccionad|nivel nacional/i.test(f))acc.push(f);else if(ML_ALCANCE.test(f))alc.push(f);
+    else if(ML_ACCESO.test(f))acc.push(f);else if(ML_OFERTA.test(f)||(tkey.length>8&&norm(f).includes(tkey))){if(!obj)obj=objDe(f);return;}else otr.push(f);});
+  // sin frase de dónde o cómo se usa: «Válido en <lo que tiene el descuento>» (ej. «25% de descuento en sauna» → «Válido en sauna.»)
+  if(!acc.length&&!otr.length&&!cup&&!regular){const o=obj||objDe(title);if(o)otr.push("Válido en "+o);}
   const pago=MALLA_PAGO[CLIENT]||((CLIENTS[CLIENT]||{}).n||"los medios de pago de la promoción");
   const donde=canal==="ONLINE"?`en la web de ${brand}`:canal==="FÍSICO"?"al momento de pagar en tienda":`en la web de ${brand} o al pagar en tienda`;
   const desc=[...(cup?[`Código promocional: ${cup}`,`Para acceder a la promoción, ingresa el código ${cup} ${donde} y paga con ${pago}${/[.!?]$/.test(pago)?"":"."}`]:[]),
     ...(regular?[`Precio regular: ${regular}`]:[]),...[...acc,...otr].map(legalSent)].join("\n");
   return {slug,info,desc,disp:[...lim,...res,...alc].map(legalSent).join(" ")};}
 /* Valores finales de la malla: los corregidos a mano por el KAM mandan sobre los automáticos */
-const mallaVals=c=>({...mallaAuto(c),...Object.fromEntries(Object.entries(c.malla||{}).filter(([k,v])=>ML_KEYS.includes(k)&&v!=null))});
+const mallaVals=c=>({...mallaAuto(c),...Object.fromEntries(Object.entries(c.malla||{}).filter(([k,v])=>ML_KEYS.includes(k)&&v!=null&&String(v).trim()!==""))}); // vacío = automático
 /* Campañas que entran a la malla: no canceladas, vigentes o programadas (termina hoy o después) */
 const mallaCamps=()=>mine(CAMPAIGNS).filter(c=>!c.cancelada&&c.fin&&c.fin>=todayISO());
 /* Clasificación: NUEVA = primera promoción de la marca en el programa · RENOVACIÓN = la marca ya tuvo otra antes */
