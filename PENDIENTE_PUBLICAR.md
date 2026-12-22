@@ -17,7 +17,9 @@ _(Nada por ahora.)_
 
 ## Solo en local, sin push
 
-_(Nada por ahora.)_
+| Commit | Fecha | Cambio |
+|---|---|---|
+| `abfc1fa` | 22-dic-2026 | Biblioteca → Banco: se pueden subir logos editables (AI, EPS, PDF, PSD, CDR) de hasta 30 MB, con el tipo «Logo editable»; se guardan comprimidos sin pérdida y se descargan idénticos. Las fotos PNG/JPG/WEBP pesadas se reducen solas a menos de 5 MB. Las reglas no cambian. |
 
 ## Día de publicación
 
