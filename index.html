@@ -2839,6 +2839,95 @@ VIEWS.ia=()=>`<div style="max-width:840px;margin:0 auto">
 /* ---- Gestiones desfasadas: la etapa guardada no coincide con la última registrada en su historial de acciones ----
    Ocurrió el 22-dic-2026: un navegador con una copia vieja reescribió gestiones en el servidor. El historial (INTERACTIONS) no se tocó:
    cada acción guarda la etapa a la que llevó la gestión y quién la registró, así que de ahí se recupera la etapa y la próxima acción. */
+/* ===== Restauración del 22-dic-2026 (una sola vez, automática) =====
+   El 21-dic a las 7:28 p. m. un navegador con una copia vieja reescribió en el servidor gestiones de Juliaca (y quizá Ayacucho).
+   Al entrar un Admin a Tarjeta SIP con esta versión, la app pide el Excel del CRM exportado ese día a las 3:18 p. m.
+   (crm_gestiones_sip_afil_2026-12-21.xlsx; no se guarda en el código porque el sitio es público) y restaura con él y con el historial de acciones posterior. Solo se tocan las gestiones que guardó un Admin en esa ventana
+   y que nadie volvió a editar. Antes se descarga un respaldo. Al terminar queda marcado en la configuración (FIXES.r2112). */
+const FIX_T0=Date.UTC(2026,11,21,20,18); // 21-dic 3:18 p. m. (hora de Lima): foto del CRM
+let _fix2112Asked=false;
+const fixAdmins=()=>new Set(Object.entries(USERS).filter(([,u])=>u.role==="admin").map(([e])=>e));
+const fixMeta=(n,id)=>(_fbMeta[n]&&_fbMeta[n].get(String(id)))||{};
+const FIX_W0=Date.UTC(2026,11,21,23,30),FIX_W1=Date.UTC(2026,11,22,2,30); // 21-dic, 6:30 a 9:30 p. m. (hora de Lima)
+function fix2112(){try{
+  if(!USE_FB||!_fbReady||CLIENT!=="sip"||!isAdmin()||FIXES.r2112||_fix2112Asked||!_fbMeta.DEALS)return;
+  const ad=fixAdmins(),n=DEALS.filter(d=>{const m=fixMeta("DEALS",d.id);return m.ts>=FIX_W0&&m.ts<=FIX_W1&&ad.has(m.by);}).length;
+  if(!n){console.info("Restauración 22-dic: no hay gestiones reescritas");return;}
+  if($("#overlay").classList.contains("open"))return setTimeout(fix2112,4000);
+  _fix2112Asked=true;$("#modal").className="modal";
+  $("#modal").innerHTML=modalHead("Restaurar el CRM del 21-dic")+`<div class="modal-body">
+    <div style="font-size:13.5px;line-height:1.55">Ayer a las 7:28 p. m. se reescribieron <b>${plural(n,"gestión","gestiones")}</b> con datos viejos. Para devolverlas a como estaban, elige el Excel del CRM que se exportó ayer a las 3:18 p. m.:</div>
+    <div style="margin:12px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg);font-weight:600;font-size:13px">Descargas → crm_gestiones_sip_afil_2026-12-21.xlsx</div>
+    <div class="faint" style="font-size:12px">Se combinan con las acciones que Patricia registró después. Antes se descarga un respaldo y al final ves la lista de lo restaurado.</div>
+    <label class="btn btn-primary" style="margin-top:14px;width:100%;justify-content:center;cursor:pointer"><input type="file" accept=".xlsx" hidden onchange="fix2112File(this.files[0])"/>Elegir el archivo y restaurar</label>
+    <div id="fixMsg" class="faint" style="font-size:12.5px;margin-top:10px"></div>
+  </div><div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Ahora no</button></div>`;
+  openModal();}catch(e){console.error("restauración 22-dic",e);}}
+/* Lee el Excel «Gestiones» exportado por el CRM (mismas columnas que exportCrm del 21-dic) */
+async function fix2112File(f){const msg=$("#fixMsg");if(!f)return;msg.textContent="Leyendo el archivo…";
+  try{const X=await loadXLSX(),wb=X.read(await f.arrayBuffer(),{type:"array",cellDates:true}),ws=wb.Sheets.Gestiones;
+    if(!ws)throw new Error("El archivo no tiene la hoja «Gestiones»: elige crm_gestiones_sip_afil_2026-12-21.xlsx");
+    const rows=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:""}),H=rows[0].map(x=>String(x).trim()),ix=k=>H.indexOf(k);
+    if(ix("Marca")<0||ix("Etapa")<0||ix("Contacto")<0)throw new Error("No es la exportación «Gestiones» del CRM");
+    const v=(r,k)=>{const i=ix(k);return i<0?"":r[i];},num=x=>x===""||x==null||isNaN(+x)?null:+x;
+    const dt=x=>x instanceof Date?`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`:String(x||"").slice(0,10);
+    const SN=[];rows.slice(1).forEach((r,ri)=>{const b=String(v(r,"Marca")||"").trim();if(!b)return;
+      const names=String(v(r,"Direcciones")||"")?String(v(r,"Direcciones")).split(" | ").map(x=>x.trim()):[];const maps=[];
+      for(let k=1;k<=7;k++){const c=ix(`Dirección ${k} · Maps`);if(c<0)break;const cell=ws[X.utils.encode_cell({r:ri+1,c})];let m=cell&&cell.l&&cell.l.Target||String(v(r,`Dirección ${k} · Maps`)||"");if(m==="(sin link)")m="";maps.push(m);}
+      const n=Math.max(names.length,maps.filter(Boolean).length),locs=[];
+      for(let i=0;i<n;i++){let nm=names[i]||"";if(/^Dirección \d+$/.test(nm))nm="";locs.push({n:nm,maps:maps[i]||""});}
+      SN.push({b,k:String(v(r,"KAM")||""),cat:String(v(r,"Categoría")||""),e:String(v(r,"Etapa")||""),fb:v(r,"Facebook")==="Sí",fbSeg:num(v(r,"Seguidores Facebook")),ig:v(r,"Instagram")==="Sí",igSeg:num(v(r,"Seguidores Instagram")),
+        nLoc:num(v(r,"Cantidad de locales")),locs,cn:String(v(r,"Contacto")||""),cr:String(v(r,"Cargo")||""),ct:String(v(r,"Celular")||""),cm:String(v(r,"Email")||""),
+        nx:String(v(r,"Próxima acción")||""),nd:dt(v(r,"Fecha próxima acción")),lr:String(v(r,"Motivo de cierre")||"")});});
+    if(!SN.length)throw new Error("El archivo no tiene gestiones");
+    closeModal();fixRun(SN);}catch(e){msg.innerHTML=`<span class="down">${h(e.message||String(e))}</span>`;}}
+function fixRun(SN){try{
+  const admins=new Set(Object.entries(USERS).filter(([,u])=>u.role==="admin").map(([e])=>e));
+  const meta=fixMeta,inWin=(m,a,b)=>m.ts>=a&&m.ts<=b&&admins.has(m.by),W0=FIX_W0,W1=FIX_W1;
+  const hits=DEALS.filter(d=>inWin(meta("DEALS",d.id),W0,W1));
+  const byB=new Map();SN.forEach(x=>{const k=norm(x.b);(byB.get(k)||byB.set(k,[]).get(k)).push(x);});
+  const snapOf=d=>{const L=byB.get(norm(d.brand))||[];return L.find(x=>x.k===dealKam(d))||L[0]||null;};
+  const byDeal=new Map();INTERACTIONS.forEach(i=>{if(i&&i.dealId!=null){const k=String(i.dealId);(byDeal.get(k)||byDeal.set(k,[]).get(k)).push(i);}});
+  const tsOf=i=>Date.parse(i.ts||((i.fecha||"")+"T12:00:00-05:00"))||0;
+  const rep=[],bk={fecha:new Date().toISOString(),cliente:CLIENT,DEALS,CONTACTS,INTERACTIONS,COMMERCES,PUNTOS};
+  if(hits.length)saveBlob(new Blob([JSON.stringify(bk)],{type:"application/json"}),`respaldo_CRM_sip_antes_de_restaurar_${todayISO()}.json`);
+  const same=(a,b)=>JSON.stringify(a==null?null:a)===JSON.stringify(b==null?null:b);
+  hits.forEach(d=>{const s=snapOf(d),cfg=tipoCfg(d),prevE=d.etapa,ch=[];
+    const L=(byDeal.get(String(d.id))||[]).slice().sort((a,b)=>tsOf(b)-tsOf(a));
+    const lastAfter=L.find(i=>i.etapa&&cfg.etapas.includes(i.etapa)&&tsOf(i)>FIX_T0),lastAny=L.find(i=>i.etapa&&cfg.etapas.includes(i.etapa));
+    const src=lastAfter||(s?null:lastAny); // con foto: la foto, salvo acciones posteriores a las 3:18 p. m.
+    let etapa=src?src.etapa:s?s.e:d.etapa;if(!cfg.etapas.includes(etapa))etapa=d.etapa;
+    const closed=etapa===cfg.won||etapa===cfg.lost;let nx=d.next||"",nd=d.nextDate||"";
+    if(closed){nx="";nd="";}
+    else if(src){nx=src.next||"";const pa=L.find(i=>i.tipo==="Próxima acción"&&i.t===src.next&&tsOf(i)>=tsOf(src)-60000);nd=pa?pa.fecha:"";}
+    else if(s){nx=s.nx;nd=s.nd;}
+    const set=(k,v,lbl)=>{if(!same(d[k],v)){d[k]=v;if(lbl&&!ch.includes(lbl))ch.push(lbl);}};
+    set("etapa",etapa,"etapa");set("next",nx,"próxima acción");set("nextDate",nd,"próxima acción");
+    if(s){
+      if(s.lr&&closed){const [r,...nt]=s.lr.split(" · ");set("lostReason",r,"motivo de cierre");if(nt.length)set("lostNote",nt.join(" · "),"motivo de cierre");}
+      if(s.cat&&norm(s.cat)!==norm(d.cat||"")){d.cat=s.cat;delete d.sub;ch.push("categoría");}
+      if(dealTipo(d)==="afil"){
+        set("fb",s.fb,"redes");set("fbSeg",s.fb?s.fbSeg:null,"redes");set("ig",s.ig,"redes");set("igSeg",s.ig?s.igSeg:null,"redes");
+        set("nLoc",s.nLoc,"locales");set("locs",s.locs,"direcciones");}
+      if(s.cn){let ct=d.contactId!=null?CONTACTS.find(c=>c.id===d.contactId):null;
+        if(!ct){const cid=uid();ct={id:cid,brand:d.brand,name:s.cn,role:s.cr||"Contacto comercial",tel:s.ct,email:s.cm,salud:60,convenio:""};CONTACTS.push(ct);d.contactId=cid;ch.push("contacto");}
+        else{const nv={name:s.cn,role:s.cr||ct.role||"Contacto comercial",tel:s.ct,email:s.cm};if(["name","role","tel","email"].some(k=>!same(ct[k]||"",nv[k]||""))){Object.assign(ct,nv);ch.push("contacto");}}}}
+    if(prevE!==d.etapa)INTERACTIONS.push({...stampBy(),id:uid(),dealId:d.id,contactId:d.contactId||null,contactName:d.brand,brand:d.brand,tipo:"Seguimiento",t:`Restauración del 22-dic (copia del 21-dic, 3:18 p. m.): ${prevE} → ${d.etapa}`,fecha:todayISO(),next:"",etapa:d.etapa});
+    rep.push({brand:d.brand,kam:dealKam(d)||"",antes:prevE,despues:d.etapa,ch:ch.join(", ")||"sin cambios",foto:!!s});});
+  const otros=["COMMERCES","CONTACTS","PUNTOS"].map(n=>[n,(SYNC_COLS[n][0]()||[]).filter(o=>o&&inWin(meta(n,o.id),W0,W1)).length]).filter(x=>x[1]);
+  FIXES={...FIXES,r2112:{ts:new Date().toISOString(),by:USER.em,gestiones:hits.length,restauradas:rep.filter(r=>r.ch!=="sin cambios").length}};
+  persist();window.__FIX2112=rep;
+  if(!hits.length){console.info("Restauración 22-dic: no se encontraron gestiones reescritas");return;}
+  $("#modal").className="modal wide";
+  $("#modal").innerHTML=modalHead("Restauración del CRM · listo")+`<div class="modal-body">
+    <div style="font-size:13px;margin-bottom:10px">Se encontraron <b>${plural(hits.length,"gestión reescrita","gestiones reescritas")}</b> el 21-dic por la tarde y se restauraron con la copia del CRM de ese día a las 3:18 p. m. y las acciones registradas después. Se descargó un respaldo de cómo estaba todo antes de restaurar.</div>
+    ${rep.some(r=>!r.foto)?`<div class="faint" style="font-size:12px;margin-bottom:10px">${rep.filter(r=>!r.foto).length} no estaban en la copia de las 3:18 (cerradas o creadas después): se restauró su etapa desde el historial de acciones.</div>`:""}
+    ${otros.length?`<div class="faint" style="font-size:12px;margin-bottom:10px">También se reescribieron en esa ventana: ${otros.map(([n,c])=>`${c} ${{COMMERCES:"comercios",CONTACTS:"contactos",PUNTOS:"puntos de venta"}[n]}`).join(", ")} (sin copia para restaurarlos).</div>`:""}
+    <div class="tbl-wrap"><table class="table" style="min-width:640px"><thead><tr><th>Marca</th><th>KAM</th><th>Etapa</th><th>Qué se restauró</th></tr></thead><tbody>
+    ${rep.map(r=>`<tr><td style="font-weight:600">${h(r.brand)}</td><td style="font-size:12px">${h(kamShort(r.kam))}</td><td style="font-size:12px">${r.antes===r.despues?h(r.despues):`${h(r.antes)} → <b>${h(r.despues)}</b>`}</td><td style="font-size:12px">${h(r.ch)}</td></tr>`).join("")}
+    </tbody></table></div></div><div class="modal-foot"><button class="btn btn-ghost" onclick="downloadSheet('restauracion_crm_22dic.xlsx',['Marca','KAM','Etapa antes','Etapa restaurada','Qué se restauró','En la copia de las 3:18'],(window.__FIX2112||[]).map(r=>[r.brand,r.kam,r.antes,r.despues,r.ch,r.foto?'Sí':'No']),{sheet:'Restauración'})">Descargar lista (Excel)</button><button class="btn btn-primary" onclick="closeModal();go(state.view)">Listo</button></div>`;
+  openModal();
+}catch(e){console.error("restauración 22-dic",e);}}
 const intTs=i=>i.ts||((i.fecha||"")+"T00:00:00");
 function crmDesfasadas(){const byDeal=new Map();
   INTERACTIONS.forEach(i=>{if(i&&i.dealId!=null){const k=String(i.dealId);(byDeal.get(k)||byDeal.set(k,[]).get(k)).push(i);}});
@@ -4144,7 +4233,7 @@ function showClientPicker(){const ids=userClients(USER);document.title="KAM HUB 
     :`<div class="client-empty" style="grid-column:1/-1">Tu usuario no tiene un programa asignado. Solicítalo al administrador de tu cuenta.</div>`;
   $("#clientScreen").classList.remove("hidden");}
 /* Carga los datos del cliente activo (cada cliente tiene su propio almacén) */
-function loadClientData(){KAMS=kamsOf(CLIENT);TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));LEGAL=legalDef();setCateg(null);MALLA=mallaDef();
+function loadClientData(){KAMS=kamsOf(CLIENT);TEMPORADAS=TEMPORADAS_DEF.map(t=>({...t}));LEGAL=legalDef();setCateg(null);MALLA=mallaDef();FIXES={};
   EJECUTIVOS=DEMO_MODE?["Rosa Medina","Jorge Paredes","Lucía Torres","Martín Castro"]:[];
   if(USE_FB)return fbStart(); // datos compartidos del cliente (Firestore)
   if(!loadStore()){if(DEMO_MODE)seedData();else emptyData();persist();}return Promise.resolve();}
@@ -4271,13 +4360,13 @@ const STORE_REP=(k,v)=>k==="fileUrl"?undefined:v;
 const SYNC_COLS={COMMERCES:[()=>COMMERCES,v=>{COMMERCES=v}],PUNTOS:[()=>PUNTOS,v=>{PUNTOS=v}],CAMPAIGNS:[()=>CAMPAIGNS,v=>{CAMPAIGNS=v}],
   INCENTIVOS:[()=>INCENTIVOS,v=>{INCENTIVOS=v}],CONTACTS:[()=>CONTACTS,v=>{CONTACTS=v}],INTERACTIONS:[()=>INTERACTIONS,v=>{INTERACTIONS=v}],
   TASKS:[()=>TASKS,v=>{TASKS=v}],CALLS:[()=>CALLS,v=>{CALLS=v}],CONVENIOS:[()=>CONVENIOS,v=>{CONVENIOS=v}],BANK:[()=>BANK,v=>{BANK=v}],DEALS:[()=>DEALS,v=>{DEALS=v}]};
-const cfgSnapshot=()=>({TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,LEGAL,CATEG,MALLA,_tver:TEMPORADAS_VER});
-let _fbSubs=[],_fbCache={},_fbCfg=null,_fbReady=false,_remoteDirty=false,_rrT=null,_fbWarned=false;
+const cfgSnapshot=()=>({TEMPORADAS,EJECUTIVOS,RESULTS,PORTFOLIO,LEGAL,CATEG,MALLA,FIXES,_tver:TEMPORADAS_VER});
+let FIXES={},_fbMeta={},_fbSubs=[],_fbCache={},_fbCfg=null,_fbReady=false,_remoteDirty=false,_rrT=null,_fbWarned=false;
 const fbClient=()=>fbDb.collection("clients").doc(CLIENT);
-function fbStop(){_fbSubs.forEach(un=>{try{un();}catch(e){}});_fbSubs=[];VALIDACIONES={};_fbReady=false;_fbCache={};_fbCfg=null;_remoteDirty=false;}
+function fbStop(){_fbSubs.forEach(un=>{try{un();}catch(e){}});_fbSubs=[];VALIDACIONES={};_fbReady=false;_fbCache={};_fbMeta={};_fbCfg=null;_remoteDirty=false;}
 function applyCfg(c){if(!c||typeof c!=="object")return;
   if(Array.isArray(c.TEMPORADAS))TEMPORADAS=c.TEMPORADAS;if(Array.isArray(c.EJECUTIVOS))EJECUTIVOS=c.EJECUTIVOS;
-  if(c.RESULTS)RESULTS=c.RESULTS;if(c.PORTFOLIO)PORTFOLIO=c.PORTFOLIO;if(c.LEGAL&&c.LEGAL.qr)LEGAL=c.LEGAL;if(Array.isArray(c.CATEG))setCateg(c.CATEG);if(c.MALLA&&typeof c.MALLA==="object")MALLA=c.MALLA;
+  if(c.RESULTS)RESULTS=c.RESULTS;if(c.PORTFOLIO)PORTFOLIO=c.PORTFOLIO;if(c.LEGAL&&c.LEGAL.qr)LEGAL=c.LEGAL;if(Array.isArray(c.CATEG))setCateg(c.CATEG);if(c.MALLA&&typeof c.MALLA==="object")MALLA=c.MALLA;if(c.FIXES&&typeof c.FIXES==="object")FIXES=c.FIXES;
   if((c._tver||1)<TEMPORADAS_VER){const isDef=n=>TEMPORADAS_DEF.some(d=>d.n===n),used=n=>CAMPAIGNS.some(x=>x.nombre===n)||DEALS.some(d=>d.temporada===n);
     const keep=TEMPORADAS.filter(t=>!isDef(t.n)&&(!TEMPORADAS_V1.includes(t.n)||used(t.n)));TEMPORADAS=[...TEMPORADAS_DEF.map(t=>({...t})),...keep];}}
 function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexión con el servidor"));const cid=CLIENT;
@@ -4290,21 +4379,22 @@ function fbStart(){fbStop();if(!fbDb)return Promise.reject(new Error("Sin conexi
     let offline=false;
     const done=()=>{if(--pending===0&&!failed){_fbReady=!offline;if(!offline&&isAdmin())applyKamRelevos();ok();
       if(offline)toast("Sin conexión: ves los datos guardados en este navegador. Los cambios se activan al volver la señal (recarga la página).");
-      if(_fbReady&&canWriteData()){fbPersist();fileMigrate();}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
+      if(_fbReady&&canWriteData()){fbPersist();fileMigrate();setTimeout(fix2112,1200);}}}; // fbPersist crea la configuración la primera vez · fileMigrate sube los PDF que solo están en este navegador
     // sin internet al entrar: se espera 15 s al servidor y luego se muestra la copia local (sin escribir)
     const offT=setTimeout(()=>{if(_fbReady||failed||CLIENT!==cid)return;if(navigator.onLine===false||pending>0){offline=true;firstFromCache.forEach(f=>f());}},15000);
     const firstFromCache=[];let srvPending=names.length+1;
     // arrancó sin conexión y ya llegó todo del servidor: se activa el guardado
     const srvSeen=()=>{if(--srvPending===0&&offline&&!_fbReady&&CLIENT===cid){offline=false;_fbReady=true;if(isAdmin())applyKamRelevos();
-      if(canWriteData()){fbPersist();fileMigrate();}toast("Conexión recuperada: ya puedes guardar cambios");remoteRefresh();}};
+      if(canWriteData()){fbPersist();fileMigrate();setTimeout(fix2112,1200);}toast("Conexión recuperada: ya puedes guardar cambios");remoteRefresh();}};
     const fail=e=>{if(failed)return;failed=true;fbStop();ko(e);};
-    names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();let first=true;
+    names.forEach(n=>{const [get,set]=SYNC_COLS[n];_fbCache[n]=new Map();_fbMeta[n]=new Map();let first=true;
       const col=fbClient().collection(n.toLowerCase()),q=isKamUser()?col.where("kam","==",USER.kam):col;
       let cacheSeen=false,srv=false;firstFromCache.push(()=>{if(first&&cacheSeen){first=false;done();}});
       _fbSubs.push(q.onSnapshot({includeMetadataChanges:true},snap=>{if(CLIENT!==cid)return;let changed=false;const arr=get().slice();
         snap.docChanges().forEach(ch=>{const id=ch.doc.id,i=arr.findIndex(x=>x&&String(x.id)===id);
           if(ch.type==="removed"){_fbCache[n].delete(id);if(i>=0){arr.splice(i,1);changed=true;}return;}
-          const j=(ch.doc.data()||{}).d;if(typeof j!=="string")return;if(i>=0&&_fbCache[n].get(id)===j)return;_fbCache[n].set(id,j);
+          const dd=ch.doc.data()||{},j=dd.d;if(typeof j!=="string")return;
+          _fbMeta[n].set(id,{by:dd.by||"",ts:dd.ts&&dd.ts.toMillis?dd.ts.toMillis():0});if(i>=0&&_fbCache[n].get(id)===j)return;_fbCache[n].set(id,j);
           let o;try{o=JSON.parse(j);}catch(e){return;}
           if(i>=0){if(JSON.stringify(arr[i],STORE_REP)!==j){if(arr[i].fileUrl&&arr[i].file===o.file&&arr[i].fileV===o.fileV&&!o.fileSrv===!arr[i].fileSrv)o.fileUrl=arr[i].fileUrl;arr[i]=o;changed=true;}}else{arr.push(o);changed=true;}});
         set(arr);if(!srv&&!snap.metadata.fromCache){srv=true;srvSeen();}if(first){if(snap.metadata.fromCache){cacheSeen=true;return;}first=false;done();}else if(changed)remoteRefresh();},
