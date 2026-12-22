@@ -16,17 +16,19 @@ Este archivo no se publica: Netlify solo sube `index.html` y `assets/`.
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `8d201d2` | 22-dic-2026 | Convenios (PDF), logos, fotos y editables hasta **40 MB**. Se guardan comprimidos sin pérdida cuando el formato lo permite y se descarga siempre el archivo original. Las fotos ya no se recomprimen. Las reglas no cambian. |
+| `0dd989d` | 22-dic-2026 | Malla de promociones: Descripción y Disponibilidad ya no salen vacías. Un campo de malla borrado en la campaña vuelve a lo automático. «Válido (únicamente) en el local / la barbería» va a Descripción. Si el legal no dice dónde se usa, se pone «Válido en <producto>». Los medios de pago no se cuelan. Probado con Cusi, Frutelli y Hotel Illari Wari, sin cambios en los ejemplos anteriores. |
+| `ddd270f` | 22-dic-2026 | **Ortografía:** tildes y errores frecuentes se corrigen al guardar la campaña (título, legal, detalle, malla) y al exportar la malla; las marcas y los links no se tocan. **Revisión de la malla** antes de descargar: vigencia del legal vs la campaña, % del título vs el legal, Info/Descripción/Disponibilidad vacías, slug, RUC y razón social, fecha de entrega. **Slugs únicos** automáticos. **Banco:** descarga de logos en 165×165 (PNG transparente) y fotos en 512×476, 636×400 y 790×790 (JPG), una por una o en ZIP. |
+| `a0f5ad1` | 22-dic-2026 | **Puntos de venta y Dashboard:** nuevo estado «Promoción programada» (campaña registrada que aún no empieza); ya no cuenta como «Sin promoción». Filtro y tarjeta nuevos. El PDV marcado en la campaña se reconoce aunque esté escrito con otras mayúsculas, tildes o espacios. |
+| `487f17a` | 22-dic-2026 | **Ubicación en todo el Perú:** al registrar prospectos (cada dirección), comercios y puntos de venta se elige Departamento → Provincia (lista oficial INEI, 25 departamentos y 196 provincias); fuera de las ciudades de trabajo el distrito se escribe a mano. La importación por Excel acepta cualquier provincia. El Excel de PDV trae Departamento y Provincia, y la malla toma el departamento real. |
 
 _Push del 22-dic-2026 (archivos 40 MB): después de «Published», recargar con Ctrl + F5. Las reglas no cambian._
+
+_3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV programados, departamentos del Perú): después de «Published», recargar con Ctrl + F5. Las reglas no cambian._
 
 ## Solo en local, sin push
 
 | Commit | Fecha | Cambio |
 |---|---|---|
-| `0dd989d` | 22-dic-2026 | Malla de promociones: Descripción y Disponibilidad ya no salen vacías. Un campo de malla borrado en la campaña vuelve a lo automático. «Válido (únicamente) en el local / la barbería» va a Descripción. Si el legal no dice dónde se usa, se pone «Válido en <producto>». Los medios de pago no se cuelan. Probado con Cusi, Frutelli y Hotel Illari Wari, sin cambios en los ejemplos anteriores. |
-| `ddd270f` | 22-dic-2026 | **Ortografía:** tildes y errores frecuentes se corrigen al guardar la campaña (título, legal, detalle, malla) y al exportar la malla; las marcas y los links no se tocan. **Revisión de la malla** antes de descargar: vigencia del legal vs la campaña, % del título vs el legal, Info/Descripción/Disponibilidad vacías, slug, RUC y razón social, fecha de entrega. **Slugs únicos** automáticos. **Banco:** descarga de logos en 165×165 (PNG transparente) y fotos en 512×476, 636×400 y 790×790 (JPG), una por una o en ZIP. |
-| `a0f5ad1` | 22-dic-2026 | **Puntos de venta y Dashboard:** nuevo estado «Promoción programada» (campaña registrada que aún no empieza); ya no cuenta como «Sin promoción». Filtro y tarjeta nuevos. El PDV marcado en la campaña se reconoce aunque esté escrito con otras mayúsculas, tildes o espacios. |
-| `487f17a` | 22-dic-2026 | **Ubicación en todo el Perú:** al registrar prospectos (cada dirección), comercios y puntos de venta se elige Departamento → Provincia (lista oficial INEI, 25 departamentos y 196 provincias); fuera de las ciudades de trabajo el distrito se escribe a mano. La importación por Excel acepta cualquier provincia. El Excel de PDV trae Departamento y Provincia, y la malla toma el departamento real. |
 
 ## Día de publicación
 
