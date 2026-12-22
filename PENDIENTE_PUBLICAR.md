@@ -29,6 +29,7 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 
 | Commit | Fecha | Cambio |
 |---|---|---|
+| `8f1654b` | 22-dic-2026 | **Ventana «Restaurar el CRM del 21-dic»:** ya no vuelve a salir (la restauración se aplicó el 22-dic a las 11:28; el respaldo está en Descargas). **Configuración protegida:** se guarda partiendo de la del servidor, así una versión no borra datos que no conoce (aviso de restauración, fecha de la malla, categorías), y una pestaña abierta desde antes de un deploy ya no la reescribe: pide recargar. |
 
 ## Día de publicación
 
