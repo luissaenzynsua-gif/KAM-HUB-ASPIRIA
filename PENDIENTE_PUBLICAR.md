@@ -32,6 +32,7 @@ _Push del 21-dic-2026: después de «Published», entrar como Admin a Tarjeta SI
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `58c3341` | 21-dic-2026 | CRM en celular: botón «Filtros» con KAM, provincia, categoría, validación, etapa y acción; barra de etapas (Prospecto, Contactado…) e indicadores visibles. Antes se ocultaban en pantallas pequeñas. |
+| `e0a6665` | 21-dic-2026 | CRM en celular: «Registrar acción» pasa a ser el botón verde (actividad comercial) en cada tarjeta y en la ficha del prospecto; «Editar datos» queda como secundario. |
 
 ## Día de publicación
 
