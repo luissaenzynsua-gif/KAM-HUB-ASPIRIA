@@ -30,6 +30,7 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `8f1654b` | 22-dic-2026 | **Ventana «Restaurar el CRM del 21-dic»:** ya no vuelve a salir (la restauración se aplicó el 22-dic a las 11:28; el respaldo está en Descargas). **Configuración protegida:** se guarda partiendo de la del servidor, así una versión no borra datos que no conoce (aviso de restauración, fecha de la malla, categorías), y una pestaña abierta desde antes de un deploy ya no la reescribe: pide recargar. |
+| `0d641ad` | 22-dic-2026 | **Potencial para el cliente (opcional):** Trx y Ventas mensuales aprox. y «Excel prioritario» (Sí/No) en el prospecto, el comercio y la ficha de la campaña. CRM: columna «Potencial / mes» ordenable por Trx o S/, ★ junto a la marca, filtro «Excel prioritario» y, en celular, «Ordenar». Malla PROMOS: columnas verdes Trx prom, Ventas prom y Excel Prioridad (en blanco si no hay dato). APP_VER 20261222.3. |
 
 ## Día de publicación
 
