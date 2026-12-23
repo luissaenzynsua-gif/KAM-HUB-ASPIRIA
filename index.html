@@ -4317,12 +4317,18 @@ const mallaCamps=()=>mine(CAMPAIGNS).filter(c=>!c.cancelada&&c.fin&&c.fin>=today
 /* Clasificación: NUEVA = primera promoción de la marca en el programa · RENOVACIÓN = la marca ya tuvo otra antes */
 const mallaClasPromo=c=>CAMPAIGNS.some(x=>x.brand===c.brand&&x.id!==c.id&&!x.cancelada&&((x.ini||"")<(c.ini||"")||((x.ini||"")===(c.ini||"")&&x.id<c.id)))?"RENOVACIÓN":"NUEVA";
 const mallaClasCom=b=>CONVENIOS.filter(x=>x.brand===b.n&&x.tipo!=="Adenda").length>1?"RENOVACIÓN":"NUEVO";
-/* Alcance y departamentos: los de sus PDV (los de la campaña si eligió algunos); sin PDV, el de la zona del KAM. Marca nacional = NACIONAL */
+/* Alcance según la nota del cliente (COMERCIOS, columna L): «AYACUCHO», «JULIACA», «AYACUCHO Y OTROS DPTOS» o «JULIACA Y OTROS DPTOS».
+   Ciudad base: la ciudad de trabajo donde la marca tiene PDV (los de la campaña si eligió algunos); si no tiene, la del KAM.
+   Detalle dptos (columna M): los departamentos aparte de la ciudad base; si no hay otros, la ciudad base (como en el ejemplo del cliente).
+   Marca nacional sin PDV fuera de la ciudad base: «… Y OTROS DPTOS» · «TODO EL PERÚ». */
 function mallaGeo(b,c){const pts=PUNTOS.filter(p=>p.brand===b.n&&pdvActive(p)&&(!c||!(c.pos&&c.pos.length)||posHas(c,p)));
-  let deps=[...new Set(pts.map(p=>geoOf(p).dep).filter(Boolean))];
-  if(!deps.length){const g=kamGeo(b.kam||(c&&c.kam));if(g[2])deps=[g[2]];}
-  const nac=DEALS.some(d=>d.brand===b.n&&d.alcance==="Nacional"),U=x=>String(x).toUpperCase();
-  return {alc:nac?"NACIONAL":deps.length===1?U(deps[0]):deps.length?"MULTIREGIONAL":"",det:nac&&!deps.length?"TODO EL PERÚ":deps.map(U).join(", ")};}
+  const U=x=>String(x).toUpperCase(),act=CIUDADES_ACTIVAS(),gs=pts.map(geoOf),kc=kamGeo(b.kam||(c&&c.kam))[0]||"";
+  const inAct=[...new Set(gs.map(g=>g.ciudad).filter(x=>act.includes(x)))];
+  const base=inAct.includes(kc)?kc:inAct[0]||kc||(gs[0]?gs[0].ciudad||gs[0].dep:"");if(!base)return {alc:"",det:""};
+  const baseDep=ubigeoDe(base)[0]||base,otros=[...new Set(gs.map(g=>g.dep).filter(d=>d&&d!==baseDep))];
+  const nac=DEALS.some(d=>d.brand===b.n&&d.alcance==="Nacional");
+  if(nac&&!otros.length)return {alc:U(base)+" Y OTROS DPTOS",det:"TODO EL PERÚ"};
+  return {alc:U(base)+(otros.length?" Y OTROS DPTOS":""),det:otros.length?otros.map(U).join(", "):U(base)};}
 const brandTrx=b=>{const v=brandPot(b.n).trx;return v==null?"":v;};
 /* Estado de la entrega para el KAM (o el consolidado para admin): fecha, días que faltan, campañas cargadas y comercios sin campaña */
 function mallaStatus(){const e=MALLA.entrega;if(!e)return null;const camps=mallaCamps(),con=new Set(camps.map(c=>c.brand));
