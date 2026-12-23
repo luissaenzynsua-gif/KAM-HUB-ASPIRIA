@@ -4277,10 +4277,12 @@ const ML_DIAS_OBJ=/\s+(de|los|del|todos los)\s+(lunes|martes|mi[eé]rcoles|jueve
 const ML_STOP=new Set(["en","con","la","el","los","las","de","del","y","a","para","por","al","un","una","tu","su"]);
 const ML_VIG=/^(v[aá]lid[oa]s?\s+)?(del|desde el|desde)\s+\d{1,2}(\/\d{1,2}|\s+de\s+[a-z]+)?\s+(al|hasta)\b/i;
 const ML_OFERTA=/\d\s*%|S\/\.?\s*\d|\b\d\s*[x×]\s*\d\b|gratis|cortes[ií]a|de regalo/i;
-/* Frases del detalle del aliado (o del legal completo sin medios de pago, vigencia ni cierre) */
-function mallaFrases(c){const det=c.legal&&legalClean(c.legal.det);let t=det?legalDetalle(c.legal.det):legalClean(c.tyc);
-  if(!det){[LEGAL.qr,LEGAL.sinqr,LEGAL.cierre].forEach(x=>{x=legalClean(x);if(x)t=t.split(x).join(" ");});
-    t=t.replace(/V[aá]lid[oa]\s+desde\s+el\s+[^.]*?\d{4}\./i," ").replace(/Para mayor informaci[oó]n[\s\S]*$/i," ");}
+/* Frases del legal final (el que se publica), sin medios de pago, vigencia ni cierre. El legal manda sobre el «Detalle del aliado»
+   porque el KAM puede corregir el legal a mano después de armarlo (y entonces el detalle queda desactualizado). Sin legal: el detalle. */
+function mallaFrases(c){let t=legalClean(c.tyc);
+  if(t){[LEGAL.qr,LEGAL.sinqr,LEGAL.cierre].forEach(x=>{x=legalClean(x);if(x)t=t.split(x).join(" ");});
+    t=t.replace(/V[aá]lid[oa]\s+desde\s+el\s+[^.]*?\d{4}\./i," ").replace(/Para mayor informaci[oó]n[\s\S]*$/i," ").replace(/\s*imagen referencial\.?/ig," ");}
+  else t=c.legal&&c.legal.det?legalDetalle(c.legal.det):"";
   return legalClean(t).split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¡¿])|(?<=[a-záéíóúñ)][.!?])\s+(?=\d)/).map(x=>x.trim()).filter(x=>x.length>2);}
 function mallaInfoDe(t){t=String(t||"");const p=t.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/);if(p)return {pct:p[1].replace(",",".")};
   const pr=[...t.matchAll(/S\/\.?\s*(\d+(?:[.,]\d+)*)/gi)].filter(m=>!/regular|antes|normal|desde|m[ií]nim|a partir de|mayores? a|superiores? a|compras de/i.test(t.slice(Math.max(0,m.index-22),m.index)));
@@ -4635,7 +4637,7 @@ const fbClient=()=>fbDb.collection("clients").doc(CLIENT);
 function fbStop(){_fbSubs.forEach(un=>{try{un();}catch(e){}});_fbSubs=[];VALIDACIONES={};_fbReady=false;_fbCache={};_fbMeta={};_fbCfg=null;_remoteDirty=false;}
 /* Versión de la app: súbela en cada publicación. Si el servidor tiene una configuración guardada por una versión más nueva,
    esta pestaña (abierta desde antes del deploy) no la reescribe y pide recargar. */
-const APP_VER=20261222.3;let _cfgOld=false;
+const APP_VER=20261222.4;let _cfgOld=false;
 function applyCfg(c){if(!c||typeof c!=="object")return;
   if((+c._appv||0)>APP_VER&&!_cfgOld){_cfgOld=true;setTimeout(()=>toast("Hay una versión nueva de KAM HUB: recarga la página (Ctrl + F5) para seguir con la última versión."),800);}
   if(Array.isArray(c.TEMPORADAS))TEMPORADAS=c.TEMPORADAS;if(Array.isArray(c.EJECUTIVOS))EJECUTIVOS=c.EJECUTIVOS;
