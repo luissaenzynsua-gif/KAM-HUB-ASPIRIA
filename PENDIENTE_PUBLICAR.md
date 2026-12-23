@@ -37,6 +37,7 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 
 | Commit | Fecha | Cambio |
 |---|---|---|
+| `61f6e50` | 22-dic-2026 | **Malla · Descripción y Disponibilidad vacías:** se leen del legal final y no del «Detalle del aliado» (quedaba desactualizado cuando el KAM corregía el legal a mano: Cusi, Frutelli). APP_VER 20261222.4. |
 
 ## Día de publicación
 
