@@ -787,6 +787,8 @@ const USERS={
   // 17-dic-2026: sale Brian Huaquipaco (Juliaca → Patricia) · 18-dic-2026: Rommel Oriundo reemplaza a Francisco Huamantinco (Ayacucho)
   "patricia.valdivia@aspiriateam.com":{name:"Patricia Valdivia",role:"kam",kam:"Patricia Valdivia",zona:"Juliaca",clients:["sip"]},
   "rommel.oriundo@aspiriateam.com":{name:"Rommel Oriundo",role:"kam",kam:"Rommel Oriundo",zona:"Ayacucho",clients:["sip"]},
+  // AUNA (26-dic-2026). Sin zona: las zonas de USERS se comparten entre programas y cambiarían el alcance de la malla de SIP
+  "henry.romero@aspiriateam.com":{name:"Henry Romero",role:"kam",kam:"Henry Romero",clients:["auna"]},
   // Cliente (solo lectura): ingresa con usuario y contraseña creados por ASPIRIA en Firebase → Authentication
   "gestionsip@aspiriateam.com":{name:"Gestión SIP",role:"cliente",kam:null,clients:["sip"]}
 };
@@ -3994,8 +3996,8 @@ function deleteBank(id){const a=BANK.find(x=>x.id===id);if(!a)return;
     onOk:()=>{BANK=BANK.filter(x=>x.id!==id);_thumbs.delete(id);persist();go("biblioteca");toast("Archivo eliminado");}});}
 const bankFileName=a=>a.file||`${a.name}.${(a.type||"png").toLowerCase()}`;
 /* ---- Medidas del cliente (app y web): logo 165×165 · fotos 512×476, 636×400 y 790×790 ----
-   Logo (plantilla «logos aliados» del cliente): cuadrado blanco con el círculo inscrito; el logo, sin sus márgenes vacíos, cabe
-   entero dentro del círculo, así se ve completo tanto si la app lo muestra en círculo como en cuadrado (PNG). Fotos: llenan el cuadro recortando al centro (JPG de alta calidad).
+   Logo (plantilla «logos aliados» del cliente): el logo, sin sus márgenes vacíos, cabe entero dentro del círculo inscrito en el
+   cuadrado, así no se corta nada si la app lo muestra en círculo o en cuadrado. Fondo transparente, como el original (PNG). Fotos: llenan el cuadro recortando al centro (JPG de alta calidad).
    Si la imagen original es más chica que la medida, se avisa (se agranda y puede verse borrosa). */
 const CLI_SIZES={logo:[[165,165]],foto:[[512,476],[636,400],[790,790]]};
 const bankSizeKind=a=>/^logo/i.test(a.kind||"")?"logo":"foto";
@@ -4013,7 +4015,7 @@ function logoBox(im){const iw=im.naturalWidth||im.width||1,ih=im.naturalHeight||
   return {sx:x0/k,sy:y0/k,sw:(x1-x0+1)/k,sh:(y1-y0+1)/k,r:Math.sqrt(r)/k};}
 async function imgSized(im,w,h,mode){const c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.imageSmoothingQuality="high";
   const iw=im.naturalWidth||im.width||w,ih=im.naturalHeight||im.height||h;
-  if(mode==="logo"){g.fillStyle="#fff";g.fillRect(0,0,w,h);const b=logoBox(im),k=Math.min(w,h)/2*LOGO_CIRC/b.r,dw=b.sw*k,dh=b.sh*k;
+  if(mode==="logo"){const b=logoBox(im),k=Math.min(w,h)/2*LOGO_CIRC/b.r,dw=b.sw*k,dh=b.sh*k;
     g.drawImage(im,b.sx,b.sy,b.sw,b.sh,(w-dw)/2,(h-dh)/2,dw,dh);
     const blob=await new Promise(r=>c.toBlob(r,"image/png"));return {blob,ext:"png",small:k>1.05};}
   else{g.fillStyle="#fff";g.fillRect(0,0,w,h);const k=Math.max(w/iw,h/ih),dw=iw*k,dh=ih*k;g.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);}
@@ -4032,7 +4034,7 @@ async function downloadBankSized(id){const a=BANK.find(x=>x.id===id);if(!a)retur
 async function downloadBank(id){const a=BANK.find(x=>x.id===id);if(!a)return;if(!a.file)return toast("Este registro no tiene archivo: usa «Editar» para subirlo");
   if(isBankImg(a)&&!downloadBank._direct){const k=bankSizeKind(a);
     return exportMenu(`Descargar · ${h(a.name)}`,"",[
-      [`downloadBankSized(${a.id})`,k==="logo"?"PNG":"ZIP",k==="logo"?"Logo para el cliente · 165×165":"Fotos para el cliente · 512×476, 636×400 y 790×790",k==="logo"?"Según la plantilla del cliente: fondo blanco y el logo entero dentro del círculo, así se ve completo en círculo y en cuadrado.":"Las tres medidas de la app y la web en un ZIP: la foto llena cada cuadro, recortada al centro."],
+      [`downloadBankSized(${a.id})`,k==="logo"?"PNG":"ZIP",k==="logo"?"Logo para el cliente · 165×165":"Fotos para el cliente · 512×476, 636×400 y 790×790",k==="logo"?"Según la plantilla del cliente: el logo entero dentro del círculo, así no se corta nada en círculo ni en cuadrado. Fondo transparente.":"Las tres medidas de la app y la web en un ZIP: la foto llena cada cuadro, recortada al centro."],
       [`downloadBank._direct=true;downloadBank(${a.id}).finally(()=>{downloadBank._direct=false;})`,a.type||"IMG","Archivo original","Tal como se subió, sin cambios."]]);}
   let b=null;try{b=await recBlob(a,FK.bank);}catch(e){if(e.code==="permission-denied")return toast("No tienes acceso a este archivo: pertenece a otra cartera");}
   if(b)return saveBlob(b,bankFileName(a));
