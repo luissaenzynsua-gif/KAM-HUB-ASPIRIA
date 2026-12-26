@@ -45,6 +45,7 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 
 | Commit | Fecha | Cambio |
 |---|---|---|
+| `c89df0c` | 26-dic-2026 | **Usuario cliente AUNA:** gestionauna@aspiriateam.com (solo lectura, programa AUNA). La contraseña se crea a mano en Firebase → Authentication. |
 
 ## Día de publicación
 
