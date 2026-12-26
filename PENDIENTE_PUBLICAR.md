@@ -33,13 +33,18 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 | `0d641ad` | 22-dic-2026 | **Potencial para el cliente (opcional):** Trx y Ventas mensuales aprox. y «Excel prioritario» (Sí/No) en el prospecto, el comercio y la ficha de la campaña. CRM: columna «Potencial / mes» ordenable por Trx o S/, ★ junto a la marca, filtro «Excel prioritario» y, en celular, «Ordenar». Malla PROMOS: columnas verdes Trx prom, Ventas prom y Excel Prioridad (en blanco si no hay dato). APP_VER 20261222.3. |
 | `ceebadf` | 22-dic-2026 | **Malla · Alcance:** según la nota del cliente en COMERCIOS: «AYACUCHO», «JULIACA» o «… Y OTROS DPTOS»; «Detalle dptos» = departamentos aparte de la ciudad base (si no hay, la ciudad base). Igual en PROMOS. |
 
-## Solo en local, sin push
+**Push del 26-dic** (`61f6e50`, `d973e35`, `78ba6b8`): después de «Published», recargar con Ctrl + F5 (celular: cerrar y abrir). Las reglas no cambian. Henry Romero entra con Google y elige AUNA.
 
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `61f6e50` | 22-dic-2026 | **Malla · Descripción y Disponibilidad vacías:** se leen del legal final y no del «Detalle del aliado» (quedaba desactualizado cuando el KAM corregía el legal a mano: Cusi, Frutelli). APP_VER 20261222.4. |
 | `d973e35` | 26-dic-2026 | **Malla, logos y AUNA:** las 3 columnas verdes pasan a COMERCIOS (PROMOS vuelve a la plantilla); vuelve la pestaña **TyC** con el legal de cada promoción; casilla «Stock limitado» en el legal; logo 165×165 entero dentro del círculo de la plantilla del cliente; **cliente AUNA habilitado** (empieza vacío, sin cambios en las reglas). APP_VER 20261226.1. |
 | `78ba6b8` | 26-dic-2026 | Logo para el cliente con **fondo transparente** (solo se ajusta al círculo). **KAM Henry Romero** (henry.romero@aspiriateam.com) en AUNA, sin zona. |
+
+## Solo en local, sin push
+
+| Commit | Fecha | Cambio |
+|---|---|---|
 
 ## Día de publicación
 
