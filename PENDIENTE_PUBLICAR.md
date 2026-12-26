@@ -38,7 +38,8 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `61f6e50` | 22-dic-2026 | **Malla · Descripción y Disponibilidad vacías:** se leen del legal final y no del «Detalle del aliado» (quedaba desactualizado cuando el KAM corregía el legal a mano: Cusi, Frutelli). APP_VER 20261222.4. |
-| `d973e35` | 26-dic-2026 | **Malla, logos y AUNA:** las 3 columnas verdes pasan a COMERCIOS (PROMOS vuelve a la plantilla); vuelve la pestaña **TyC** con el legal de cada promoción; casilla «Stock limitado» en el legal; logo 165×165 con fondo blanco y entero dentro del círculo de la plantilla del cliente; **cliente AUNA habilitado** (empieza vacío, sin cambios en las reglas). APP_VER 20261226.1. |
+| `d973e35` | 26-dic-2026 | **Malla, logos y AUNA:** las 3 columnas verdes pasan a COMERCIOS (PROMOS vuelve a la plantilla); vuelve la pestaña **TyC** con el legal de cada promoción; casilla «Stock limitado» en el legal; logo 165×165 entero dentro del círculo de la plantilla del cliente; **cliente AUNA habilitado** (empieza vacío, sin cambios en las reglas). APP_VER 20261226.1. |
+| `78ba6b8` | 26-dic-2026 | Logo para el cliente con **fondo transparente** (solo se ajusta al círculo). **KAM Henry Romero** (henry.romero@aspiriateam.com) en AUNA, sin zona. |
 
 ## Día de publicación
 
