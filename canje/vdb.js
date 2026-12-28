@@ -1,33 +1,23 @@
 /* Validador de beneficios · capa de datos compartida por el KAM HUB (index.html) y la página del validador (/canje/).
    Plan gratuito de Firebase, sin funciones de servidor: las reglas de Firestore (firestore.rules) validan cada escritura.
-   La base de códigos está hecha de BLOQUES numerados: el proveedor del app carga toda la base una vez (código, segmento y
-   bloque) y, al publicar un beneficio, solo indica qué bloques usa. La vinculación bloque ↔ beneficio la hace el KAM HUB
-   al crear la campaña, y la validación siempre es nuestra.
-   · clients/{c}/bloques/{BLOQUE}   {seg, num, size, codes:[…], est:'libre'|'asignado', lote, ts, camp, com, kam, tsA}
-                                    BLOQUE = letra del segmento + 3 números (ej. O017). Un registro por bloque, no por código.
-   · clients/{c}/canjes/{CÓDIGO}    {code, blq, com, marca, pdv, pdvN, ciudad, camp, ben, seg, tipo, vend, monto, prod, ts, mes, kam, uid, anulado…}
-                                    El canje se guarda con el código como identificador: un código no puede canjearse dos veces.
+   · clients/{c}/codigos/{CÓDIGO}   {seg, est:'libre'|'asignado'|'usado', lote, ts, camp, com, kam, tsA, uso:{canje,ts,pdv,pdvN,vend}}
+   · clients/{c}/canjes/{id}        {code, com, marca, pdv, pdvN, dir, camp, ben, seg, tipo, vend, monto, prod, ts, mes, kam, uid, anulado…}
    · clients/{c}/vmarcas/{idComercio} {nombre, kam, uid, email, clave, activo, pdvs:[{id,l,c}], camps:{id:{t,seg,tipo,ini,fin,pos,off}}}
-   · clients/{c}/vmeta/pool         {lotes:[{n,dist,ts,by}], gen:{S,O,P,D}, next:{S,O,P,D}, size:{S,O,P,D}, ultCanj}
-   Código: letra del segmento + 3 números del bloque + 4 caracteres al azar (ej. O017K9QZ).
-   Nada aquí borra datos: los canjes solo se anulan y los bloques nunca vuelven a «libre».
-   Demo (sin servidor): todo en localStorage «vdemo3:{c}», con la misma forma. */
+   · clients/{c}/vmeta/pool         {lotes:[{n,dist,ts,by}], gen:{B,P,O,D}, porCamp}
+   Un código se usa una sola vez: lo garantiza el servidor (el canje y el código tachado se escriben juntos en una transacción).
+   Nada aquí borra datos: los canjes solo se anulan y los códigos nunca vuelven a «libre».
+   Demo (sin servidor): todo en localStorage «vdemo:{c}», con la misma forma. */
 (function(){
 const SEG={S:"Standard",O:"Oro",P:"Platino",D:"Diamante"};
 const SEG_ORD=["S","O","P","D"];
-const BLK={S:100,O:50,P:50,D:50}; // códigos por bloque, por segmento
 const ALPH="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin 0, 1, I, L ni O (se confunden al dictar o escribir)
 const rand=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ALPH[x%ALPH.length]).join("");};
-const blqId=(s,n)=>s+String(n).padStart(3,"0");
-/* código del cliente: mayúsculas, sin espacios ni guiones. 1.º = segmento (un 0 es la O de Oro); 2.º a 4.º = números del bloque (O→0, I/L→1) */
-const normCode=s=>{s=(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");if(!s)return s;
-  const a=s[0]==="0"?"O":s[0],b=s.slice(1,4).replace(/O/g,"0").replace(/[IL]/g,"1");return a+b+s.slice(4);};
-const codeOk=s=>/^[SOPD]\d{3}[A-HJKMNP-Z2-9]{4}$/.test(s);
-const blqOf=code=>code.slice(0,4);
+/* código del cliente: mayúsculas, sin espacios ni guiones; un 0 inicial es la O de Oro */
+const normCode=s=>{s=(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");if(s[0]==="0")s="O"+s.slice(1);return s;};
+const codeOk=s=>/^[SOPD][A-Z2-9]{6}$/.test(s);
 /* de un QR: el código solo o un link que lo contiene */
-const codeFromText=t=>{t=(t||"").toUpperCase();const m=t.match(/\b[SOPD]\d{3}[A-HJKMNP-Z2-9]{4}\b/);return m?m[0]:normCode(t);};
-/* códigos de un bloque, sin repetirse dentro del bloque (el prefijo del bloque los hace únicos en toda la base) */
-const newBlockCodes=(id,n)=>{const set=new Set();while(set.size<n)set.add(id+rand(4));return [...set];};
+const codeFromText=t=>{t=(t||"").toUpperCase();const m=t.match(/\b[SOPD][A-HJKMNP-Z2-9]{6}\b/);return m?m[0]:normCode(t);};
+const newCode=seg=>seg+rand(6);
 /* clave de marca: 3 letras de la marca + 5 al azar (ej. POL-7K4M9) */
 const clavePref=n=>((n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"")+"XXX").slice(0,3);
 const newClave=n=>clavePref(n)+"-"+rand(5);
@@ -41,65 +31,81 @@ const err=(code,extra)=>Object.assign(new Error(code),{code},extra||{});
 function make({client,demo,db,auth,fb}){
   const c=client;
   /* ---------- demo: localStorage ---------- */
-  const key="vdemo3:"+c; // v3: base por bloques
+  const key="vdemo2:"+c; // v2: segmentos Standard, Oro, Platino y Diamante
   const L=()=>{let s={};try{s=JSON.parse(localStorage.getItem(key))||{};}catch(e){}
-    s.bloques=s.bloques||{};s.canjes=s.canjes||{};s.vmarcas=s.vmarcas||{};s.meta=s.meta||{};s.cuentas=s.cuentas||{};return s;};
+    s.codigos=s.codigos||{};s.canjes=s.canjes||{};s.vmarcas=s.vmarcas||{};s.meta=s.meta||{};s.cuentas=s.cuentas||{};return s;};
   const S=s=>localStorage.setItem(key,JSON.stringify(s));
-  const sessKey="vdemo3:sess:"+c;
+  const sessKey="vdemo2:sess:"+c;
   const P=p=>`clients/${c}/${p}`;
   const now=()=>fb.firestore.FieldValue.serverTimestamp();
-  const emptyPool=()=>({lotes:[],gen:{},next:{},size:{...BLK}});
 
-  const api={SEG,SEG_ORD,BLK,normCode,codeOk,codeFromText,blqOf,normClave,mesLima,hoyLima,tsMs,client:c,demo:!!demo,
+  const api={SEG,SEG_ORD,normCode,codeOk,codeFromText,normClave,mesLima,hoyLima,tsMs,client:c,demo:!!demo,
 
-    /* ===== Base de códigos (bloques) ===== */
-    async pool(){if(demo)return {...emptyPool(),...(L().meta.pool||{})};
-      const s=await db.doc(P("vmeta/pool")).get();return s.exists?{...emptyPool(),...s.data()}:emptyPool();},
-    async savePoolCfg(cfg){if(demo){const s=L();s.meta.pool={...emptyPool(),...(s.meta.pool||{}),...cfg};S(s);return;}
+    /* ===== Base de códigos ===== */
+    async pool(){if(demo)return L().meta.pool||{lotes:[],gen:{}};
+      const s=await db.doc(P("vmeta/pool")).get();return s.exists?s.data():{lotes:[],gen:{}};},
+    async savePoolCfg(cfg){if(demo){const s=L();s.meta.pool={...(s.meta.pool||{lotes:[],gen:{}}),...cfg};S(s);return;}
       await db.doc(P("vmeta/pool")).set(cfg,{merge:true});},
-    /* Genera bloques nuevos: dist={S:80,…} en BLOQUES. La numeración sigue la del último lote; nunca pisa un bloque existente
-       (las reglas solo permiten crear bloques nuevos). Devuelve el total de códigos. */
-    async generar(dist,by,onProg){const pool=await api.pool(),size={...BLK,...(pool.size||{})},lote=(pool.lotes||[]).length+1,ts=Date.now();
-      const next={...(pool.next||{})},gen={...(pool.gen||{})},blocks=[];
-      SEG_ORD.forEach(s=>{const k=Math.max(0,Math.floor(+dist[s]||0));let n=+next[s]||1;
-        for(let i=0;i<k;i++,n++){const id=blqId(s,n);blocks.push({id,d:{seg:s,num:n,size:size[s],codes:newBlockCodes(id,size[s]),est:"libre",lote}});}
-        next[s]=n;gen[s]=(gen[s]||0)+k;});
-      if(!blocks.length)return 0;
-      if(blocks.some(b=>b.d.num>999))throw err("limite",{msg:"Cada segmento admite hasta 999 bloques"});
-      const total=blocks.reduce((a,b)=>a+b.d.size,0),lotes=[...(pool.lotes||[]),{n:lote,dist,ts,by,size}];
-      if(demo){const st=L();blocks.forEach(b=>{if(st.bloques[b.id])throw err("existe");st.bloques[b.id]={...b.d,ts};});
-        st.meta.pool={...emptyPool(),...(st.meta.pool||{}),lotes,gen,next,size};S(st);if(onProg)onProg(total,total);return total;}
+    /* Genera un lote nuevo. Nunca pisa un código existente: en la demo se revisa; en el servidor las reglas solo dejan
+       reescribir códigos libres, así que una coincidencia con uno asignado o usado hace fallar ese grupo y se reintenta con otros. */
+    async generar(dist,by,onProg){const total=SEG_ORD.reduce((a,s)=>a+(+dist[s]||0),0);if(!total)return 0;
+      const pool=await api.pool(),lote=(pool.lotes||[]).length+1,ts=Date.now();
+      const codes=[];const seen=new Set();
+      SEG_ORD.forEach(s=>{for(let i=0;i<(+dist[s]||0);i++){let k;do{k=newCode(s);}while(seen.has(k));seen.add(k);codes.push([k,s]);}});
+      if(demo){const st=L();codes.forEach(([k,s])=>{let kk=k;while(st.codigos[kk])kk=newCode(s);st.codigos[kk]={seg:s,est:"libre",lote,ts};});
+        const p=st.meta.pool||{lotes:[],gen:{}};p.lotes=[...(p.lotes||[]),{n:lote,dist,ts,by}];p.gen=p.gen||{};SEG_ORD.forEach(s=>p.gen[s]=(p.gen[s]||0)+(+dist[s]||0));
+        st.meta.pool=p;S(st);if(onProg)onProg(total,total);return total;}
       let done=0;
-      for(let i=0;i<blocks.length;i+=200){const part=blocks.slice(i,i+200),b=db.batch();
-        part.forEach(x=>b.set(db.doc(P("bloques/"+x.id)),{...x.d,ts:now()}));await b.commit();
-        done+=part.reduce((a,x)=>a+x.d.size,0);if(onProg)onProg(done,total);}
-      await db.doc(P("vmeta/pool")).set({lotes,gen,next,size},{merge:true});
+      for(let i=0;i<codes.length;i+=400){let part=codes.slice(i,i+400);
+        for(let intento=0;;intento++){const b=db.batch();part.forEach(([k,s])=>b.set(db.doc(P("codigos/"+k)),{seg:s,est:"libre",lote,ts:now()}));
+          try{await b.commit();break;}catch(e){if(intento>=2)throw e;part=part.map(([k,s])=>[newCode(s),s]);}}
+        done+=part.length;if(onProg)onProg(done,total);}
+      const gen={...(pool.gen||{})};SEG_ORD.forEach(s=>gen[s]=(gen[s]||0)+(+dist[s]||0));
+      await db.doc(P("vmeta/pool")).set({lotes:[...(pool.lotes||[]),{n:lote,dist,ts,by}],gen},{merge:true});
       return total;},
-    /* Asigna bloques libres a una campaña: need={S:2,…} en BLOQUES. Toma los de número más bajo.
-       Devuelve {S:["S001","S002"],…} con los que se pudo (si la base no alcanza, menos). */
+    /* Asigna códigos libres a una campaña: need={B:20,…}. Devuelve {B:[códigos],…} con los que se pudo (si la base no alcanza, menos). */
     async asignar({camp,com,kam,need}){const out={};
       if(demo){const st=L();Object.entries(need).forEach(([s,n])=>{const got=[];
-          Object.entries(st.bloques).filter(([k,d])=>d.seg===s&&d.est==="libre").sort((a,b)=>a[1].num-b[1].num).slice(0,n)
-            .forEach(([k,d])=>{Object.assign(d,{est:"asignado",camp,com,kam,tsA:Date.now()});got.push(k);});
+          for(const [k,d] of Object.entries(st.codigos)){if(got.length>=n)break;if(d.est==="libre"&&d.seg===s){Object.assign(d,{est:"asignado",camp,com,kam,tsA:Date.now()});got.push(k);}}
           if(got.length)out[s]=got;});S(st);return out;}
       for(const [s,n] of Object.entries(need)){if(!(n>0))continue;const got=[];
         for(let vuelta=0;vuelta<4&&got.length<n;vuelta++){
-          const q=await db.collection(P("bloques")).where("est","==","libre").where("seg","==",s).limit(Math.min(n-got.length+10,60)).get();
+          const q=await db.collection(P("codigos")).where("est","==","libre").where("seg","==",s).limit(Math.min(n-got.length+5,200)).get();
           if(q.empty)break;
-          const refs=q.docs.sort((a,b)=>a.data().num-b.data().num).slice(0,n-got.length).map(d=>d.ref);
+          const refs=q.docs.map(d=>d.ref);
           const ok=await db.runTransaction(async tx=>{const snaps=await Promise.all(refs.map(r=>tx.get(r)));const mine=[];
-            snaps.forEach(sn=>{if(sn.exists&&sn.data().est==="libre"){tx.update(sn.ref,{est:"asignado",camp,com,kam,tsA:now()});mine.push(sn.id);}});
+            snaps.forEach(sn=>{if(mine.length+got.length>=n)return;const d=sn.data();if(sn.exists&&d.est==="libre"){tx.update(sn.ref,{est:"asignado",camp,com,kam,tsA:now()});mine.push(sn.id);}});
             return mine;});
           got.push(...ok);}
         if(got.length)out[s]=got;}
       return out;},
-    /* Lectura de bloques: todos (base completa para el proveedor), los de una marca o unos en particular */
-    async bloques(){if(demo)return Object.entries(L().bloques).map(([id,d])=>({id,...d}));
-      const q=await db.collection(P("bloques")).get();return q.docs.map(d=>({id:d.id,...d.data()}));},
-    async bloquesDeMarca(com){if(demo)return Object.entries(L().bloques).filter(([k,d])=>d.com===com).map(([id,d])=>({id,...d}));
-      const q=await db.collection(P("bloques")).where("com","==",com).get();return q.docs.map(d=>({id:d.id,...d.data()}));},
-    async bloquesPorId(ids){if(demo){const st=L();return ids.filter(i=>st.bloques[i]).map(i=>({id:i,...st.bloques[i]}));}
-      const out=[];for(const i of ids){const s=await db.doc(P("bloques/"+i)).get();if(s.exists)out.push({id:s.id,...s.data()});}return out;},
+    /* Lote para una marca: códigos NUEVOS que nacen ya asignados a una campaña (no salen de la base libre).
+       need={B:10,…}. Cuenta en el total generado, así «libres = generados − asignados» sigue cuadrando. */
+    async generarAsignados({camp,com,kam,need,by,marca}){const out={},ts=Date.now();const pool=await api.pool(),lote=(pool.lotes||[]).length+1;
+      const segs=Object.entries(need).filter(([s,n])=>n>0);if(!segs.length)return out;
+      if(demo){const st=L();segs.forEach(([s,n])=>{out[s]=[];for(let i=0;i<n;i++){let k;do{k=newCode(s);}while(st.codigos[k]);st.codigos[k]={seg:s,est:"asignado",lote,ts,camp,com,kam,tsA:ts};out[s].push(k);}});
+        const p=st.meta.pool||{lotes:[],gen:{}};p.lotes=[...(p.lotes||[]),{n:lote,dist:need,ts,by,marca,camp}];p.gen=p.gen||{};segs.forEach(([s,n])=>p.gen[s]=(p.gen[s]||0)+n);st.meta.pool=p;S(st);return out;}
+      for(const [s,n] of segs){let codes=Array.from({length:n},()=>newCode(s));out[s]=[];
+        for(let i=0;i<codes.length;i+=400){let part=codes.slice(i,i+400);
+          for(let intento=0;;intento++){const b=db.batch();part.forEach(k=>b.set(db.doc(P("codigos/"+k)),{seg:s,est:"asignado",lote,ts:now(),camp,com,kam,tsA:now()}));
+            try{await b.commit();break;}catch(e){if(intento>=2)throw e;part=part.map(()=>newCode(s));}}
+          out[s].push(...part);}}
+      const gen={...(pool.gen||{})};segs.forEach(([s,n])=>gen[s]=(gen[s]||0)+n);
+      await db.doc(P("vmeta/pool")).set({lotes:[...(pool.lotes||[]),{n:lote,dist:need,ts,by,marca,camp}],gen},{merge:true});
+      return out;},
+    /* Carga semanal para el proveedor: códigos asignados a una campaña después de «desde» (y hasta «hasta» inclusive,
+       para volver a bajar una carga ya hecha). Los libres no tienen tsA y nunca entran. */
+    async codigosNuevos(desde,hasta){
+      if(demo)return Object.entries(L().codigos).filter(([k,d])=>d.tsA&&(!desde||tsMs(d.tsA)>tsMs(desde))&&(!hasta||tsMs(d.tsA)<=tsMs(hasta))).map(([k,d])=>({code:k,...d}));
+      let q=db.collection(P("codigos")).where("tsA",">",desde||fb.firestore.Timestamp.fromMillis(0));if(hasta)q=q.where("tsA","<=",hasta);
+      const s=await q.get();return s.docs.map(d=>({code:d.id,...d.data()}));},
+    /* Códigos de una marca (para enviarle al proveedor solo esa marca) */
+    async codigosDeMarca(com){if(demo)return Object.entries(L().codigos).filter(([k,d])=>d.com===com).map(([k,d])=>({code:k,...d}));
+      const q=await db.collection(P("codigos")).where("com","==",com).get();return q.docs.map(d=>({code:d.id,...d.data()}));},
+    /* Códigos asignados o usados (para la base que va al proveedor del app) */
+    async codigosAsignados(){if(demo)return Object.entries(L().codigos).filter(([k,d])=>d.est!=="libre").map(([k,d])=>({code:k,...d}));
+      const out=[];for(const est of ["asignado","usado"]){const q=await db.collection(P("codigos")).where("est","==",est).get();q.forEach(d=>out.push({code:d.id,...d.data()}));}
+      return out;},
 
     /* ===== Accesos de marca (validador) ===== */
     async marcas(kam){if(demo)return Object.entries(L().vmarcas).map(([id,d])=>({id,...d})).filter(m=>!kam||m.kam===kam);
@@ -138,29 +144,23 @@ function make({client,demo,db,auth,fb}){
     onUser(cb){if(demo){setTimeout(()=>cb(localStorage.getItem(sessKey)),0);return;}auth.onAuthStateChanged(u=>cb(u?u.uid:null));},
     async miMarca(uid){if(demo){const e=Object.entries(L().vmarcas).find(([id,d])=>d.uid===uid);return e?{id:e[0],...e[1]}:null;}
       const s=await db.collection(P("vmarcas")).where("uid","==",uid).limit(1).get();return s.empty?null:{id:s.docs[0].id,...s.docs[0].data()};},
-    /* Lee un código: su bloque tiene que estar asignado a esta marca y contener el código. Un bloque de otra marca, el
-       servidor no deja leerlo: todos esos casos dan «no-valido». Si ya tiene canje, vuelve con est:"usado" y quién lo usó. */
-    async codigo(code,com){const id=blqOf(code);
-      if(demo){const st=L(),b=st.bloques[id];if(!b||b.est!=="asignado"||b.com!==com||!b.codes.includes(code))throw err("no-valido");
-        const k=st.canjes[code];return {seg:b.seg,camp:b.camp,com:b.com,kam:b.kam,blq:id,est:k?"usado":"asignado",uso:k?{ts:k.ts,pdvN:k.pdvN,vend:k.vend}:null};}
-      let b;try{const s=await db.doc(P("bloques/"+id)).get();if(!s.exists)throw err("no-valido");b=s.data();}
-      catch(e){if(e.code==="permission-denied"||e.code==="no-valido")throw err("no-valido");throw e;}
-      if(b.est!=="asignado"||b.com!==com||!(b.codes||[]).includes(code))throw err("no-valido");
-      const k=await db.doc(P("canjes/"+code)).get();
-      return {seg:b.seg,camp:b.camp,com:b.com,kam:b.kam,blq:id,est:k.exists?"usado":"asignado",uso:k.exists?{ts:k.data().ts,pdvN:k.data().pdvN,vend:k.data().vend}:null};},
-    /* Registra el canje con el código como identificador, en una transacción: si otro equipo lo usó un instante antes, falla con «usado». */
-    async canjear(code,p,uid){const id=blqOf(code);
-      if(demo){const st=L(),b=st.bloques[id];if(!b||b.com!==p.com||!b.codes.includes(code))throw err("no-valido");
-        if(st.canjes[code]){const k=st.canjes[code];throw err("usado",{uso:{ts:k.ts,pdvN:k.pdvN,vend:k.vend}});}
-        const ts=Date.now();st.canjes[code]={...p,code,blq:id,ts,mes:mesLima(),uid};S(st);return {id:code,ts};}
-      const kref=db.doc(P("canjes/"+code)),bref=db.doc(P("bloques/"+id));
-      await db.runTransaction(async tx=>{const k=await tx.get(kref);if(k.exists){const d=k.data();throw err("usado",{uso:{ts:d.ts,pdvN:d.pdvN,vend:d.vend}});}
-        let b;try{b=await tx.get(bref);}catch(e){if(e.code==="permission-denied")throw err("no-valido");throw e;}
-        const d=b.exists?b.data():null;if(!d||d.est!=="asignado"||d.com!==p.com||!(d.codes||[]).includes(code))throw err("no-valido");
-        tx.set(kref,{...p,code,blq:id,ts:now(),mes:mesLima(),uid});});
-      return {id:code,ts:Date.now()};}
+    /* Lee un código. Si no existe o es de otra marca, el servidor no deja leerlo: ambos casos dan «no-valido». */
+    async codigo(code,com){if(demo){const d=L().codigos[code];if(!d||d.est==="libre"||d.com!==com)throw err("no-valido");return {...d};}
+      try{const s=await db.doc(P("codigos/"+code)).get();if(!s.exists)throw err("no-valido");return s.data();}
+      catch(e){if(e.code==="permission-denied"||e.code==="no-valido")throw err("no-valido");throw e;}},
+    /* Registra el canje y tacha el código en una sola transacción: si otro equipo lo usó un instante antes, falla con «usado». */
+    async canjear(code,p,uid){
+      if(demo){const st=L(),d=st.codigos[code];if(!d||d.com!==p.com)throw err("no-valido");if(d.est==="usado")throw err("usado",{uso:d.uso});
+        const id="K"+rand(9),ts=Date.now();d.est="usado";d.uso={canje:id,ts,pdv:p.pdv,pdvN:p.pdvN,vend:p.vend};
+        st.canjes[id]={...p,code,ts,mes:mesLima(),uid};S(st);return {id,ts};}
+      const cref=db.doc(P("codigos/"+code)),kref=db.collection(P("canjes")).doc();
+      await db.runTransaction(async tx=>{const s=await tx.get(cref);const d=s.data();
+        if(d.est==="usado")throw err("usado",{uso:d.uso});if(d.est!=="asignado"||d.com!==p.com)throw err("no-valido");
+        tx.update(cref,{est:"usado",uso:{canje:kref.id,ts:now(),pdv:p.pdv,pdvN:p.pdvN,vend:p.vend}});
+        tx.set(kref,{...p,code,ts:now(),mes:mesLima(),uid});});
+      return {id:kref.id,ts:Date.now()};}
   };
   return api;
 }
-window.VDB={make,SEG,SEG_ORD,BLK,normCode,codeOk,codeFromText,blqOf,normClave,mesLima,hoyLima,tsMs};
+window.VDB={make,SEG,SEG_ORD,normCode,codeOk,codeFromText,normClave,mesLima,hoyLima,tsMs};
 })();

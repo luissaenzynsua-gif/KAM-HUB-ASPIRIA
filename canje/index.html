@@ -145,7 +145,7 @@ function pantallaCodigo(msg,val){CUR=null;
   setTimeout(()=>{const i=$("#code");if(i&&!matchMedia("(hover: none)").matches)i.focus();},50);instHint();}
 const errBox=(t,d)=>`<div class="msg err"><b>${t}</b>${d}</div>`;
 async function validar(){const code=VDB.normCode($("#code").value);
-  if(!VDB.codeOk(code))return pantallaCodigo(errBox("Revisa el código","Tiene 8 caracteres: la letra del segmento (S, O, P o D), 3 números y 4 letras o números. Ej. O017K9QZ."),code);
+  if(!VDB.codeOk(code))return pantallaCodigo(errBox("Revisa el código","Tiene 7 caracteres: una letra (S, O, P o D) y 6 letras o números."),code);
   const b=$("#vBtn");b.disabled=true;b.textContent="Validando…";
   let d;try{d=await api.codigo(code,VM.id);}
   catch(e){if(e.code==="no-valido")return pantallaCodigo(errBox("Código no válido",`No existe o no es un beneficio de ${h(VM.nombre)}. Revisa que esté bien escrito.`),code);

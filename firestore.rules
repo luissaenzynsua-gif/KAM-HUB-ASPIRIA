@@ -13,15 +13,14 @@ rules_version = '2';
 //   En un relevo de KAM, el administrador solo puede cambiarle el campo «kam» (para que la vea el KAM que entra).
 // · files/{idConvenio} y assets/{idArchivo} (+ chunks/{i}): PDF de convenios y adendas, y logos y fotos del banco,
 //   partidos en trozos (plan gratuito, sin Storage). Cada trozo lleva también su «kam», con la misma regla.
-// · Validador de beneficios (AUNA): bloques, canjes, vmarcas y vmeta tienen reglas propias (abajo) y quedan fuera de la regla general.
-//     - bloques/{BLOQUE}: la base que va al app del cliente, en bloques numerados (ej. O017) con sus códigos dentro. Solo un admin
-//       crea bloques nuevos (nunca reescribe uno existente); admin o KAM asignan un bloque libre a una campaña, una sola vez.
-//       El vendedor de una marca solo lee los bloques asignados a su marca, por su número (no puede listar).
-//     - canjes/{CÓDIGO}: cada canje registrado en el validador, con el código como identificador (un código se canjea una
-//       sola vez). Lo crea el vendedor de la marca dueña del bloque. Lo leen admin, cliente y el KAM de la marca; el vendedor,
-//       el de un código de su marca (para avisar «ya fue canjeado»). Nunca se borra: un admin solo lo anula.
+// · Validador de beneficios (AUNA): codigos, canjes, vmarcas y vmeta tienen reglas propias (abajo) y quedan fuera de la regla general.
+//     - codigos/{CÓDIGO}: la base que va al app del cliente. Un admin genera lotes, generales o para una marca (solo puede reescribir códigos libres);
+//       un KAM toma códigos libres para sus campañas; el vendedor de una marca solo lee un código de su marca, por su texto
+//       exacto (no puede listar), y lo tacha una sola vez, junto con el canje.
+//     - canjes/{id}: cada canje registrado en el validador. Lo crea el vendedor de la marca dueña del código, en la misma
+//       transacción que tacha el código. Lo leen admin, cliente y el KAM de la marca. Nunca se borra: un admin solo lo anula.
 //     - vmarcas/{idComercio}: acceso de cada marca al validador (cuenta de la clave de marca, puntos de venta y beneficios).
-//     - vmeta/pool: resumen de los lotes de bloques generados (cantidad, numeración y códigos por bloque).
+//     - vmeta/pool: resumen de los lotes de códigos generados.
 // · Los administradores de ASPIRIA están fijos aquí para que puedan activar los accesos la primera vez.
 // · KAM y administradores ingresan con Google (verificado); el cliente con usuario y contraseña creados por ASPIRIA.
 service cloud.firestore {
@@ -53,9 +52,9 @@ service cloud.firestore {
     function isCliente(c) { return viaPassword() && inClient(c) && profile().role == 'cliente'; }
     function dealPath(c, id) { return /databases/$(database)/documents/clients/$(c)/deals/$(id); }
     // Validador de beneficios
-    function vCols() { return ['codigos', 'bloques', 'canjes', 'vmarcas', 'vmeta']; }
+    function vCols() { return ['codigos', 'canjes', 'vmarcas', 'vmeta']; }
     function vmPath(c, com) { return /databases/$(database)/documents/clients/$(c)/vmarcas/$(com); }
-    function blqPath(c, b) { return /databases/$(database)/documents/clients/$(c)/bloques/$(b); }
+    function codPath(c, code) { return /databases/$(database)/documents/clients/$(c)/codigos/$(code); }
     function canjePath(c, id) { return /databases/$(database)/documents/clients/$(c)/canjes/$(id); }
     // vendedor: la cuenta de la clave de una marca, activa
     function isVend(c, com) { return viaPassword() && exists(vmPath(c, com)) && get(vmPath(c, com)).data.uid == request.auth.uid && get(vmPath(c, com)).data.activo == true; }
@@ -109,42 +108,39 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /clients/{client}/bloques/{blq} {
-      // vendedor: solo un bloque asignado a su marca, leído por su número; el KAM, los libres y los de su cartera
-      allow get: if isAdmin() || (isKam(client) && (resource.data.est == 'libre' || resource.data.kam == profile().kam))
-        || (viaPassword() && resource.data.est == 'asignado' && isVend(client, resource.data.com));
+    match /clients/{client}/codigos/{code} {
+      // vendedor: solo un código asignado a su marca, leído por su texto exacto
+      allow get: if (viaPassword() && isVend(client, resource.data.com)) || isAdmin() || isKam(client);
       allow list: if isAdmin() || (isKam(client) && (resource.data.est == 'libre' || resource.data.kam == profile().kam));
-      // generar: solo bloques nuevos y libres (crear sobre uno existente cuenta como «update» y no pasa)
-      allow create: if isAdmin() && request.resource.data.est == 'libre'
-        && request.resource.data.seg is string && blq.matches(request.resource.data.seg + '[0-9]{3}') && request.resource.data.seg in ['S', 'O', 'P', 'D']
-        && request.resource.data.codes is list && request.resource.data.codes.size() == request.resource.data.size;
-      // asignar a una campaña: de libre a asignado, una sola vez; los códigos no cambian (el KAM, solo a su cartera)
-      allow update: if resource.data.est == 'libre' && request.resource.data.est == 'asignado'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['est', 'camp', 'com', 'kam', 'tsA'])
-        && (isAdmin() || (isKam(client) && request.resource.data.kam == profile().kam));
+      // lote general (libres) o lote para una marca (nacen asignados a una campaña)
+      allow create: if isAdmin() && request.resource.data.est in ['libre', 'asignado'];
+      // generar un lote solo reescribe códigos libres (una coincidencia con uno asignado o usado hace fallar el lote)
+      allow update: if isAdmin() && resource.data.est == 'libre' && request.resource.data.est in ['libre', 'asignado'];
+      // asignar a una campaña: de libre a asignado, a la cartera del KAM
+      allow update: if isKam(client) && resource.data.est == 'libre' && request.resource.data.est == 'asignado' && request.resource.data.kam == profile().kam;
+      // canjear: de asignado a usado, una sola vez, junto con su canje
+      allow update: if viaPassword() && resource.data.est == 'asignado' && isVend(client, resource.data.com)
+        && request.resource.data.est == 'usado'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['est', 'uso'])
+        && existsAfter(canjePath(client, request.resource.data.uso.canje));
       allow delete: if false;
     }
 
     match /clients/{client}/canjes/{id} {
-      allow get: if isAdmin() || isCliente(client) || (isKam(client) && resource.data.kam == profile().kam)
-        || (viaPassword() && (resource == null || isVend(client, resource.data.com)));
-      allow list: if isAdmin() || isCliente(client) || (isKam(client) && resource.data.kam == profile().kam);
-      // el identificador es el código: crear un canje que ya existe cuenta como «update» y no pasa, así un código se usa una sola vez
+      allow read: if isAdmin() || isCliente(client) || (isKam(client) && resource.data.kam == profile().kam);
       allow create: if viaPassword()
-        && id == request.resource.data.code
         && isVend(client, request.resource.data.com)
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.ts == request.time
         && request.resource.data.monto is number && request.resource.data.monto > 0 && request.resource.data.monto < 100000
         && request.resource.data.vend is string && request.resource.data.vend.size() >= 2 && request.resource.data.vend.size() <= 60
-        && request.resource.data.blq is string && request.resource.data.blq.matches('[SOPD][0-9]{3}')
-        && id.matches(request.resource.data.blq + '[A-HJKMNP-Z2-9]{4}')
-        && get(blqPath(client, request.resource.data.blq)).data.est == 'asignado'
-        && get(blqPath(client, request.resource.data.blq)).data.com == request.resource.data.com
-        && get(blqPath(client, request.resource.data.blq)).data.camp == request.resource.data.camp
-        && get(blqPath(client, request.resource.data.blq)).data.seg == request.resource.data.seg
-        && get(blqPath(client, request.resource.data.blq)).data.kam == request.resource.data.kam
-        && id in get(blqPath(client, request.resource.data.blq)).data.codes;
+        && get(codPath(client, request.resource.data.code)).data.est == 'asignado'
+        && get(codPath(client, request.resource.data.code)).data.com == request.resource.data.com
+        && get(codPath(client, request.resource.data.code)).data.camp == request.resource.data.camp
+        && get(codPath(client, request.resource.data.code)).data.seg == request.resource.data.seg
+        && get(codPath(client, request.resource.data.code)).data.kam == request.resource.data.kam
+        && getAfter(codPath(client, request.resource.data.code)).data.est == 'usado'
+        && getAfter(codPath(client, request.resource.data.code)).data.uso.canje == id;
       // anular (nunca borrar): solo un admin, con motivo
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anulado', 'anMotivo', 'anBy', 'anTs']);
       allow delete: if false;
