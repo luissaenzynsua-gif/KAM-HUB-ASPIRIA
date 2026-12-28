@@ -1037,7 +1037,8 @@ const LEGAL_DEFS={
   _:{qr:"Promoción válida pagando con [medios de pago con QR].",sinqr:"Promoción válida pagando con [medios de pago sin QR].",cierre:"Imagen referencial. [Texto de cierre y web de términos y condiciones]"}};
 const legalDef=()=>({...(LEGAL_DEFS[CLIENT]||LEGAL_DEFS._)});
 /* Segmentos de clientes en los programas con canje en app (validador de beneficios) */
-const VSEG={B:"Bronce",P:"Plata",O:"Oro",D:"Diamante"};
+/* Segmentos del canje (AUNA): Standard = todos los pacientes, con o sin seguro; Oro, Platino y Diamante = pólizas corporativas */
+const VSEG={S:"Standard",O:"Oro",P:"Platino",D:"Diamante"};
 let LEGAL=legalDef();
 const MESES_ES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const legalClean=s=>String(s||"").replace(/\s+/g," ").trim();
@@ -1049,7 +1050,7 @@ function buildLegal(l,ini,fin,L=LEGAL){
   const vig=l.vig==="texto"?`Válido ${legalClean(l.txt).replace(/^v[aá]lid[oa]\s+/i,"").replace(/[.\s]+$/,"")||"[vigencia, ej. todos los lunes de mayo]"}.`
     :`Válida desde el ${ini?legalFecha(ini):"[fecha de inicio]"} hasta el ${fin?legalFecha(fin):"[fecha de fin]"}${l.stock?" o hasta agotar stock":""}.`;
   // canje en app: segmento del beneficio y, si es cerrado, un solo canje por cliente
-  const seg=l.seg&&VSEG[l.seg]?`Beneficio exclusivo para clientes ${VSEG[l.seg]}.`:"",uso=l.tipo==="cerrada"?"Válido para un solo canje por cliente durante la vigencia.":"";
+  const seg=l.seg==="S"?"Beneficio para todos los pacientes, con o sin seguro.":l.seg&&VSEG[l.seg]?`Beneficio exclusivo para clientes con póliza corporativa ${VSEG[l.seg]}.`:"",uso=l.tipo==="cerrada"?"Válido para un solo canje por cliente durante la vigencia.":"";
   return [legalSent(l.qr?L.qr:L.sinqr),seg,vig,uso,legalSent(legalDetalle(l.det))||"[detalle de la promoción y restricciones del aliado]",legalClean(L.cierre)].filter(Boolean).join(" ");}
 const tycPlaceholders=s=>(String(s||"").match(/\[[^\]]+\]/g)||[]);
 /* Códigos de comercio = POS: Niubiz (9 dígitos) o Mastercard (6 dígitos) */
@@ -3720,9 +3721,9 @@ const cancelNote=c=>c.cancelada?`<div class="card pad" style="margin-bottom:14px
 let VAPI=null,VMARCAS=null,VPOOL=null,CANJES=null,_vCanjesKey="",vTab="reporte";
 let vF={desde:"",hasta:"",marca:"",ciudad:"",seg:"",cat:"",sub:"",ben:"",kam:"",q:"",anul:false};
 const canjeOn=()=>!!(CLIENT&&CLIENTS[CLIENT]&&CLIENTS[CLIENT].canje);
-const VSEG_ORD=["B","P","O","D"];
-const VSEG_DEF={B:3000,P:2500,O:1500,D:1000}; // primer lote: 8 000 códigos; Bronce y Plata, los más abundantes
-const VSEG_COL={B:"#A35F0B",P:"#8896AA",O:"#C9A227",D:"#2B80D4"};
+const VSEG_ORD=["S","O","P","D"];
+const VSEG_DEF={S:4500,O:1800,P:1000,D:700}; // primer lote: 8 000 códigos; Standard (todos los pacientes) es el más abundante, luego Oro, Platino y Diamante
+const VSEG_COL={S:"#0E9F8E",O:"#C9A227",P:"#7D8BA1",D:"#2B80D4"};
 const VTIPO={cerrada:"Cerrada · un canje por cliente en la vigencia",abierta:"Abierta · un código nuevo en cada canje"};
 const VTIPO_C={cerrada:"Cerrada",abierta:"Abierta"};
 const VREGLA={cerrada:"Asignar 1 código por cliente para toda la vigencia. Tras el canje, mostrar «Canjeado» y no emitir otro código para este beneficio.",
@@ -3775,20 +3776,36 @@ async function vAssign(c,silent){if(!VAPI||!c.canje)return;const need=vNeed(c);i
 
 /* ---------- Formulario de campaña: segmento, tipo de uso y códigos ---------- */
 let cjTipo="";
-function cjFormHtml(src){if(!canjeOn())return "";const cj=src&&src.canje||{},has=src&&vCodN(src)>0;cjTipo=cj.tipo||"";
+function cjFormHtml(src){if(!canjeOn())return "";const cj=src&&src.canje||{},has=src&&vCodN(src)>0;cjTipo=cj.tipo||"";cjXn=0;
   return `<div class="sub-h">Canje en la app ${h(CLIENTS[CLIENT].n)} <span class="faint" style="font-weight:500;text-transform:none;letter-spacing:0;font-size:11.5px">· una campaña por segmento · el sistema asigna los códigos solo</span></div>
     <div class="card pad" style="background:var(--bg);border:1px solid var(--line)">
       <div class="field-row"><div class="field"><label>Segmento *</label><select id="cj_seg" onchange="cjSync()" ${has?"disabled":""}><option value="">Elige el segmento…</option>${[...VSEG_ORD,"T"].map(s=>`<option value="${s}" ${cj.seg===s?"selected":""}>${h(vSegName(s))}</option>`).join("")}</select></div>
         <div class="field"><label>Códigos para esta campaña</label><input id="cj_n" type="number" min="${has?vCodN(src):1}" step="1" value="${cj.n||vPorCamp()}" oninput="cjSync()"/></div></div>
       <div class="field" style="margin-bottom:6px"><label>Tipo de uso *</label><div class="seg" id="cj_tipo">${["cerrada","abierta"].map(t=>`<button type="button" class="${cjTipo===t?"on":""}" ${has?"disabled":""} onclick="cjSetTipo('${t}')">${VTIPO[t]}</button>`).join("")}</div></div>
       <div class="faint" style="font-size:11.5px;line-height:1.5" id="cj_hint"></div>
-    </div>`;}
+    </div>${campEditId?"":`
+    <div id="cj_extra"></div>
+    <button type="button" class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="cjAddRow()">+ Añadir otro beneficio para otro segmento</button>
+    <div class="faint" style="font-size:11.5px;margin-top:6px">Cada beneficio se guarda como una campaña aparte, con su segmento, su legal y sus propios códigos. Marca, fechas, puntos de venta, categoría y detalle del legal se copian de esta campaña.</div>`}`;}
+/* Beneficios adicionales al crear: una fila = una campaña más (otro segmento, otra promoción, sus códigos) */
+let cjXn=0;
+function cjAddRow(){const w=$("#cj_extra");if(!w)return;const i=++cjXn,used=[$("#cj_seg").value,...[...document.querySelectorAll(".cjx_seg")].map(x=>x.value)];
+  const seg=VSEG_ORD.find(s=>!used.includes(s))||"";
+  w.insertAdjacentHTML("beforeend",`<div class="card pad cjx" data-i="${i}" data-tipo="${cjTipo}" style="background:var(--bg);border:1px solid var(--line);margin-top:10px">
+    <div class="row between" style="margin-bottom:8px"><b style="font-size:13px">Beneficio adicional</b><button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.cjx').remove();modalDirty=true">Quitar</button></div>
+    <div class="field"><label>Promoción o beneficio *</label><input class="cjx_promo" placeholder="Ej. 30% de descuento en toda la tienda"/></div>
+    <div class="field-row"><div class="field"><label>Segmento *</label><select class="cjx_seg"><option value="">Elige el segmento…</option>${[...VSEG_ORD,"T"].map(s=>`<option value="${s}" ${s===seg?"selected":""}>${h(vSegName(s))}</option>`).join("")}</select></div>
+      <div class="field"><label>Códigos para este beneficio</label><input class="cjx_n" type="number" min="1" step="1" value="${+$("#cj_n").value||vPorCamp()}"/></div></div>
+    <div class="field" style="margin-bottom:6px"><label>Tipo de uso *</label><div class="seg cjx_tipo">${["cerrada","abierta"].map(t=>`<button type="button" class="${cjTipo===t?"on":""}" onclick="cjXTipo(this,'${t}')">${VTIPO[t]}</button>`).join("")}</div></div>
+    <div class="field" style="margin:0"><label>Detalle del legal <span class="faint" style="font-weight:500;text-transform:none;letter-spacing:0">· opcional: si lo dejas vacío, usa el de esta campaña</span></label><textarea class="cjx_det" rows="2" placeholder="Ej. No aplica en productos en oferta. Máximo 1 compra por cliente."></textarea></div>
+  </div>`);modalDirty=true;w.lastElementChild.querySelector(".cjx_promo").focus();}
+function cjXTipo(b,t){const r=b.closest(".cjx");r.dataset.tipo=t;r.querySelectorAll(".cjx_tipo button").forEach((x,i)=>x.classList.toggle("on",["cerrada","abierta"][i]===t));modalDirty=true;}
 function cjSetTipo(t){cjTipo=t;document.querySelectorAll("#cj_tipo button").forEach((b,i)=>b.classList.toggle("on",["cerrada","abierta"][i]===t));modalDirty=true;cjSync();}
 function cjSync(){if(!$("#cj_seg"))return;const seg=$("#cj_seg").value,n=+$("#cj_n").value||0,src=campEditId?CAMPAIGNS.find(x=>x.id===campEditId):null,have=src?vCodN(src):0;
   lgSrc.seg=seg||undefined;lgSrc.tipo=cjTipo||undefined;
   const t=cjTipo==="cerrada"?"El app le da <b>un solo código</b> a cada cliente durante toda la vigencia; tras canjearlo, el beneficio queda «Canjeado». Asigna tantos códigos como clientes esperas.":
     cjTipo==="abierta"?"El app le da <b>un código nuevo</b> cada vez que el cliente pulsa «Canjear». Asigna tantos códigos como canjes esperas.":"Elige si el beneficio es de un solo canje por cliente o abierto.";
-  $("#cj_hint").innerHTML=`${t}${seg==="T"?" · <b>Todos los segmentos</b>: los códigos se reparten entre Bronce, Plata, Oro y Diamante.":""}${have?` · Ya tiene <b>${have}</b> códigos asignados; puedes subir la cantidad, no bajarla.`:""}${n>have&&have?` Se asignarán ${n-have} más al guardar.`:""}`;
+  $("#cj_hint").innerHTML=`${t}${seg==="T"?" · <b>Todos los segmentos</b>: los códigos se reparten entre Standard, Oro, Platino y Diamante.":""}${have?` · Ya tiene <b>${have}</b> códigos asignados; puedes subir la cantidad, no bajarla.`:""}${n>have&&have?` Se asignarán ${n-have} más al guardar.`:""}`;
   if(typeof legalSync==="function")legalSync();}
 
 /* ---------- Detalle de campaña ---------- */
@@ -4074,20 +4091,20 @@ async function vExportCamp(id){const c=CAMPAIGNS.find(x=>x.id===id);if(!c)return
 /* ===== Demo: base, beneficios, accesos y canjes de ejemplo (solo DEMO_MODE, en este navegador) ===== */
 async function vDemoSeed(){if(!DEMO_MODE||!VAPI)return;const p=await VAPI.pool();if((p.lotes||[]).length)return;
   await VAPI.generar(VSEG_DEF,"demo");VPOOL=await VAPI.pool();
-  const segs=["B","P","O","D","T"];let i=0;
+  const segs=["S","S","O","P","D","T"];let i=0;
   const camps=CAMPAIGNS.filter(c=>!c.cancelada&&new Date(c.fin)>=TODAY).slice(0,18);
-  for(const c of camps){c.canje={seg:segs[i%5],tipo:i%3===2?"abierta":"cerrada",n:20};i++;await vAssign(c,true);}
+  for(const c of camps){c.canje={seg:segs[i%6],tipo:i%3===2?"abierta":"cerrada",n:20};i++;await vAssign(c,true);}
   const brands=[...new Set(camps.map(c=>c.brand))].map(n=>COMMERCES.find(b=>b.n===n)).filter(b=>b&&PUNTOS.some(p=>p.brandId===b.id&&pdvActive(p))).slice(0,6);
   for(const b of brands)await VAPI.crearAcceso(String(b.id),vSnap(b));
   // canjes de ejemplo de los últimos 40 días
-  const st=JSON.parse(localStorage.getItem("vdemo:"+CLIENT));const vends=["Carla Quispe","José Huamán","Rosa Mendoza","Luis Paredes","Ana Torres"],prods=["Combo familiar","Menú del día","Corte clásico","2 bebidas","Postre",""];
+  const st=JSON.parse(localStorage.getItem("vdemo2:"+CLIENT));const vends=["Carla Quispe","José Huamán","Rosa Mendoza","Luis Paredes","Ana Torres"],prods=["Combo familiar","Menú del día","Corte clásico","2 bebidas","Postre",""];
   const ms=Date.now();let k=0;
   Object.entries(st.codigos).filter(([c,d])=>d.est==="asignado"&&brands.some(b=>String(b.id)===d.com)).slice(0,90).forEach(([code,d])=>{
     const b=brands.find(x=>String(x.id)===d.com),pts=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)),p=pts[k%pts.length],c=CAMPAIGNS.find(x=>x.id===d.camp);
     const ts=ms-Math.floor(Math.random()*40*864e5),id="K"+(100000+k),monto=Math.round((25+Math.random()*180)*10)/10;k++;
     d.est="usado";d.uso={canje:id,ts,pdv:String(p.id),pdvN:pdvLabel(p),vend:vends[k%5]};
     st.canjes[id]={code,com:d.com,marca:b.n,pdv:String(p.id),pdvN:pdvLabel(p),ciudad:p.ciudad||ciudadDe(p.distrito),camp:d.camp,ben:c?c.promo:"",seg:d.seg,tipo:c&&c.canje?c.canje.tipo:"",vend:vends[k%5],monto,prod:prods[k%6],kam:d.kam,ts,mes:VDB.mesLima(new Date(ts)),uid:"demo"};});
-  localStorage.setItem("vdemo:"+CLIENT,JSON.stringify(st));
+  localStorage.setItem("vdemo2:"+CLIENT,JSON.stringify(st));
   VMARCAS=await VAPI.marcas(isAdmin()?null:USER.kam);persist();}
 
 function openCampaignDetail(id){const c=CAMPAIGNS.find(x=>x.id===id);const dl=daysLeft(c.fin);
@@ -4222,6 +4239,13 @@ function createCampaign(){clearAllErr();
     if(!seg)return fieldErr("#cj_seg","Elige el segmento del beneficio");if(!cjTipo)return fieldErr("#cj_tipo","Elige si el beneficio es cerrado o abierto");
     if(n<1)return fieldErr("#cj_n","Indica cuántos códigos necesita");if(n<have)return fieldErr("#cj_n",`Ya tiene ${have} códigos asignados: no se puede bajar`);
     cj={seg,tipo:cjTipo,n};}
+  const extras=[];if(cj&&!campEditId)for(const r of document.querySelectorAll("#cj_extra .cjx")){
+    const p=r.querySelector(".cjx_promo"),sg=r.querySelector(".cjx_seg"),nn=Math.floor(+r.querySelector(".cjx_n").value||0);
+    if(!p.value.trim())return fieldErr(p,"Describe la promoción de este beneficio");if(!sg.value)return fieldErr(sg,"Elige el segmento de este beneficio");
+    if(!r.dataset.tipo)return fieldErr(r.querySelector(".cjx_tipo"),"Elige si este beneficio es cerrado o abierto");if(nn<1)return fieldErr(r.querySelector(".cjx_n"),"Indica cuántos códigos necesita");
+    const det=r.querySelector(".cjx_det").value.trim(),xl={...lg,seg:sg.value,tipo:r.dataset.tipo,...(det?{det}:{})},xt=buildLegal(xl,ini,fin);
+    if(tycPlaceholders(xt).length)return fieldErr(r.querySelector(".cjx_det"),"Escribe el detalle del legal de este beneficio");
+    extras.push({promo:p.value.trim(),canje:{seg:sg.value,tipo:r.dataset.tipo,n:nn},legal:xl});}
   const ml={};ML_KEYS.forEach(k=>{const v=$("#ml_"+k).value.trim();if(mlManual[k]&&v)ml[k]=v;}); // un campo borrado vuelve a lo automático
   // ortografía: título, legal, detalle del aliado y textos de la malla se guardan corregidos (las marcas no se tocan)
   const prot=[brand,...COMMERCES.map(x=>x.n)],fx=[];const of=x=>{const r=ortoFix(x,prot);fx.push(...r.fixes);return r.t;};
@@ -4245,6 +4269,11 @@ function createCampaign(){clearAllErr();
   go(["crm","midia"].includes(from)?from:"campanas");
   toast(campEst?`Campaña estacional creada · adenda ${draftAdenda?"subida":"pendiente de archivo"}`:"Promoción del convenio creada",{action:"Ver campaña",onAction:()=>openCampaignDetail(c.id)});
   if(c.canje)setTimeout(()=>vAssign(c),600); // códigos de la base para este beneficio
+  // beneficios adicionales: una campaña por cada uno, con su segmento, su legal y sus códigos
+  extras.forEach((x,i)=>{const lx={...x.legal};if(lx.det)lx.det=ortoTxt(lx.det,prot);
+    const cx={...c,id:uid(),promo:ortoTxt(x.promo,prot),canje:x.canje,legal:lx,tyc:ortoTxt(buildLegal(lx,ini,fin),prot),tycManual:false,malla:undefined};delete cx.cods;
+    CAMPAIGNS.unshift(cx);setTimeout(()=>vAssign(cx),900+i*700);});
+  if(extras.length){persist();setTimeout(()=>toast(`Se crearon ${extras.length+1} campañas · una por segmento, cada una con sus códigos`,{action:"Ver campañas",onAction:()=>go("campanas")}),300);}
 }
 let campEst=false,draftAdenda=null;
 /* Legal en el formulario: los datos (QR, vigencia, detalle) arman el texto en vivo. Si el KAM lo edita a mano, ya no se pisa hasta «Regenerar» */

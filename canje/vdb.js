@@ -8,15 +8,15 @@
    Nada aquí borra datos: los canjes solo se anulan y los códigos nunca vuelven a «libre».
    Demo (sin servidor): todo en localStorage «vdemo:{c}», con la misma forma. */
 (function(){
-const SEG={B:"Bronce",P:"Plata",O:"Oro",D:"Diamante"};
-const SEG_ORD=["B","P","O","D"];
+const SEG={S:"Standard",O:"Oro",P:"Platino",D:"Diamante"};
+const SEG_ORD=["S","O","P","D"];
 const ALPH="ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sin 0, 1, I, L ni O (se confunden al dictar o escribir)
 const rand=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return Array.from(a,x=>ALPH[x%ALPH.length]).join("");};
 /* código del cliente: mayúsculas, sin espacios ni guiones; un 0 inicial es la O de Oro */
 const normCode=s=>{s=(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");if(s[0]==="0")s="O"+s.slice(1);return s;};
-const codeOk=s=>/^[BPOD][A-Z2-9]{6}$/.test(s);
+const codeOk=s=>/^[SOPD][A-Z2-9]{6}$/.test(s);
 /* de un QR: el código solo o un link que lo contiene */
-const codeFromText=t=>{t=(t||"").toUpperCase();const m=t.match(/\b[BPOD][A-HJKMNP-Z2-9]{6}\b/);return m?m[0]:normCode(t);};
+const codeFromText=t=>{t=(t||"").toUpperCase();const m=t.match(/\b[SOPD][A-HJKMNP-Z2-9]{6}\b/);return m?m[0]:normCode(t);};
 const newCode=seg=>seg+rand(6);
 /* clave de marca: 3 letras de la marca + 5 al azar (ej. POL-7K4M9) */
 const clavePref=n=>((n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]/g,"")+"XXX").slice(0,3);
@@ -31,11 +31,11 @@ const err=(code,extra)=>Object.assign(new Error(code),{code},extra||{});
 function make({client,demo,db,auth,fb}){
   const c=client;
   /* ---------- demo: localStorage ---------- */
-  const key="vdemo:"+c;
+  const key="vdemo2:"+c; // v2: segmentos Standard, Oro, Platino y Diamante
   const L=()=>{let s={};try{s=JSON.parse(localStorage.getItem(key))||{};}catch(e){}
     s.codigos=s.codigos||{};s.canjes=s.canjes||{};s.vmarcas=s.vmarcas||{};s.meta=s.meta||{};s.cuentas=s.cuentas||{};return s;};
   const S=s=>localStorage.setItem(key,JSON.stringify(s));
-  const sessKey="vdemo:sess:"+c;
+  const sessKey="vdemo2:sess:"+c;
   const P=p=>`clients/${c}/${p}`;
   const now=()=>fb.firestore.FieldValue.serverTimestamp();
 
