@@ -79,6 +79,23 @@ function make({client,demo,db,auth,fb}){
           got.push(...ok);}
         if(got.length)out[s]=got;}
       return out;},
+    /* Lote para una marca: códigos NUEVOS que nacen ya asignados a una campaña (no salen de la base libre).
+       need={B:10,…}. Cuenta en el total generado, así «libres = generados − asignados» sigue cuadrando. */
+    async generarAsignados({camp,com,kam,need,by,marca}){const out={},ts=Date.now();const pool=await api.pool(),lote=(pool.lotes||[]).length+1;
+      const segs=Object.entries(need).filter(([s,n])=>n>0);if(!segs.length)return out;
+      if(demo){const st=L();segs.forEach(([s,n])=>{out[s]=[];for(let i=0;i<n;i++){let k;do{k=newCode(s);}while(st.codigos[k]);st.codigos[k]={seg:s,est:"asignado",lote,ts,camp,com,kam,tsA:ts};out[s].push(k);}});
+        const p=st.meta.pool||{lotes:[],gen:{}};p.lotes=[...(p.lotes||[]),{n:lote,dist:need,ts,by,marca,camp}];p.gen=p.gen||{};segs.forEach(([s,n])=>p.gen[s]=(p.gen[s]||0)+n);st.meta.pool=p;S(st);return out;}
+      for(const [s,n] of segs){let codes=Array.from({length:n},()=>newCode(s));out[s]=[];
+        for(let i=0;i<codes.length;i+=400){let part=codes.slice(i,i+400);
+          for(let intento=0;;intento++){const b=db.batch();part.forEach(k=>b.set(db.doc(P("codigos/"+k)),{seg:s,est:"asignado",lote,ts:now(),camp,com,kam,tsA:now()}));
+            try{await b.commit();break;}catch(e){if(intento>=2)throw e;part=part.map(()=>newCode(s));}}
+          out[s].push(...part);}}
+      const gen={...(pool.gen||{})};segs.forEach(([s,n])=>gen[s]=(gen[s]||0)+n);
+      await db.doc(P("vmeta/pool")).set({lotes:[...(pool.lotes||[]),{n:lote,dist:need,ts,by,marca,camp}],gen},{merge:true});
+      return out;},
+    /* Códigos de una marca (para enviarle al proveedor solo esa marca) */
+    async codigosDeMarca(com){if(demo)return Object.entries(L().codigos).filter(([k,d])=>d.com===com).map(([k,d])=>({code:k,...d}));
+      const q=await db.collection(P("codigos")).where("com","==",com).get();return q.docs.map(d=>({code:d.id,...d.data()}));},
     /* Códigos asignados o usados (para la base que va al proveedor del app) */
     async codigosAsignados(){if(demo)return Object.entries(L().codigos).filter(([k,d])=>d.est!=="libre").map(([k,d])=>({code:k,...d}));
       const out=[];for(const est of ["asignado","usado"]){const q=await db.collection(P("codigos")).where("est","==",est).get();q.forEach(d=>out.push({code:d.id,...d.data()}));}

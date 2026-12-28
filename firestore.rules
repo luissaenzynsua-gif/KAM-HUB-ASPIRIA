@@ -14,7 +14,7 @@ rules_version = '2';
 // · files/{idConvenio} y assets/{idArchivo} (+ chunks/{i}): PDF de convenios y adendas, y logos y fotos del banco,
 //   partidos en trozos (plan gratuito, sin Storage). Cada trozo lleva también su «kam», con la misma regla.
 // · Validador de beneficios (AUNA): codigos, canjes, vmarcas y vmeta tienen reglas propias (abajo) y quedan fuera de la regla general.
-//     - codigos/{CÓDIGO}: la base que va al app del cliente. Un admin genera lotes (solo puede reescribir códigos libres);
+//     - codigos/{CÓDIGO}: la base que va al app del cliente. Un admin genera lotes, generales o para una marca (solo puede reescribir códigos libres);
 //       un KAM toma códigos libres para sus campañas; el vendedor de una marca solo lee un código de su marca, por su texto
 //       exacto (no puede listar), y lo tacha una sola vez, junto con el canje.
 //     - canjes/{id}: cada canje registrado en el validador. Lo crea el vendedor de la marca dueña del código, en la misma
@@ -112,7 +112,8 @@ service cloud.firestore {
       // vendedor: solo un código asignado a su marca, leído por su texto exacto
       allow get: if (viaPassword() && isVend(client, resource.data.com)) || isAdmin() || isKam(client);
       allow list: if isAdmin() || (isKam(client) && (resource.data.est == 'libre' || resource.data.kam == profile().kam));
-      allow create: if isAdmin() && request.resource.data.est == 'libre';
+      // lote general (libres) o lote para una marca (nacen asignados a una campaña)
+      allow create: if isAdmin() && request.resource.data.est in ['libre', 'asignado'];
       // generar un lote solo reescribe códigos libres (una coincidencia con uno asignado o usado hace fallar el lote)
       allow update: if isAdmin() && resource.data.est == 'libre' && request.resource.data.est in ['libre', 'asignado'];
       // asignar a una campaña: de libre a asignado, a la cartera del KAM
