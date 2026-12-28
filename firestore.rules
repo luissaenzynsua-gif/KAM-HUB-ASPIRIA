@@ -13,6 +13,14 @@ rules_version = '2';
 //   En un relevo de KAM, el administrador solo puede cambiarle el campo «kam» (para que la vea el KAM que entra).
 // · files/{idConvenio} y assets/{idArchivo} (+ chunks/{i}): PDF de convenios y adendas, y logos y fotos del banco,
 //   partidos en trozos (plan gratuito, sin Storage). Cada trozo lleva también su «kam», con la misma regla.
+// · Validador de beneficios (AUNA): codigos, canjes, vmarcas y vmeta tienen reglas propias (abajo) y quedan fuera de la regla general.
+//     - codigos/{CÓDIGO}: la base que va al app del cliente. Un admin genera lotes (solo puede reescribir códigos libres);
+//       un KAM toma códigos libres para sus campañas; el vendedor de una marca solo lee un código de su marca, por su texto
+//       exacto (no puede listar), y lo tacha una sola vez, junto con el canje.
+//     - canjes/{id}: cada canje registrado en el validador. Lo crea el vendedor de la marca dueña del código, en la misma
+//       transacción que tacha el código. Lo leen admin, cliente y el KAM de la marca. Nunca se borra: un admin solo lo anula.
+//     - vmarcas/{idComercio}: acceso de cada marca al validador (cuenta de la clave de marca, puntos de venta y beneficios).
+//     - vmeta/pool: resumen de los lotes de códigos generados.
 // · Los administradores de ASPIRIA están fijos aquí para que puedan activar los accesos la primera vez.
 // · KAM y administradores ingresan con Google (verificado); el cliente con usuario y contraseña creados por ASPIRIA.
 service cloud.firestore {
@@ -43,6 +51,13 @@ service cloud.firestore {
     function canDelete(c) { return isAdmin() || owns(c); }
     function isCliente(c) { return viaPassword() && inClient(c) && profile().role == 'cliente'; }
     function dealPath(c, id) { return /databases/$(database)/documents/clients/$(c)/deals/$(id); }
+    // Validador de beneficios
+    function vCols() { return ['codigos', 'canjes', 'vmarcas', 'vmeta']; }
+    function vmPath(c, com) { return /databases/$(database)/documents/clients/$(c)/vmarcas/$(com); }
+    function codPath(c, code) { return /databases/$(database)/documents/clients/$(c)/codigos/$(code); }
+    function canjePath(c, id) { return /databases/$(database)/documents/clients/$(c)/canjes/$(id); }
+    // vendedor: la cuenta de la clave de una marca, activa
+    function isVend(c, com) { return viaPassword() && exists(vmPath(c, com)) && get(vmPath(c, com)).data.uid == request.auth.uid && get(vmPath(c, com)).data.activo == true; }
 
     match /users/{userEmail} {
       allow read: if signedIn() && (email() == userEmail || isAdmin());
@@ -55,10 +70,10 @@ service cloud.firestore {
     }
 
     match /clients/{client}/{collection}/{docId} {
-      allow read: if collection != 'meta' && canRead(client);
-      allow create: if !(collection in ['meta', 'validaciones']) && canCreate(client);
-      allow update: if !(collection in ['meta', 'validaciones']) && canUpdate(client);
-      allow delete: if !(collection in ['meta', 'validaciones']) && canDelete(client);
+      allow read: if collection != 'meta' && !(collection in vCols()) && canRead(client);
+      allow create: if !(collection in ['meta', 'validaciones']) && !(collection in vCols()) && canCreate(client);
+      allow update: if !(collection in ['meta', 'validaciones']) && !(collection in vCols()) && canUpdate(client);
+      allow delete: if !(collection in ['meta', 'validaciones']) && !(collection in vCols()) && canDelete(client);
 
       // trozos de los archivos (PDF, logos y fotos)
       match /chunks/{part} {
@@ -77,6 +92,57 @@ service cloud.firestore {
         && request.resource.data.kam == get(dealPath(client, dealId)).data.kam;
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kam']);
       allow delete: if isCliente(client) || isAdmin();
+    }
+
+    // ===== Validador de beneficios =====
+    match /clients/{client}/vmeta/{docId} {
+      allow read: if isAdmin() || isKam(client);
+      allow write: if isAdmin();
+    }
+
+    match /clients/{client}/vmarcas/{com} {
+      // la marca lee su propia ficha (la busca por su cuenta); admin todo; el KAM, las de su cartera
+      allow get, list: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin() || (isKam(client) && resource.data.kam == profile().kam);
+      allow create: if isAdmin() || (isKam(client) && request.resource.data.kam == profile().kam);
+      allow update: if isAdmin() || (isKam(client) && resource.data.kam == profile().kam && request.resource.data.kam == profile().kam);
+      allow delete: if false;
+    }
+
+    match /clients/{client}/codigos/{code} {
+      // vendedor: solo un código asignado a su marca, leído por su texto exacto
+      allow get: if (viaPassword() && isVend(client, resource.data.com)) || isAdmin() || isKam(client);
+      allow list: if isAdmin() || (isKam(client) && (resource.data.est == 'libre' || resource.data.kam == profile().kam));
+      allow create: if isAdmin() && request.resource.data.est == 'libre';
+      // generar un lote solo reescribe códigos libres (una coincidencia con uno asignado o usado hace fallar el lote)
+      allow update: if isAdmin() && resource.data.est == 'libre' && request.resource.data.est in ['libre', 'asignado'];
+      // asignar a una campaña: de libre a asignado, a la cartera del KAM
+      allow update: if isKam(client) && resource.data.est == 'libre' && request.resource.data.est == 'asignado' && request.resource.data.kam == profile().kam;
+      // canjear: de asignado a usado, una sola vez, junto con su canje
+      allow update: if viaPassword() && resource.data.est == 'asignado' && isVend(client, resource.data.com)
+        && request.resource.data.est == 'usado'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['est', 'uso'])
+        && existsAfter(canjePath(client, request.resource.data.uso.canje));
+      allow delete: if false;
+    }
+
+    match /clients/{client}/canjes/{id} {
+      allow read: if isAdmin() || isCliente(client) || (isKam(client) && resource.data.kam == profile().kam);
+      allow create: if viaPassword()
+        && isVend(client, request.resource.data.com)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ts == request.time
+        && request.resource.data.monto is number && request.resource.data.monto > 0 && request.resource.data.monto < 100000
+        && request.resource.data.vend is string && request.resource.data.vend.size() >= 2 && request.resource.data.vend.size() <= 60
+        && get(codPath(client, request.resource.data.code)).data.est == 'asignado'
+        && get(codPath(client, request.resource.data.code)).data.com == request.resource.data.com
+        && get(codPath(client, request.resource.data.code)).data.camp == request.resource.data.camp
+        && get(codPath(client, request.resource.data.code)).data.seg == request.resource.data.seg
+        && get(codPath(client, request.resource.data.code)).data.kam == request.resource.data.kam
+        && getAfter(codPath(client, request.resource.data.code)).data.est == 'usado'
+        && getAfter(codPath(client, request.resource.data.code)).data.uso.canje == id;
+      // anular (nunca borrar): solo un admin, con motivo
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anulado', 'anMotivo', 'anBy', 'anTs']);
+      allow delete: if false;
     }
 
     // Todo lo demás, cerrado.

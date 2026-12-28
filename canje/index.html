@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Validador de beneficios · AUNA</title>
+<meta name="robots" content="noindex, nofollow, noarchive" />
+<meta name="theme-color" content="#0D1B4B" />
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0D1B4B;--blue:#2B80D4;--blue-ink:#1C5CAB;--teal:#00A68F;--teal-soft:#E3F6F3;--teal-ink:#00796A;
+  --rose:#D94F4F;--rose-soft:#FBECEC;--rose-ink:#B23A3A;--amber-soft:#FDF3E4;--amber-ink:#A35F0B;
+  --bg:#F5F7FA;--surface:#fff;--ink:#0A0A14;--body:#4A5568;--faint:#8896AA;--line:#E2E8F2;--r:8px;
+  --font:'DM Sans',system-ui,-apple-system,Segoe UI,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;-webkit-font-smoothing:antialiased}
+.top{background:var(--navy);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;justify-content:space-between}
+.top img{height:22px;width:auto;display:block}
+.top .tt{font-size:13px;font-weight:600;opacity:.85;letter-spacing:.02em}
+.top button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:6px 12px;font:600 13px var(--font);cursor:pointer}
+main{max-width:560px;margin:0 auto;padding:22px 18px 40px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;box-shadow:0 1px 2px rgba(9,19,64,.04)}
+h1{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--body);font-size:14.5px;margin:0 0 18px;line-height:1.45}
+label{display:block;font-size:12.5px;font-weight:700;color:var(--body);text-transform:uppercase;letter-spacing:.05em;margin:0 0 7px}
+label .opt{font-weight:500;text-transform:none;letter-spacing:0;color:var(--faint)}
+input{width:100%;font:500 17px var(--font);padding:13px 14px;border:1.5px solid var(--line);border-radius:var(--r);background:#fff;color:var(--ink);outline:none}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(43,128,212,.15)}
+input.code::placeholder{color:#CBD3DF;font-weight:600;letter-spacing:.06em}
+input.code{font-size:28px;font-weight:700;letter-spacing:.18em;text-align:center;text-transform:uppercase;padding:16px 10px}
+input.bad{border-color:var(--rose)}
+.field{margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:var(--r);font:700 16px var(--font);padding:15px 18px;cursor:pointer;width:100%}
+.btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{background:var(--blue-ink)}
+.btn-ok{background:var(--teal);color:#fff}.btn-ok:hover{background:var(--teal-ink)}
+.btn-ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}.btn-ghost:hover{border-color:var(--blue)}
+.btn:disabled{opacity:.6;cursor:wait}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.pdv{display:flex;align-items:flex-start;gap:12px;background:#EAF2FB;border:1px solid #CFE1F5;border-radius:10px;padding:12px 14px;margin-bottom:18px}
+.pdv b{display:block;font-size:15px}.pdv span{font-size:13.5px;color:var(--body)}
+.pdv .lk{margin-left:auto;background:none;border:0;color:var(--blue-ink);font:700 13px var(--font);cursor:pointer;white-space:nowrap;padding:2px 0}
+.pick{display:block;width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px;cursor:pointer;font:inherit}
+.pick:hover{border-color:var(--blue)}.pick b{display:block;font-size:15.5px}.pick span{font-size:13.5px;color:var(--body)}
+.msg{border-radius:10px;padding:14px 16px;margin-top:16px;font-size:14.5px;line-height:1.45}
+.msg b{display:block;font-size:16px;margin-bottom:3px}
+.msg.err{background:var(--rose-soft);color:var(--rose-ink);border:1px solid #F1C6C6}
+.msg.warn{background:var(--amber-soft);color:var(--amber-ink);border:1px solid #F3D9B1}
+.ok-h{display:flex;align-items:center;gap:10px;color:var(--teal-ink);font-weight:700;font-size:15px;margin-bottom:12px}
+.ok-h i{width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:15px}
+.ben{font-size:21px;font-weight:700;line-height:1.3;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.chip{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#EEF2F7;color:var(--body)}
+.chip.seg{background:var(--navy);color:#fff}
+.done{text-align:center}
+.done .big{width:64px;height:64px;border-radius:50%;background:var(--teal);color:#fff;font-size:34px;display:flex;align-items:center;justify-content:center;margin:4px auto 12px}
+.sum{text-align:left;border-top:1px solid var(--line);margin:16px 0;padding-top:12px;font-size:14.5px}
+.sum div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.sum span{color:var(--body)}.sum b{text-align:right}
+.foot{text-align:center;font-size:12.5px;color:var(--faint);margin-top:18px;line-height:1.5}
+.foot button{background:none;border:0;color:var(--blue-ink);font:700 12.5px var(--font);cursor:pointer;padding:0}
+.hidden{display:none!important}
+.scan{position:fixed;inset:0;background:rgba(9,19,64,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;padding:20px}
+.scan video{width:min(420px,92vw);aspect-ratio:1;object-fit:cover;border-radius:14px;background:#000}
+.scan p{color:#fff;font-size:15px;margin:14px 0}
+.scan .btn{max-width:420px}
+.demo-tag{background:#E08A1E;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:.04em}
+@media (max-width:420px){main{padding:16px 12px 32px}.card{padding:18px}input.code{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="top"><img src="../assets/clients/auna-white.png" alt="AUNA"/><span class="tt">Validador de beneficios <span id="demoTag"></span></span><button type="button" id="outBtn" class="hidden" onclick="salir()">Salir</button></div>
+<main id="app"><div class="card"><p class="sub">Cargando…</p></div></main>
+<div class="scan hidden" id="scan"><video id="vid" playsinline muted></video><p>Apunta la cámara al código QR del cliente</p><button class="btn btn-ghost" onclick="stopScan()">Cancelar</button></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="vdb.js"></script>
+<script>
+const DEMO_MODE=false;
+/* Página que usan los vendedores de las marcas afiliadas. Entra con la clave de su marca (o con el link que la trae puesta),
+   ve solo los puntos de venta de su marca y registra cada canje: código, su nombre, el monto y, si quiere, el producto.
+   No carga nada del KAM HUB: solo lee la ficha de su marca y el código que digita (plan gratuito de Firebase). */
+const CLIENT_ID=new URLSearchParams(location.search).get("p")||"auna";
+const FIREBASE_CONFIG={apiKey:"AIzaSyA-aWNB4i_F4QjMrn1TaoWf2i_6toYtshc",authDomain:"kam-hub-d7c9a.firebaseapp.com",projectId:"kam-hub-d7c9a",
+  storageBucket:"kam-hub-d7c9a.firebasestorage.app",messagingSenderId:"598072555541",appId:"1:598072555541:web:aa1d63f6c9a7cdd7e1361c"};
+let api;
+if(DEMO_MODE){api=VDB.make({client:CLIENT_ID,demo:true});document.getElementById("demoTag").innerHTML='<span class="demo-tag">DEMO</span>';}
+else{firebase.initializeApp(FIREBASE_CONFIG);api=VDB.make({client:CLIENT_ID,db:firebase.firestore(),auth:firebase.auth(),fb:firebase});}
+
+const $=s=>document.querySelector(s);
+const h=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const fmtD=iso=>{if(!iso)return"";const[y,m,d]=iso.split("-");return `${d}/${m}/${y}`;};
+const fmtTs=ms=>new Date(ms).toLocaleString("es-PE",{timeZone:"America/Lima",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const soles=n=>"S/ "+Number(n).toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2});
+const TIPO={cerrada:"Un solo canje por cliente",abierta:"Canje abierto"};
+let UID=null,VM=null,PDV=null,CUR=null; // cuenta de la marca · ficha de la marca · punto de venta del equipo · código validado
+const pdvKey=()=>`vpdv:${CLIENT_ID}:${UID}`;
+const view=html=>{$("#app").innerHTML=html;};
+document.addEventListener("input",e=>{if(e.target.classList)e.target.classList.remove("bad");});
+const conexErr=e=>!navigator.onLine?"Este equipo no tiene internet. Conéctate y vuelve a intentar.":"No se pudo conectar con el servidor. Revisa tu internet y vuelve a intentar.";
+
+/* ---------- Ingreso con la clave de la marca ---------- */
+function pantallaClave(msg){$("#outBtn").classList.add("hidden");
+  view(`<div class="card"><h1>Ingresa la clave de tu marca</h1><p class="sub">Te la da tu KAM de ASPIRIA. Se pide una sola vez en este equipo.</p>
+    <form onsubmit="event.preventDefault();entrar()"><div class="field"><label for="clave">Clave de la marca</label><input id="clave" class="code" style="font-size:22px" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-12345"/></div>
+    <button class="btn btn-primary" id="inBtn">Entrar</button></form>${msg?`<div class="msg err">${msg}</div>`:""}</div>
+    <div class="foot">¿No tienes la clave? Pídesela a tu KAM.</div>`);
+  setTimeout(()=>{const i=$("#clave");if(i)i.focus();},50);}
+async function entrar(clave){clave=clave||$("#clave").value;if(!VDB.normClave(clave)||VDB.normClave(clave).length<9)return pantallaClave("La clave tiene 8 caracteres, por ejemplo POL-7K4M9.");
+  const b=$("#inBtn");if(b){b.disabled=true;b.textContent="Entrando…";}
+  try{UID=await api.login(clave);await cargarMarca();}
+  catch(e){console.error(e);pantallaClave(e.code&&/auth\/(invalid|wrong|user-not-found)/.test(e.code)?"La clave no es correcta. Revísala o pide una nueva a tu KAM.":conexErr(e));}}
+async function cargarMarca(){
+  try{VM=await api.miMarca(UID);}catch(e){console.error(e);return view(`<div class="card"><div class="msg err" style="margin:0"><b>Sin conexión</b>${conexErr(e)}</div><div style="margin-top:14px"><button class="btn btn-primary" onclick="cargarMarca()">Reintentar</button></div></div>`);}
+  // link con la clave de otra marca en un equipo que ya tenía sesión: entra con la clave del link
+  if(kHash&&VM&&VM.clave&&VM.clave!==VDB.normClave(decodeURIComponent(kHash))){const k=decodeURIComponent(kHash);kHashUsado();try{await api.logout();}catch(e){}UID=VM=null;return entrar(k);}
+  kHashUsado();
+  $("#outBtn").classList.remove("hidden");
+  if(!VM||!VM.activo)return view(`<div class="card"><h1>Acceso desactivado</h1><p class="sub">La clave de esta marca ya no está activa. Pide a tu KAM la clave nueva.</p><button class="btn btn-ghost" onclick="salir()">Ingresar con otra clave</button></div>`);
+  const pdvs=VM.pdvs||[],saved=localStorage.getItem(pdvKey());
+  PDV=pdvs.find(p=>String(p.id)===saved)||(pdvs.length===1?pdvs[0]:null);
+  if(!pdvs.length)return view(`<div class="card"><h1>${h(VM.nombre)}</h1><p class="sub">Tu marca todavía no tiene puntos de venta registrados en el sistema. Avisa a tu KAM para que los cargue.</p></div>`);
+  if(!PDV)return pantallaPdv();
+  pantallaCodigo();}
+function pantallaPdv(){const pdvs=VM.pdvs||[];
+  view(`<div class="card"><h1>¿En qué punto de venta está este equipo?</h1><p class="sub">${h(VM.nombre)} · se elige una sola vez. Elige la dirección donde estás atendiendo.</p>
+    ${pdvs.map(p=>`<button type="button" class="pick" onclick="elegirPdv('${h(p.id)}')"><b>${h(p.l)}</b><span>${h(p.c||"")}</span></button>`).join("")}</div>`);}
+function elegirPdv(id){PDV=(VM.pdvs||[]).find(p=>String(p.id)===String(id));try{localStorage.setItem(pdvKey(),String(PDV.id));}catch(e){}pantallaCodigo();}
+async function salir(){try{await api.logout();}catch(e){}UID=VM=PDV=null;history.replaceState(null,"",location.pathname+location.search);pantallaClave();}
+
+/* ---------- Validar el código ---------- */
+const pdvBox=()=>`<div class="pdv"><div><b>${h(VM.nombre)}</b><span>${h(PDV.l)}${PDV.c?" · "+h(PDV.c):""}</span></div>${(VM.pdvs||[]).length>1?'<button type="button" class="lk" onclick="pantallaPdv()">Cambiar</button>':""}</div>`;
+function pantallaCodigo(msg,val){CUR=null;
+  view(`${pdvBox()}<div class="card"><form onsubmit="event.preventDefault();validar()">
+      <div class="field"><label for="code">Código del cliente</label><input id="code" class="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Escribe el código" value="${h(val||"")}"/></div>
+      <div class="row"><button type="button" class="btn btn-ghost" onclick="startScan()">📷 Escanear QR</button><button class="btn btn-primary" id="vBtn">Validar</button></div></form>
+      ${msg||""}</div>
+    <div class="foot">El cliente te muestra el código o el QR en su app AUNA antes de consumir.<br/><span id="instHint"></span></div>`);
+  setTimeout(()=>{const i=$("#code");if(i&&!matchMedia("(hover: none)").matches)i.focus();},50);instHint();}
+const errBox=(t,d)=>`<div class="msg err"><b>${t}</b>${d}</div>`;
+async function validar(){const code=VDB.normCode($("#code").value);
+  if(!VDB.codeOk(code))return pantallaCodigo(errBox("Revisa el código","Tiene 7 caracteres: una letra (B, P, O o D) y 6 letras o números."),code);
+  const b=$("#vBtn");b.disabled=true;b.textContent="Validando…";
+  let d;try{d=await api.codigo(code,VM.id);}
+  catch(e){if(e.code==="no-valido")return pantallaCodigo(errBox("Código no válido",`No existe o no es un beneficio de ${h(VM.nombre)}. Revisa que esté bien escrito.`),code);
+    console.error(e);return pantallaCodigo(errBox("Sin conexión",conexErr(e)),code);}
+  if(d.est==="usado"){const u=d.uso||{};return pantallaCodigo(errBox("Este código ya fue canjeado",`${u.ts?"El "+fmtTs(VDB.tsMs(u.ts)):""}${u.pdvN?" en "+h(u.pdvN):""}${u.vend?" · atendió "+h(u.vend):""}. Cada código se usa una sola vez.`),code);}
+  const camp=(VM.camps||{})[d.camp],hoy=VDB.hoyLima();
+  if(!camp||camp.off)return pantallaCodigo(errBox("Beneficio no disponible","Este beneficio ya no está activo. Consulta a tu KAM."),code);
+  if(camp.ini&&hoy<camp.ini)return pantallaCodigo(errBox("El beneficio aún no empieza",`Es válido desde el ${fmtD(camp.ini)}.`),code);
+  if(camp.fin&&hoy>camp.fin)return pantallaCodigo(errBox("El beneficio ya venció",`Fue válido hasta el ${fmtD(camp.fin)}.`),code);
+  if(camp.pos&&camp.pos.length&&!camp.pos.some(x=>norm(x)===norm(PDV.l)))
+    return pantallaCodigo(errBox("No aplica en este punto de venta",`Este beneficio es válido en: ${camp.pos.map(h).join(" · ")}.`),code);
+  CUR={code,d,camp};pantallaCanje();}
+function pantallaCanje(msg){const {code,d,camp}=CUR;
+  view(`${pdvBox()}<div class="card"><div class="ok-h"><i>✓</i>Código válido · ${h(code)}</div>
+    <p class="ben">${h(camp.t)}</p>
+    <div class="chips"><span class="chip seg">Cliente ${h(VDB.SEG[d.seg]||d.seg)}</span><span class="chip">${h(TIPO[camp.tipo]||"")}</span>${camp.fin?`<span class="chip">Vigente hasta el ${fmtD(camp.fin)}</span>`:""}</div>
+    <form onsubmit="event.preventDefault();registrar()">
+      <div class="field"><label for="vend">Tu nombre</label><input id="vend" autocomplete="off" maxlength="60" placeholder="Nombre y apellido"/></div>
+      <div class="field"><label for="monto">Monto de la compra (S/)</label><input id="monto" inputmode="decimal" autocomplete="off" placeholder="0.00"/></div>
+      <div class="field"><label for="prod">Producto <span class="opt">· opcional</span></label><input id="prod" autocomplete="off" maxlength="120" placeholder="Ej. Pollo a la brasa familiar"/></div>
+      <button class="btn btn-ok" id="rBtn">Registrar canje</button>
+      <button type="button" class="btn btn-ghost" style="margin-top:10px" onclick="pantallaCodigo()">Cancelar</button></form>${msg||""}</div>`);
+  setTimeout(()=>{const i=$("#vend");if(i)i.focus();},50);}
+async function registrar(){const vend=$("#vend").value.trim().replace(/\s+/g," "),montoRaw=$("#monto").value.trim().replace(/\s/g,"").replace(/^S\/\.?/i,""),montoTxt=montoRaw.includes(".")&&montoRaw.includes(",")?montoRaw.replace(/,/g,""):montoRaw.replace(",","."),prod=$("#prod").value.trim();
+  const monto=Math.round(parseFloat(montoTxt)*100)/100;
+  if(vend.length<2){$("#vend").classList.add("bad");$("#vend").focus();return;}
+  if(!(monto>0&&monto<100000)){$("#monto").classList.add("bad");$("#monto").focus();return;}
+  const vals={vend,monto:$("#monto").value,prod};
+  const b=$("#rBtn");b.disabled=true;b.textContent="Registrando…";
+  const {code,d,camp}=CUR;
+  try{const r=await api.canjear(code,{com:VM.id,marca:VM.nombre,pdv:String(PDV.id),pdvN:PDV.l,ciudad:PDV.c||"",camp:d.camp,ben:camp.t,seg:d.seg,tipo:camp.tipo||"",vend,monto,prod,kam:d.kam||""},UID);
+    pantallaListo({code,camp,d,vend,monto,prod,id:r.id,ts:r.ts});}
+  catch(e){if(e.code==="usado"){const u=e.uso||{};return pantallaCodigo(errBox("Este código ya fue canjeado",`Se registró un instante antes${u.pdvN?" en "+h(u.pdvN):""}. Cada código se usa una sola vez.`),code);}
+    if(e.code==="no-valido")return pantallaCodigo(errBox("Código no válido",`No es un beneficio de ${h(VM.nombre)}.`),code);
+    console.error(e);pantallaCanje(errBox("No se registró",conexErr(e)+" El código no se usó: puedes volver a intentar."));
+    $("#vend").value=vals.vend;$("#monto").value=vals.monto;$("#prod").value=vals.prod;}}
+function pantallaListo(r){
+  view(`${pdvBox()}<div class="card done"><div class="big">✓</div><h1>Canje registrado</h1><p class="sub" style="margin:0">Ya puedes aplicar el beneficio al cliente.</p>
+    <div class="sum"><div><span>Beneficio</span><b>${h(r.camp.t)}</b></div><div><span>Código</span><b>${h(r.code)} · ${h(VDB.SEG[r.d.seg]||"")}</b></div>
+      <div><span>Atendió</span><b>${h(r.vend)}</b></div><div><span>Monto</span><b>${soles(r.monto)}</b></div>${r.prod?`<div><span>Producto</span><b>${h(r.prod)}</b></div>`:""}
+      <div><span>Fecha</span><b>${fmtTs(r.ts)}</b></div><div><span>N.º de operación</span><b>${h(String(r.id).slice(0,8).toUpperCase())}</b></div></div>
+    <button class="btn btn-primary" onclick="pantallaCodigo()">Nuevo canje</button></div>`);}
+
+/* ---------- Escanear el QR del app (cámara del celular o de la PC) ---------- */
+let _stream=null,_raf=0;
+async function startScan(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return alert("Este equipo no tiene cámara disponible. Escribe el código.");
+  try{_stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});}catch(e){return alert("No se pudo abrir la cámara. Revisa el permiso del navegador o escribe el código.");}
+  const v=$("#vid");v.srcObject=_stream;await v.play();$("#scan").classList.remove("hidden");
+  let det=null;if("BarcodeDetector" in window){try{det=new BarcodeDetector({formats:["qr_code"]});}catch(e){det=null;}}
+  if(!det&&!window.jsQR){await new Promise(r=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";s.onload=r;s.onerror=r;document.head.appendChild(s);});}
+  const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});
+  const tick=async()=>{if(!_stream)return;let txt=null;
+    try{if(det){const r=await det.detect(v);if(r&&r[0])txt=r[0].rawValue;}
+      else if(window.jsQR&&v.videoWidth){cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);const im=cx.getImageData(0,0,cv.width,cv.height);const r=jsQR(im.data,im.width,im.height);if(r)txt=r.data;}}catch(e){}
+    if(txt){const code=VDB.codeFromText(txt);stopScan();pantallaCodigo("",code);validar();return;}
+    _raf=requestAnimationFrame(tick);};
+  tick();}
+function stopScan(){cancelAnimationFrame(_raf);if(_stream)_stream.getTracks().forEach(t=>t.stop());_stream=null;$("#scan").classList.add("hidden");}
+
+/* ---------- Instalar como app (ícono en el escritorio o en el celular) ---------- */
+let _inst=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();_inst=e;instHint();});
+function instHint(){const el=$("#instHint");if(!el)return;
+  if(matchMedia("(display-mode: standalone)").matches){el.innerHTML="";return;}
+  el.innerHTML=_inst?'<button type="button" onclick="instalar()">Instalar en este equipo</button> para abrirlo con un ícono, sin buscar el link.'
+    :/iphone|ipad/i.test(navigator.userAgent)?"Para tenerlo a la mano: Compartir → «Agregar a inicio».":"Para tenerlo a la mano: guárdalo en Favoritos o instálalo desde el menú del navegador.";}
+async function instalar(){if(!_inst)return;_inst.prompt();try{await _inst.userChoice;}catch(e){}_inst=null;instHint();}
+if("serviceWorker" in navigator&&!DEMO_MODE)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+/* ---------- Arranque: link con la clave (#k=…) o sesión guardada en este equipo ---------- */
+let kHash=(location.hash.match(/k=([^&]+)/)||[])[1];
+const kHashUsado=()=>{kHash=null;};
+api.onUser(async uid=>{if(UID)return;
+  if(uid){UID=uid;return cargarMarca();}
+  if(kHash)return entrar(decodeURIComponent(kHash));
+  pantallaClave();});
+</script>
+</body>
+</html>

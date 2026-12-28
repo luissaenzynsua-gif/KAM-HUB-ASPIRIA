@@ -9,7 +9,8 @@ Sistema cerrado: una instancia por cliente, sin indexación en buscadores y acce
 - `assets/` — logo y favicon ASPIRIA.
 - `ACTIVOS/` — material fuente: prototipo original y Manual de Marca v3 (solo referencia, no se publica).
 - `docs/SPRINTS.md` — plan de sprints y diagnóstico del prototipo.
-- `netlify.toml` — despliegue: publica solo `index.html` + `assets/` en `dist/`, con `robots.txt` y cabeceras `noindex`.
+- `canje/` — validador de beneficios para los vendedores de las marcas (AUNA): página propia, liviana, que no carga el KAM HUB (`canje/index.html`) y capa de datos compartida con el KAM HUB (`canje/vdb.js`).
+- `netlify.toml` — despliegue: publica solo `index.html`, `assets/` y `canje/` en `dist/`, con `robots.txt` y cabeceras `noindex`.
 
 ## Clientes (programas)
 
@@ -54,6 +55,16 @@ La instancia arranca **vacía** (`DEMO_MODE=false` en `index.html`): sin comerci
 - **Categorías y subcategorías oficiales:** las de la pestaña «CATEG. Y SUBCATEGORIAS» de la malla del cliente (`CATEG_DEF` en `index.html`). Se usan en el CRM, en Comercios y en Campañas. El admin añade categorías y subcategorías en **Panel Admin → Categorías y subcategorías** (por programa); el KAM puede escribir una subcategoría nueva con «Otra (especificar)» y el admin la suma a la lista. Los registros con las categorías anteriores (Moda, Tecnología…) no se reescriben: `catOf()` las traduce al leerlas (Moda → Moda y belleza · Ropa; Belleza → Moda y belleza · Bienestar; Automotriz → Viajes y Transportes · Automotriz; las demás → Otros con la categoría anterior como subcategoría).
 - **Malla de promociones:** Campañas & Incentivos → Exportar → «Malla de promociones». Excel con las pestañas COMERCIOS, PROMOS y CATEG. Y SUBCATEGORIAS, mismas columnas y colores que la plantilla (`ACTIVOS/ESTRUCTURA MALLA ASPIRIA (1).xlsx`). Entran las campañas vigentes y programadas. Las columnas negras (Slug, Disponibilidad, Info, Descripción) se arman solas desde el título, el cupón y el detalle del legal (`mallaAuto()`); el KAM las ve y corrige en el formulario de la campaña.
 - **Fecha de entrega:** la programa el admin en **Panel Admin → Malla de promociones**. Los KAM la ven en Campañas & Incentivos y en Mi día (desde 14 días antes) con los comercios afiliados que aún no tienen campaña.
+
+## Validador de beneficios (AUNA)
+
+Programas con `canje:true` en `CLIENTS` (hoy AUNA). El cliente final pide el beneficio en su app, que le muestra un código y su QR; el vendedor lo valida en el punto de venta.
+
+- **Vendedores:** `…/canje/` (en Netlify: `kamhubaspiria.netlify.app/canje`). Entran con la **clave de su marca** (ej. `POL-7K4M9`) o con el link que la trae puesta (`/canje/#k=CLAVE`); se pide una vez por equipo. Solo ven los puntos de venta de su marca. Registran: código (digitado o escaneado), su nombre, el monto y, opcional, el producto. Se puede instalar como app en PC o celular.
+- **Campañas:** en un programa con canje, cada campaña es un beneficio para un segmento (Bronce, Plata, Oro, Diamante o todos) y es **cerrada** (un canje por cliente en la vigencia) o **abierta** (un código nuevo en cada canje). Al guardarla se le asignan códigos de la base solos.
+- **Validador · Canjes** (menú): reporte de canjes con filtros y Excel (admin, KAM y cliente); **Accesos de marcas**: crear la clave, link, WhatsApp, hoja con QR, clave nueva o desactivar (admin y KAM); **Base de códigos**: generar lotes por segmento (el primero, 8 000) y exportar la base para el proveedor del app (admin).
+- **Firestore:** `clients/{c}/codigos/{CÓDIGO}`, `canjes/{id}`, `vmarcas/{idComercio}`, `vmeta/pool` (ver `canje/vdb.js` y `firestore.rules`). Un código se usa una sola vez: el canje y el código tachado se escriben en una transacción que validan las reglas. Los canjes nunca se borran (solo se anulan) y no se cargan al abrir el KAM HUB: el reporte los consulta por meses.
+- **Cuentas de marca:** se crean desde el KAM HUB como usuarios de correo y contraseña de Firebase (`{clave}.{programa}@validador.aspiriateam.com`); no entran al KAM HUB.
 
 ## Firebase
 

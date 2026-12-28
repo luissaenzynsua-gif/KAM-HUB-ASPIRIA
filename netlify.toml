@@ -1,8 +1,8 @@
 # KAM HUB · ASPIRIA — despliegue en Netlify
-# Solo se publica la aplicación (index.html + assets). ACTIVOS/ (manual de marca, prototipo) y docs/ no salen a internet.
+# Solo se publica la aplicación (index.html + assets) y el validador de beneficios (canje/). ACTIVOS/ (manual de marca, prototipo) y docs/ no salen a internet.
 
 [build]
-  command = "rm -rf dist && mkdir dist && cp index.html dist/ && cp -r assets dist/ && printf 'User-agent: *\\nDisallow: /\\n' > dist/robots.txt"
+  command = "rm -rf dist && mkdir dist && cp index.html dist/ && cp -r assets dist/ && cp -r canje dist/ && printf 'User-agent: *\\nDisallow: /\\n' > dist/robots.txt"
   publish = "dist"
 
 # Sistema cerrado: sin indexación y con cabeceras de seguridad básicas.
@@ -13,4 +13,4 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()" # cámara: el validador escanea el QR del app
