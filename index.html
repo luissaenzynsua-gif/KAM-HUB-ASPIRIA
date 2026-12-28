@@ -4073,10 +4073,10 @@ async function vExportBase(marca){let EJ;try{EJ=await loadExcelJS();}catch(e){re
   ["regla","desc","disp","tyc","pdv"].forEach(k=>{w2.getColumn(k).alignment={wrapText:true,vertical:"top"};});
   const w3=wb.addWorksheet("INSTRUCCIONES");w3.getColumn(1).width=110;
   ["Base de códigos de canje · "+CLIENTS[CLIENT].n,"",
-   "1. Cada código pertenece a UN beneficio (ID beneficio) y a UN segmento. Solo se entrega a clientes de ese segmento, para ese beneficio.",
+   "1. Cada código pertenece a UN beneficio (ID beneficio) y a UN segmento. Solo se entrega a clientes de ese segmento, para ese beneficio. Segmentos: STANDARD = todos los pacientes, con o sin seguro; ORO, PLATINO y DIAMANTE = pólizas corporativas. La primera letra del código indica su segmento (S, O, P o D).",
    "2. Beneficio CERRADO: asignar 1 código por cliente para toda la vigencia. Después del canje, mostrar «Canjeado» y no emitir otro código para ese beneficio.",
    "3. Beneficio ABIERTO: entregar un código nuevo, que no se repita, cada vez que el cliente pulse «Canjear». Nunca mostrar el mismo código dos veces.",
-   "4. El app muestra el código en texto y en QR. El QR contiene solo el código (7 caracteres, ej. B7K2M9Q).",
+   "4. El app muestra el código en texto y en QR. El QR contiene solo el código (7 caracteres, ej. S7K2M9Q).",
    "5. El vendedor valida el código en el punto de venta; el código queda tachado y no vuelve a servir.",
    "6. Los lotes nuevos se envían por separado: no reemplazan a los anteriores.",
    "7. La pestaña BENEFICIOS trae lo necesario para publicar cada beneficio (legal, descripción, disponibilidad, categoría, puntos de venta y ciudades), unido a los códigos por el ID beneficio.",
@@ -4746,7 +4746,7 @@ function mallaAuto(c){const brand=String(c.brand||""),title=legalClean(c.promo),
   const lim=[],res=[],alc=[],acc=[],otr=[];let regular="",obj="";const tkey=norm(title).slice(0,24);
   const objDe=t=>{const m=String(t||"").match(/(?:descuento|dscto\.?|dcto\.?|dto\.?)\s+(?:en|para)\s+(.+?)\.?$/i);return m?m[1].replace(ML_DIAS_OBJ,"").trim():"";};
   fr.forEach(f0=>{let f=f0.replace(/[,;]?\s*(y\s+)?(promoci[oó]n\s+)?no\s+(es\s+)?acumulables?\b[^.;]*/i,"").replace(/^[,;.\s]+/,"").trim();
-    if(f.length<4||ML_VIG.test(f)||/pagando con|para pagos con|medios? de pago/i.test(f))return;/* medios de pago: van en el legal, no en la malla */f=f.replace(/^promoci[oó]n\s+(?=no\b)/i,"");f=f.charAt(0).toUpperCase()+f.slice(1);if(ML_SKIP.test(f))return;
+    if(f.length<4||ML_VIG.test(f)||/pagando con|para pagos con|medios? de pago/i.test(f)||/^beneficio (exclusivo )?para (todos los pacientes|clientes con p[oó]liza)/i.test(f))return;/* el segmento ya va en su columna *//* medios de pago: van en el legal, no en la malla */f=f.replace(/^promoci[oó]n\s+(?=no\b)/i,"");f=f.charAt(0).toUpperCase()+f.slice(1);if(ML_SKIP.test(f))return;
     const pr=f.match(/precio (regular|normal)[^0-9]*(\d+(?:[.,]\d+)*)/i);
     if(pr){regular=mlMoney(pr[2]);f=legalClean(f.replace(/precio (regular|normal)[^0-9]*\d+(?:[.,]\d+)*\.?/i,"")).replace(/^[,;.\s]+/,"");if(f.length<4)return;f=f.charAt(0).toUpperCase()+f.slice(1);}
     if(ML_LIMITE.test(f))lim.push(f);else if(ML_RESTR.test(f)||ML_DIAS.test(f))res.push(f);
