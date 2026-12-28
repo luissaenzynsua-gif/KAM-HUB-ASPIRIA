@@ -3722,7 +3722,8 @@ let VAPI=null,VMARCAS=null,VPOOL=null,CANJES=null,_vCanjesKey="",vTab="reporte";
 let vF={desde:"",hasta:"",marca:"",ciudad:"",seg:"",cat:"",sub:"",ben:"",kam:"",q:"",anul:false};
 const canjeOn=()=>!!(CLIENT&&CLIENTS[CLIENT]&&CLIENTS[CLIENT].canje);
 const VSEG_ORD=["S","O","P","D"];
-const VSEG_DEF={S:4500,O:1800,P:1000,D:700}; // primer lote: 8 000 códigos; Standard (todos los pacientes) es el más abundante, luego Oro, Platino y Diamante
+const VSEG_DEF={S:80,O:60,P:50,D:30}; // base inicial en BLOQUES: 80×100 Standard + 60×50 Oro + 50×50 Platino + 30×50 Diamante = 15 000 códigos
+const VBLK={S:100,O:50,P:50,D:50};    // códigos por bloque (se guarda en la base al generar el primer lote)
 const VSEG_COL={S:"#0E9F8E",O:"#C9A227",P:"#7D8BA1",D:"#2B80D4"};
 const VTIPO={cerrada:"Cerrada · un canje por cliente en la vigencia",abierta:"Abierta · un código nuevo en cada canje"};
 const VTIPO_C={cerrada:"Cerrada",abierta:"Abierta"};
@@ -3730,8 +3731,12 @@ const VREGLA={cerrada:"Asignar 1 código por cliente para toda la vigencia. Tras
   abierta:"Entregar un código nuevo, que no se repita, cada vez que el cliente pulse «Canjear»."};
 const vSegName=s=>s==="T"?"Todos los segmentos":VSEG[s]||s||"—";
 const vSegChip=s=>`<span class="chip" style="background:${s==="T"?"var(--bg)":VSEG_COL[s]+"22"};color:${s==="T"?"var(--body)":VSEG_COL[s]}"><span class="d" style="background:${s==="T"?"var(--faint)":VSEG_COL[s]}"></span>${h(vSegName(s))}</span>`;
-const vCodN=c=>Object.values(c.cods||{}).reduce((a,l)=>a+l.length,0);
-const vPorCamp=()=>Math.max(1,+(VPOOL&&VPOOL.porCamp)||20);
+/* Cada beneficio recibe bloques completos de la base: c.blq={S:["S001","S002"],…}; c.canje.b = bloques pedidos por segmento */
+const vBlkSize=s=>+(VPOOL&&VPOOL.size&&VPOOL.size[s])||VBLK[s]||50;
+const vBlqN=c=>Object.values(c.blq||{}).reduce((a,l)=>a+l.length,0);
+const vCodN=c=>Object.entries(c.blq||{}).reduce((a,[s,l])=>a+l.length*vBlkSize(s),0);
+const vBlqPedidos=c=>Math.max(1,Math.floor(+(c.canje&&c.canje.b)||1));
+const vBlqTxt=c=>VSEG_ORD.filter(s=>(c.blq||{})[s]&&c.blq[s].length).map(s=>c.blq[s].join(", ")).join(", ");
 const vMoney=n=>"S/ "+Number(n||0).toLocaleString("es-PE",{minimumFractionDigits:2,maximumFractionDigits:2});
 const vMesHoy=()=>todayISO().slice(0,7);
 const vBrandId=n=>{const b=COMMERCES.find(x=>x.n===n);return b?String(b.id):"";};
@@ -3761,32 +3766,31 @@ async function vSyncAll(only){if(!VAPI||!VMARCAS||isClient())return;
     try{await VAPI.syncMarca(m.id,s);Object.assign(m,s);}catch(e){console.error("vSync",e);}}}
 
 /* ---------- Asignación automática de códigos a una campaña ---------- */
-function vNeed(c){if(!c.canje||!c.canje.seg)return {};const n=Math.max(+c.canje.n||0,0),have=s=>((c.cods||{})[s]||[]).length,need={};
-  if(c.canje.seg==="T"){const tot=VSEG_ORD.reduce((a,s)=>a+VSEG_DEF[s],0);VSEG_ORD.forEach(s=>{const t=Math.max(1,Math.round(n*VSEG_DEF[s]/tot));if(t>have(s))need[s]=t-have(s);});}
-  else if(n>have(c.canje.seg))need[c.canje.seg]=n-have(c.canje.seg);
+function vNeed(c){if(!c.canje||!c.canje.seg)return {};const b=vBlqPedidos(c),have=s=>((c.blq||{})[s]||[]).length,need={};
+  (c.canje.seg==="T"?VSEG_ORD:[c.canje.seg]).forEach(s=>{if(b>have(s))need[s]=b-have(s);});
   return need;}
 async function vAssign(c,silent){if(!VAPI||!c.canje)return;const need=vNeed(c);if(!Object.keys(need).length)return;
   const pedidos=Object.values(need).reduce((a,b)=>a+b,0);
   let r;try{r=await VAPI.asignar({camp:c.id,com:vBrandId(c.brand),kam:c.kam,need});}
-  catch(e){console.error(e);if(!silent)toast("No se pudieron asignar los códigos (sin conexión). Ábrela y pulsa «Asignar códigos» para reintentar.");return;}
-  c.cods=c.cods||{};let got=0;Object.entries(r).forEach(([s,l])=>{c.cods[s]=[...(c.cods[s]||[]),...l];got+=l.length;});
+  catch(e){console.error(e);if(!silent)toast("No se pudieron asignar los bloques (sin conexión). Ábrela y pulsa «Asignar bloques» para reintentar.");return;}
+  c.blq=c.blq||{};let got=0;Object.entries(r).forEach(([s,l])=>{c.blq[s]=[...(c.blq[s]||[]),...l];got+=l.length;});
   persist();vSyncSoon();
-  if(!silent)toast(got>=pedidos?`${plural(got,"código asignado","códigos asignados")} · ${c.brand}`:got?`Solo había ${got} de ${pedidos} códigos libres. Genera más códigos en Validador → Base de códigos.`:`No hay códigos libres de ${Object.keys(need).map(vSegName).join(", ")}. Genera más en Validador → Base de códigos.`);
+  if(!silent)toast(got>=pedidos?`${plural(got,"bloque asignado","bloques asignados")} (${nfmt(vCodN(c))} códigos) · ${c.brand}`:got?`Solo había ${got} de ${pedidos} bloques libres. Genera más en Validador → Base de códigos.`:`No hay bloques libres de ${Object.keys(need).map(vSegName).join(", ")}. Genera más en Validador → Base de códigos.`);
   if(state.view==="canjes")vRender();}
 
 /* ---------- Formulario de campaña: segmento, tipo de uso y códigos ---------- */
 let cjTipo="";
-function cjFormHtml(src){if(!canjeOn())return "";const cj=src&&src.canje||{},has=src&&vCodN(src)>0;cjTipo=cj.tipo||"";cjXn=0;
-  return `<div class="sub-h">Canje en la app ${h(CLIENTS[CLIENT].n)} <span class="faint" style="font-weight:500;text-transform:none;letter-spacing:0;font-size:11.5px">· una campaña por segmento · el sistema asigna los códigos solo</span></div>
+function cjFormHtml(src){if(!canjeOn())return "";const cj=src&&src.canje||{},has=src&&vBlqN(src)>0;cjTipo=cj.tipo||"";cjXn=0;
+  return `<div class="sub-h">Canje en la app ${h(CLIENTS[CLIENT].n)} <span class="faint" style="font-weight:500;text-transform:none;letter-spacing:0;font-size:11.5px">· una campaña por segmento · el sistema le asigna bloques de códigos</span></div>
     <div class="card pad" style="background:var(--bg);border:1px solid var(--line)">
       <div class="field-row"><div class="field"><label>Segmento *</label><select id="cj_seg" onchange="cjSync()" ${has?"disabled":""}><option value="">Elige el segmento…</option>${[...VSEG_ORD,"T"].map(s=>`<option value="${s}" ${cj.seg===s?"selected":""}>${h(vSegName(s))}</option>`).join("")}</select></div>
-        <div class="field"><label>Códigos para esta campaña</label><input id="cj_n" type="number" min="${has?vCodN(src):1}" step="1" value="${cj.n||vPorCamp()}" oninput="cjSync()"/></div></div>
+        <div class="field"><label>Bloques de códigos</label><input id="cj_n" type="number" min="${has?Math.max(1,...Object.values(src.blq||{}).map(l=>l.length)):1}" max="20" step="1" value="${has?vBlqPedidos(src):cj.b||1}" oninput="cjSync()"/></div></div>
       <div class="field" style="margin-bottom:6px"><label>Tipo de uso *</label><div class="seg" id="cj_tipo">${["cerrada","abierta"].map(t=>`<button type="button" class="${cjTipo===t?"on":""}" ${has?"disabled":""} onclick="cjSetTipo('${t}')">${VTIPO[t]}</button>`).join("")}</div></div>
       <div class="faint" style="font-size:11.5px;line-height:1.5" id="cj_hint"></div>
     </div>${campEditId?"":`
     <div id="cj_extra"></div>
     <button type="button" class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="cjAddRow()">+ Añadir otro beneficio para otro segmento</button>
-    <div class="faint" style="font-size:11.5px;margin-top:6px">Cada beneficio se guarda como una campaña aparte, con su segmento, su legal y sus propios códigos. Marca, fechas, puntos de venta, categoría y detalle del legal se copian de esta campaña.</div>`}`;}
+    <div class="faint" style="font-size:11.5px;margin-top:6px">Cada beneficio se guarda como una campaña aparte, con su segmento, su legal y sus propios bloques de códigos. Marca, fechas, puntos de venta, categoría y detalle del legal se copian de esta campaña.</div>`}`;}
 /* Beneficios adicionales al crear: una fila = una campaña más (otro segmento, otra promoción, sus códigos) */
 let cjXn=0;
 function cjAddRow(){const w=$("#cj_extra");if(!w)return;const i=++cjXn,used=[$("#cj_seg").value,...[...document.querySelectorAll(".cjx_seg")].map(x=>x.value)];
@@ -3795,26 +3799,32 @@ function cjAddRow(){const w=$("#cj_extra");if(!w)return;const i=++cjXn,used=[$("
     <div class="row between" style="margin-bottom:8px"><b style="font-size:13px">Beneficio adicional</b><button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('.cjx').remove();modalDirty=true">Quitar</button></div>
     <div class="field"><label>Promoción o beneficio *</label><input class="cjx_promo" placeholder="Ej. 30% de descuento en toda la tienda"/></div>
     <div class="field-row"><div class="field"><label>Segmento *</label><select class="cjx_seg"><option value="">Elige el segmento…</option>${[...VSEG_ORD,"T"].map(s=>`<option value="${s}" ${s===seg?"selected":""}>${h(vSegName(s))}</option>`).join("")}</select></div>
-      <div class="field"><label>Códigos para este beneficio</label><input class="cjx_n" type="number" min="1" step="1" value="${+$("#cj_n").value||vPorCamp()}"/></div></div>
+      <div class="field"><label>Bloques de códigos</label><input class="cjx_n" type="number" min="1" max="20" step="1" value="1"/></div></div>
     <div class="field" style="margin-bottom:6px"><label>Tipo de uso *</label><div class="seg cjx_tipo">${["cerrada","abierta"].map(t=>`<button type="button" class="${cjTipo===t?"on":""}" onclick="cjXTipo(this,'${t}')">${VTIPO[t]}</button>`).join("")}</div></div>
     <div class="field" style="margin:0"><label>Detalle del legal <span class="faint" style="font-weight:500;text-transform:none;letter-spacing:0">· opcional: si lo dejas vacío, usa el de esta campaña</span></label><textarea class="cjx_det" rows="2" placeholder="Ej. No aplica en productos en oferta. Máximo 1 compra por cliente."></textarea></div>
   </div>`);modalDirty=true;w.lastElementChild.querySelector(".cjx_promo").focus();}
 function cjXTipo(b,t){const r=b.closest(".cjx");r.dataset.tipo=t;r.querySelectorAll(".cjx_tipo button").forEach((x,i)=>x.classList.toggle("on",["cerrada","abierta"][i]===t));modalDirty=true;}
 function cjSetTipo(t){cjTipo=t;document.querySelectorAll("#cj_tipo button").forEach((b,i)=>b.classList.toggle("on",["cerrada","abierta"][i]===t));modalDirty=true;cjSync();}
-function cjSync(){if(!$("#cj_seg"))return;const seg=$("#cj_seg").value,n=+$("#cj_n").value||0,src=campEditId?CAMPAIGNS.find(x=>x.id===campEditId):null,have=src?vCodN(src):0;
+function cjSync(){if(!$("#cj_seg"))return;const seg=$("#cj_seg").value,n=Math.max(0,Math.floor(+$("#cj_n").value||0)),src=campEditId?CAMPAIGNS.find(x=>x.id===campEditId):null,have=src?Math.max(0,...Object.values(src.blq||{}).map(l=>l.length),0):0;
   lgSrc.seg=seg||undefined;lgSrc.tipo=cjTipo||undefined;
-  const t=cjTipo==="cerrada"?"El app le da <b>un solo código</b> a cada cliente durante toda la vigencia; tras canjearlo, el beneficio queda «Canjeado». Asigna tantos códigos como clientes esperas.":
-    cjTipo==="abierta"?"El app le da <b>un código nuevo</b> cada vez que el cliente pulsa «Canjear». Asigna tantos códigos como canjes esperas.":"Elige si el beneficio es de un solo canje por cliente o abierto.";
-  $("#cj_hint").innerHTML=`${t}${seg==="T"?" · <b>Todos los segmentos</b>: los códigos se reparten entre Standard, Oro, Platino y Diamante.":""}${have?` · Ya tiene <b>${have}</b> códigos asignados; puedes subir la cantidad, no bajarla.`:""}${n>have&&have?` Se asignarán ${n-have} más al guardar.`:""}`;
+  const t=cjTipo==="cerrada"?"El app le da <b>un solo código</b> a cada cliente durante toda la vigencia; tras canjearlo, el beneficio queda «Canjeado». Cada código es un cliente.":
+    cjTipo==="abierta"?"El app le da <b>un código nuevo</b> cada vez que el cliente pulsa «Canjear». Cada código es un canje.":"Elige si el beneficio es de un solo canje por cliente o abierto.";
+  const segs=seg==="T"?VSEG_ORD:seg?[seg]:[],cods=segs.reduce((a,s)=>a+n*vBlkSize(s),0);
+  $("#cj_hint").innerHTML=`${t}${segs.length&&n?` · <b>${plural(n,"bloque","bloques")}${seg==="T"?" por segmento":""} = ${nfmt(cods)} códigos</b>`:""}${seg?` (bloques de ${segs.map(s=>`${vBlkSize(s)} en ${VSEG[s]}`).join(", ")})`:""}.${seg==="T"?" <b>Todos los segmentos</b>: un bloque de cada segmento por cada bloque pedido.":""}${have?` Ya tiene <b>${plural(have,"bloque","bloques")}</b>; puedes subir la cantidad, no bajarla.`:""}${n>have&&have?` Se asignarán ${n-have} más al guardar.`:""}`;
   if(typeof legalSync==="function")legalSync();}
 
 /* ---------- Detalle de campaña ---------- */
-function cjDetailHtml(c){if(!canjeOn()||!c.canje)return "";const n=vCodN(c),need=Object.values(vNeed(c)).reduce((a,b)=>a+b,0);
+function cjDetailHtml(c){if(!canjeOn()||!c.canje)return "";const n=vCodN(c),nb=vBlqN(c),need=Object.values(vNeed(c)).reduce((a,b)=>a+b,0);
   return `<div class="card pad" style="background:var(--bg);border:1px solid var(--line);margin-bottom:14px">
     <div class="row between" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><div class="dl" style="margin:0">Canje en la app</div><span class="row gap8">${vSegChip(c.canje.seg)}<span class="chip c-slate"><span class="d"></span>${h(VTIPO_C[c.canje.tipo]||"—")}</span></span></div>
-    <div style="font-size:13px">${n?`<b class="tnum">${n}</b> códigos asignados${Object.keys(c.cods||{}).length>1?" ("+VSEG_ORD.filter(s=>(c.cods[s]||[]).length).map(s=>`${VSEG[s]} ${c.cods[s].length}`).join(" · ")+")":""}`:'<span class="down">Sin códigos asignados</span>'}${need?` · <span class="down">faltan ${need}</span>`:""}</div>
-    <div class="row gap8" style="margin-top:10px;flex-wrap:wrap">${need&&!isClient()?`<button class="btn btn-primary btn-sm" onclick="vAssignNow(${c.id})">Asignar códigos</button>`:""}${n&&!isClient()?`<button class="btn btn-ghost btn-sm" onclick="vExportCamp(${c.id})">Descargar sus códigos</button>`:""}</div></div>`;}
+    <div style="font-size:13px">${nb?`<b class="tnum">${plural(nb,"bloque","bloques")}</b> · ${nfmt(n)} códigos · <span class="tnum" style="font-weight:600">${h(vBlqTxt(c))}</span>`:'<span class="down">Sin bloques asignados</span>'}${need?` · <span class="down">faltan ${plural(need,"bloque","bloques")}</span>`:""}</div>
+    <div class="faint" style="font-size:11.5px;margin-top:4px">El proveedor del app ya tiene estos bloques cargados: al publicar el beneficio solo indica qué bloques usa.</div>
+    <div class="row gap8" style="margin-top:10px;flex-wrap:wrap">${need&&!isClient()?`<button class="btn btn-primary btn-sm" onclick="vAssignNow(${c.id})">Asignar bloques</button>`:""}${nb&&!need&&!isClient()&&!c.cancelada?`<button class="btn btn-ghost btn-sm" onclick="vMasBloque(${c.id})">+1 bloque</button>`:""}${nb&&!isClient()?`<button class="btn btn-ghost btn-sm" onclick="vExportCamp(${c.id})">Descargar sus códigos</button>`:""}</div></div>`;}
 async function vAssignNow(id){const c=CAMPAIGNS.find(x=>x.id===id);if(!c)return;await vAssign(c);if($("#overlay").classList.contains("open"))openCampaignDetail(id);}
+/* Cuando un beneficio se queda sin códigos: un bloque más de la base (el proveedor ya lo tiene cargado) */
+function vMasBloque(id){const c=CAMPAIGNS.find(x=>x.id===id);if(!c||!c.canje)return;const segs=c.canje.seg==="T"?VSEG_ORD:[c.canje.seg];
+  confirmBox({title:"Asignar un bloque más",ok:"Asignar",msg:`${c.brand} · ${truncate(c.promo,60)}: se le asigna ${segs.length>1?"un bloque libre de cada segmento":`un bloque libre de ${VSEG[segs[0]]} (${vBlkSize(segs[0])} códigos)`}. Avísale al proveedor qué bloque nuevo usa este beneficio.`,
+    onOk:()=>{c.canje.b=vBlqPedidos(c)+1;vAssign(c).then(()=>{if($("#overlay").classList.contains("open"))openCampaignDetail(id);});}});}
 
 /* ---------- Vista: Validador · Canjes ---------- */
 VIEWS.canjes=()=>{if(!canjeOn())return emptyState("Sin validador","Este programa no usa canjes en app");
@@ -3983,30 +3993,29 @@ async function vHoja(id){const m=VMARCAS.find(x=>x.id===id);if(!m)return;const l
     <div class="st"><b>Cómo registrar un canje</b><br/>1. Escanea este QR con el celular o abre <b>${h(location.host)}/canje</b> en la PC (la clave entra sola con el QR).<br/>2. Escribe o escanea el código que el cliente muestra en su app.<br/>3. Escribe tu nombre y el monto de la compra, y pulsa «Registrar canje».</div>
     <div class="nt">Uso interno del personal · no pegar a la vista de los clientes</div><script>setTimeout(()=>print(),400)<\/script></body></html>`);w.document.close();}
 
-/* ===== Base de códigos (admin) ===== */
+/* ===== Base de códigos (admin): bloques numerados ===== */
 async function vRenderBase(){const el=$("#vBody");if(!el||!isAdmin())return;
   try{VPOOL=await VAPI.pool();}catch(e){console.error(e);}
   const P=VPOOL||{lotes:[],gen:{}},gen=P.gen||{},asg={};VSEG_ORD.forEach(s=>asg[s]=0);
-  CAMPAIGNS.forEach(c=>Object.entries(c.cods||{}).forEach(([s,l])=>{asg[s]=(asg[s]||0)+l.length;}));
-  const libres=s=>Math.max(0,(gen[s]||0)-(asg[s]||0)),first=!(P.lotes||[]).length,tot=VSEG_ORD.reduce((a,s)=>a+(gen[s]||0),0);
-  const bajo=VSEG_ORD.filter(s=>gen[s]&&libres(s)<Math.max(50,gen[s]*.1));
-  el.innerHTML=`${bajo.length?`<div class="rev-warn section-gap"><b>Quedan pocos códigos libres</b> en ${bajo.map(s=>VSEG[s]).join(", ")}. Genera un lote nuevo y envía solo ese lote al proveedor del app.</div>`:""}
+  CAMPAIGNS.forEach(c=>Object.entries(c.blq||{}).forEach(([s,l])=>{asg[s]=(asg[s]||0)+l.length;}));
+  const libres=s=>Math.max(0,(gen[s]||0)-(asg[s]||0)),first=!(P.lotes||[]).length,totB=VSEG_ORD.reduce((a,s)=>a+(gen[s]||0),0),totC=VSEG_ORD.reduce((a,s)=>a+(gen[s]||0)*vBlkSize(s),0);
+  const bajo=VSEG_ORD.filter(s=>gen[s]&&libres(s)<Math.max(3,Math.ceil(gen[s]*.1)));
+  el.innerHTML=`${bajo.length?`<div class="rev-warn section-gap"><b>Quedan pocos bloques libres</b> en ${bajo.map(s=>`${VSEG[s]} (${libres(s)})`).join(", ")}. Genera un lote nuevo de bloques y envía solo ese lote al proveedor del app en la próxima carga.</div>`:""}
     <div class="grid cols-2 section-gap">
-      <div class="card"><div class="pad" style="padding-bottom:0"><div class="h-title">Base de códigos · ${nfmt(tot)} generados</div></div>
-        <div class="tbl-wrap"><table class="table" style="min-width:420px"><thead><tr><th>Segmento</th><th style="text-align:right">Generados</th><th style="text-align:right">Asignados</th><th style="text-align:right">Libres</th></tr></thead>
-        <tbody>${VSEG_ORD.map(s=>`<tr><td>${vSegChip(s)}</td><td class="tnum" style="text-align:right">${nfmt(gen[s]||0)}</td><td class="tnum" style="text-align:right">${nfmt(asg[s]||0)}</td><td class="tnum ${bajo.includes(s)?"down":""}" style="font-weight:700;text-align:right">${nfmt(libres(s))}</td></tr>`).join("")}</tbody></table></div>
-        <div class="pad" style="padding-top:8px"><button class="btn btn-primary btn-sm" onclick="vExportBase()" ${VSEG_ORD.some(s=>asg[s])?"":"disabled"}>Exportar base para el proveedor del app (Excel)</button>
-          <div class="faint" style="font-size:11.5px;margin-top:8px;line-height:1.5">Trae cada código asignado con su marca, beneficio, segmento, tipo de uso y la regla que debe aplicar el app. Los canjes se leen del servidor (una lectura por código).</div></div></div>
-      <div class="card pad"><div class="h-title" style="margin-bottom:10px">${first?"Generar la base inicial":"Generar un lote nuevo"}</div>
-        <div class="field-row">${VSEG_ORD.map(s=>`<div class="field"><label>${VSEG[s]}</label><input class="input vgen" data-s="${s}" type="number" min="0" step="100" value="${first?VSEG_DEF[s]:0}" oninput="vGenTot()"/></div>`).join("")}</div>
+      <div class="card"><div class="pad" style="padding-bottom:0"><div class="h-title">Base de códigos · ${nfmt(totB)} bloques · ${nfmt(totC)} códigos</div></div>
+        <div class="tbl-wrap"><table class="table" style="min-width:460px"><thead><tr><th>Segmento</th><th style="text-align:right">Códigos por bloque</th><th style="text-align:right">Bloques</th><th style="text-align:right">Asignados</th><th style="text-align:right">Libres</th></tr></thead>
+        <tbody>${VSEG_ORD.map(s=>`<tr><td>${vSegChip(s)}</td><td class="tnum" style="text-align:right">${vBlkSize(s)}</td><td class="tnum" style="text-align:right">${nfmt(gen[s]||0)}</td><td class="tnum" style="text-align:right">${nfmt(asg[s]||0)}</td><td class="tnum ${bajo.includes(s)?"down":""}" style="font-weight:700;text-align:right">${nfmt(libres(s))}</td></tr>`).join("")}</tbody></table></div>
+        <div class="pad" style="padding-top:8px"><button class="btn btn-primary btn-sm" onclick="vExportBase()" ${totB?"":"disabled"}>Exportar base para el proveedor del app (Excel)</button>
+          <div class="faint" style="font-size:11.5px;margin-top:8px;line-height:1.5">Trae <b>todos</b> los códigos con su segmento y su bloque, asignados o no: es la carga única del proveedor. La pestaña BENEFICIOS indica qué bloques usa cada beneficio. Lee un registro por bloque.</div></div></div>
+      <div class="card pad"><div class="h-title" style="margin-bottom:10px">${first?"Generar la base inicial":"Generar un lote nuevo de bloques"}</div>
+        <div class="field-row">${VSEG_ORD.map(s=>`<div class="field"><label>${VSEG[s]} <span class="faint" style="font-weight:500;text-transform:none;letter-spacing:0">· bloques de ${vBlkSize(s)}</span></label><input class="input vgen" data-s="${s}" type="number" min="0" step="1" value="${first?VSEG_DEF[s]:0}" oninput="vGenTot()"/></div>`).join("")}</div>
         <button class="btn btn-primary" id="vGenBtn" onclick="vGenerar()">Generar</button>
-        <div class="faint" style="font-size:11.5px;margin-top:10px;line-height:1.5">Códigos de 7 caracteres: la primera letra es el segmento (B, P, O, D) y siguen 6 al azar, sin 0, 1, I, L ni O. Nunca se repiten ni se borran.</div>
-        <div class="field" style="margin:16px 0 0"><label>Códigos por campaña (valor sugerido)</label><div class="row gap8"><input class="input" id="vPorCamp" type="number" min="1" value="${vPorCamp()}" style="max-width:120px"/><button class="btn btn-ghost btn-sm" onclick="vSavePorCamp()">Guardar</button></div></div>
-        ${(P.lotes||[]).length?`<div class="dl" style="margin-top:16px">Lotes</div>${P.lotes.map(l=>`<div class="faint" style="font-size:12px;margin-top:4px">Lote ${l.n} · ${fmtDate(new Date(l.ts).toISOString().slice(0,10))}${l.marca?` · <b>para ${h(l.marca)}</b>`:""} · ${VSEG_ORD.filter(s=>+l.dist[s]).map(s=>`${VSEG[s]} ${nfmt(l.dist[s])}`).join(" · ")}</div>`).join("")}`:""}
+        <div class="faint" style="font-size:11.5px;margin-top:10px;line-height:1.5">Códigos de 8 caracteres: la letra del segmento (S, O, P o D), los 3 números del bloque y 4 caracteres al azar, sin 0, 1, I, L ni O (ej. O017K9QZ). Los bloques se numeran seguidos; nunca se repiten ni se borran.</div>
+        ${(P.lotes||[]).length?`<div class="dl" style="margin-top:16px">Lotes</div>${P.lotes.map(l=>`<div class="faint" style="font-size:12px;margin-top:4px">Lote ${l.n} · ${fmtDate(new Date(l.ts).toISOString().slice(0,10))} · ${VSEG_ORD.filter(s=>+l.dist[s]).map(s=>`${VSEG[s]} ${nfmt(l.dist[s])} bloques`).join(" · ")}</div>`).join("")}`:""}
       </div></div>
     <div class="grid cols-2e section-gap">
-      <div class="card pad"><div class="h-title" style="margin-bottom:6px">Códigos para una marca</div>
-        <div class="faint" style="font-size:12px;line-height:1.5;margin-bottom:12px">Crea códigos nuevos, ya asignados a las campañas de una marca, sin tocar la base general. Sirve cuando una marca necesita más o se afilia después. Luego exporta solo esa marca para el proveedor.</div>
+      <div class="card pad"><div class="h-title" style="margin-bottom:6px">Bloques por marca</div>
+        <div class="faint" style="font-size:12px;line-height:1.5;margin-bottom:12px">Revisa los bloques de cada beneficio de una marca y suma bloques de la base a los que se estén quedando sin códigos. El proveedor ya tiene esos bloques cargados: solo hay que decirle qué bloque nuevo usa cada beneficio.</div>
         <div class="field"><label>Marca</label><select class="input" id="vbMarca" onchange="vMarcaLote()"><option value="">Elige la marca…</option>${[...new Set(CAMPAIGNS.filter(c=>c.canje&&!c.cancelada).map(c=>c.brand))].sort().map(n=>`<option ${vBM===n?"selected":""}>${h(n)}</option>`).join("")}</select></div>
         <div id="vbCamps"></div></div>
       <div class="card pad"><div class="h-title" style="margin-bottom:6px">Códigos canjeados para el proveedor</div>
@@ -4018,74 +4027,78 @@ async function vRenderBase(){const el=$("#vBody");if(!el||!isAdmin())return;
 let vBM="";
 function vMarcaLote(){const sel=$("#vbMarca");vBM=sel?sel.value:vBM;const el=$("#vbCamps");if(!el)return;if(!vBM){el.innerHTML="";return;}
   const cs=CAMPAIGNS.filter(c=>c.brand===vBM&&c.canje&&!c.cancelada);
-  el.innerHTML=`<div class="tbl-wrap"><table class="table" style="min-width:420px"><thead><tr><th>Beneficio</th><th style="text-align:right">Tiene</th><th style="text-align:right">Agregar</th></tr></thead><tbody>
-    ${cs.map(c=>`<tr><td><div style="font-weight:600">${h(truncate(c.promo,46))}</div><div class="faint" style="font-size:11.5px">${h(vSegName(c.canje.seg))} · ${h(VTIPO_C[c.canje.tipo])} · hasta ${fmtDate(c.fin)}</div></td><td class="tnum" style="text-align:right">${vCodN(c)}</td><td style="text-align:right"><input class="input vbn" data-id="${c.id}" type="number" min="0" step="10" value="0" style="width:90px;text-align:right"/></td></tr>`).join("")}</tbody></table></div>
-    <div class="row gap8" style="margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="vLoteMarca()">Generar y asignar</button><button class="btn btn-ghost btn-sm" onclick="vExportBase(vBM)">Exportar base de esta marca</button></div>`;}
-function vLoteMarca(){const pedidos=[...document.querySelectorAll(".vbn")].map(i=>({c:CAMPAIGNS.find(x=>String(x.id)===i.dataset.id),n:Math.max(0,Math.floor(+i.value||0))})).filter(x=>x.c&&x.n>0);
-  const tot=pedidos.reduce((a,x)=>a+x.n,0);if(!tot)return toast("Escribe cuántos códigos agregar en al menos una campaña");
-  confirmBox({title:`Generar ${nfmt(tot)} códigos para ${vBM}`,ok:"Generar y asignar",msg:`Códigos nuevos, ya asignados a ${plural(pedidos.length,"campaña","campañas")} de ${vBM}. Después exporta la base de esta marca y envíala al proveedor del app.`,
-    onOk:()=>{(async()=>{let hechos=0;
-      try{for(const {c,n} of pedidos){let need={};
-          if(c.canje.seg==="T"){const t=VSEG_ORD.reduce((a,s)=>a+VSEG_DEF[s],0);let rest=n;VSEG_ORD.forEach((s,i)=>{const k=i===VSEG_ORD.length-1?rest:Math.round(n*VSEG_DEF[s]/t);need[s]=Math.max(0,k);rest-=need[s];});}
-          else need[c.canje.seg]=n;
-          const r=await VAPI.generarAsignados({camp:c.id,com:vBrandId(c.brand),kam:c.kam,need,by:USER.em||USER.name,marca:c.brand});
-          c.cods=c.cods||{};Object.entries(r).forEach(([s,l])=>{c.cods[s]=[...(c.cods[s]||[]),...l];hechos+=l.length;});c.canje.n=Math.max(+c.canje.n||0,vCodN(c));}
-        toast(`${nfmt(hechos)} códigos nuevos para ${vBM}`,{action:"Exportar",onAction:()=>vExportBase(vBM)});}
-      catch(e){console.error(e);toast(hechos?`Se crearon ${hechos} códigos y se cortó la conexión. Revisa la marca y genera lo que falte.`:e&&e.code==="permission-denied"?"Falta publicar las reglas de Firestore del validador.":"No se pudieron generar (sin conexión)");}
-      persist();vSyncSoon();vRenderBase();})();}});}
+  el.innerHTML=`<div class="tbl-wrap"><table class="table" style="min-width:440px"><thead><tr><th>Beneficio</th><th>Bloques</th><th style="text-align:right">Sumar</th></tr></thead><tbody>
+    ${cs.map(c=>`<tr><td><div style="font-weight:600">${h(truncate(c.promo,46))}</div><div class="faint" style="font-size:11.5px">${h(vSegName(c.canje.seg))} · ${h(VTIPO_C[c.canje.tipo])} · hasta ${fmtDate(c.fin)}</div></td><td><div class="tnum" style="font-weight:600;font-size:12.5px">${h(vBlqTxt(c))||'<span class="down">Sin bloques</span>'}</div><div class="faint" style="font-size:11.5px">${nfmt(vCodN(c))} códigos</div></td><td style="text-align:right"><input class="input vbn" data-id="${c.id}" type="number" min="0" max="10" step="1" value="0" style="width:72px;text-align:right"/></td></tr>`).join("")}</tbody></table></div>
+    <div class="row gap8" style="margin-top:12px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="vLoteMarca()">Asignar bloques</button><button class="btn btn-ghost btn-sm" onclick="vExportBase(vBM)">Exportar base de esta marca</button></div>`;}
+function vLoteMarca(){const pedidos=[...document.querySelectorAll(".vbn")].map(i=>({c:CAMPAIGNS.find(x=>String(x.id)===i.dataset.id),n:Math.max(0,Math.min(10,Math.floor(+i.value||0)))})).filter(x=>x.c&&x.n>0);
+  const tot=pedidos.reduce((a,x)=>a+x.n*(x.c.canje.seg==="T"?VSEG_ORD.length:1),0);if(!tot)return toast("Escribe cuántos bloques sumar en al menos un beneficio");
+  confirmBox({title:`Asignar ${plural(tot,"bloque","bloques")} a ${vBM}`,ok:"Asignar bloques",msg:`Salen de la base que el proveedor ya tiene cargada. Después avísale qué bloques nuevos usa cada beneficio (exporta la base de esta marca).`,
+    onOk:()=>{(async()=>{let antes=0,despues=0;
+      for(const {c,n} of pedidos){antes+=vBlqN(c);c.canje.b=vBlqPedidos(c)+n;await vAssign(c,true);despues+=vBlqN(c);}
+      const hechos=despues-antes;toast(hechos>=tot?`${plural(hechos,"bloque asignado","bloques asignados")} a ${vBM}`:hechos?`Solo se asignaron ${hechos} de ${tot}: faltan bloques libres. Genera un lote nuevo.`:"No hay bloques libres de ese segmento: genera un lote nuevo",{action:"Exportar",onAction:()=>vExportBase(vBM)});
+      vRenderBase();})();}});}
 async function vExportCanjeados(){const desde=($("#vcDesde")||{}).value;if(!desde)return toast("Elige desde qué fecha");
   let EJ;try{EJ=await loadExcelJS();}catch(e){return toast("Sin conexión: no se pudo generar el Excel.");}
   const meses=[];let [y,m]=desde.slice(0,7).split("-").map(Number);const fin=vMesHoy();while(meses.length<24){const k=`${y}-${String(m).padStart(2,"0")}`;meses.push(k);if(k>=fin)break;m++;if(m>12){m=1;y++;}}
   let rows;try{rows=(await VAPI.canjes({meses})).filter(x=>vDia(VDB.tsMs(x.ts))>=desde).sort((a,b)=>VDB.tsMs(a.ts)-VDB.tsMs(b.ts));}catch(e){console.error(e);return toast("No se pudieron leer los canjes (sin conexión)");}
   const wb=new EJ.Workbook(),ws=wb.addWorksheet("CANJEADOS");
-  ws.columns=[["Código","code",12],["ID beneficio","camp",16],["Marca","marca",26],["Segmento","seg",12],["Fecha y hora del canje","f",20],["Punto de venta","pdvN",34],["Estado del código","est",30]].map(([header,key,width])=>({header,key,width}));
+  ws.columns=[["Código","code",12],["Bloque","blq",9],["ID beneficio","camp",16],["Marca","marca",26],["Segmento","seg",12],["Fecha y hora del canje","f",20],["Punto de venta","pdvN",34],["Estado del código","est",30]].map(([header,key,width])=>({header,key,width}));
   const r1=ws.getRow(1);r1.font={bold:true,color:{argb:"FFFFFFFF"}};r1.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0D1B4B"}};ws.views=[{state:"frozen",ySplit:1}];
-  rows.forEach(x=>ws.addRow({code:x.code,camp:String(x.camp),marca:x.marca,seg:VSEG[x.seg]||x.seg,f:vFecha(VDB.tsMs(x.ts)),pdvN:x.pdvN,est:x.anulado?"Canjeado (canje anulado por ASPIRIA)":"Canjeado"}));
+  rows.forEach(x=>ws.addRow({code:x.code,blq:x.blq||VDB.blqOf(x.code||""),camp:String(x.camp),marca:x.marca,seg:VSEG[x.seg]||x.seg,f:vFecha(VDB.tsMs(x.ts)),pdvN:x.pdvN,est:x.anulado?"Canjeado (canje anulado por ASPIRIA)":"Canjeado"}));
   const buf=await wb.xlsx.writeBuffer();saveBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`codigos_canjeados_${CLIENT}_desde_${desde}.xlsx`);
   try{await VAPI.savePoolCfg({ultCanj:Date.now()});}catch(e){}
   toast(rows.length?`${plural(rows.length,"código canjeado","códigos canjeados")} desde el ${fmtDate(desde)}`:`Sin canjes desde el ${fmtDate(desde)} (el archivo va vacío)`);vRenderBase();}
-function vGenTot(){const b=$("#vGenBtn");if(!b)return;const n=[...document.querySelectorAll(".vgen")].reduce((a,i)=>a+(Math.max(0,+i.value||0)),0);b.textContent=n?`Generar ${nfmt(n)} códigos`:"Generar";b.disabled=!n;}
-function vGenerar(){const dist={};document.querySelectorAll(".vgen").forEach(i=>{dist[i.dataset.s]=Math.max(0,Math.floor(+i.value||0));});const n=Object.values(dist).reduce((a,b)=>a+b,0);if(!n)return;
-  if(n>15000)return toast("Máximo 15 000 códigos por lote (límite diario del plan gratuito)");
-  confirmBox({title:`Generar ${nfmt(n)} códigos`,ok:"Generar",msg:`${VSEG_ORD.filter(s=>dist[s]).map(s=>`${VSEG[s]}: ${nfmt(dist[s])}`).join(" · ")}. Usa unas ${nfmt(n)} escrituras del plan gratuito (límite: 20 000 al día).`,
+function vGenDist(){const d={};document.querySelectorAll(".vgen").forEach(i=>{d[i.dataset.s]=Math.max(0,Math.floor(+i.value||0));});return d;}
+function vGenTot(){const b=$("#vGenBtn");if(!b)return;const d=vGenDist(),nb=Object.values(d).reduce((a,x)=>a+x,0),nc=VSEG_ORD.reduce((a,s)=>a+(d[s]||0)*vBlkSize(s),0);
+  b.textContent=nb?`Generar ${plural(nb,"bloque","bloques")} · ${nfmt(nc)} códigos`:"Generar";b.disabled=!nb;}
+function vGenerar(){const dist=vGenDist(),nb=Object.values(dist).reduce((a,b)=>a+b,0),nc=VSEG_ORD.reduce((a,s)=>a+(dist[s]||0)*vBlkSize(s),0);if(!nb)return;
+  if(nc>15000)return toast("Máximo 15 000 códigos por lote");
+  confirmBox({title:`Generar ${plural(nb,"bloque","bloques")} (${nfmt(nc)} códigos)`,ok:"Generar",msg:`${VSEG_ORD.filter(s=>dist[s]).map(s=>`${VSEG[s]}: ${dist[s]} × ${vBlkSize(s)}`).join(" · ")}. Usa unas ${nfmt(nb+1)} escrituras del plan gratuito (un registro por bloque).`,
     onOk:async()=>{const b=$("#vGenBtn");if(b){b.disabled=true;}
-      try{await VAPI.generar(dist,USER.em||USER.name,(d,t)=>{const x=$("#vGenBtn");if(x)x.textContent=`Generando… ${nfmt(d)} de ${nfmt(t)}`;});toast(`${nfmt(n)} códigos generados`);}
-      catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"Falta publicar las reglas de Firestore del validador.":"Se cortó la conexión: revisa la base y genera lo que falte.");}
+      try{await VAPI.generar(dist,USER.em||USER.name,(d,t)=>{const x=$("#vGenBtn");if(x)x.textContent=`Generando… ${nfmt(d)} de ${nfmt(t)}`;});toast(`${plural(nb,"bloque generado","bloques generados")} · ${nfmt(nc)} códigos`);}
+      catch(e){console.error(e);toast(e&&e.code==="permission-denied"?"Falta publicar las reglas de Firestore del validador.":e&&e.code==="limite"?e.msg:"Se cortó la conexión: revisa la base y genera lo que falte.");}
       vRenderBase();}});}
-async function vSavePorCamp(){const n=Math.max(1,Math.floor(+$("#vPorCamp").value||0));try{await VAPI.savePoolCfg({porCamp:n});VPOOL={...(VPOOL||{}),porCamp:n};toast(`Sugerido: ${n} códigos por campaña`);}catch(e){toast("No se pudo guardar (sin conexión)");}}
+/* Excel para el proveedor: la base completa (carga única) o la de una marca */
 async function vExportBase(marca){let EJ;try{EJ=await loadExcelJS();}catch(e){return toast("Sin conexión: no se pudo generar el Excel.");}
-  toast("Leyendo la base de códigos…");let cods;try{cods=marca?await VAPI.codigosDeMarca(vBrandId(marca)):await VAPI.codigosAsignados();}catch(e){console.error(e);return toast("No se pudo leer la base (sin conexión)");}
-  if(!cods.length)return toast(marca?`${marca} aún no tiene códigos`:"Aún no hay códigos asignados");
-  const C=id=>CAMPAIGNS.find(c=>String(c.id)===String(id));
+  toast("Leyendo la base de códigos…");let blqs;try{blqs=marca?await VAPI.bloquesDeMarca(vBrandId(marca)):await VAPI.bloques();}catch(e){console.error(e);return toast("No se pudo leer la base (sin conexión)");}
+  if(!blqs.length)return toast(marca?`${marca} aún no tiene bloques`:"Aún no hay bloques generados");
+  const C=id=>CAMPAIGNS.find(c=>String(c.id)===String(id)),ord=b=>VSEG_ORD.indexOf(b.seg)*1000+b.num;blqs.sort((a,b)=>ord(a)-ord(b));
   const wb=new EJ.Workbook();wb.creator="KAM HUB · ASPIRIA";
   const head=(ws,cols)=>{ws.columns=cols.map(([header,key,width])=>({header,key,width}));const r=ws.getRow(1);r.font={bold:true,color:{argb:"FFFFFFFF"}};r.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0D1B4B"}};r.height=22;ws.views=[{state:"frozen",ySplit:1}];};
-  const w1=wb.addWorksheet("BASE DE CÓDIGOS");head(w1,[["Código","code",12],["Segmento","seg",12],["Marca","marca",26],["ID beneficio","camp",16],["Beneficio","ben",44],["Tipo de uso","tipo",12],["Inicio vigencia","ini",14],["Fin vigencia","fin",14],["Estado","est",12]]);
-  cods.map(x=>({x,c:C(x.camp)})).sort((a,b)=>(a.c?a.c.brand:"").localeCompare(b.c?b.c.brand:"")||String(a.x.camp).localeCompare(String(b.x.camp))||a.x.code.localeCompare(b.x.code))
-    .forEach(({x,c})=>w1.addRow({code:x.code,seg:VSEG[x.seg]||x.seg,marca:c?c.brand:"",camp:String(x.camp||""),ben:c?c.promo:"",tipo:c&&c.canje?VTIPO_C[c.canje.tipo]:"",ini:c?fmtDate(c.ini):"",fin:c?fmtDate(c.fin):"",est:x.est==="usado"?"Canjeado":"Disponible"}));
-  // todo lo que el app necesita para publicar el beneficio, unido a los códigos por el ID beneficio
-  const w2=wb.addWorksheet("BENEFICIOS");head(w2,[["ID beneficio","id",16],["Marca","marca",26],["Beneficio","ben",40],["Segmento","seg",18],["Tipo de uso","tipo",12],["Regla para el app","regla",60],["Inicio vigencia","ini",14],["Fin vigencia","fin",14],
-    ["Categoría","cat",20],["Subcategoría","sub",20],["Info (etiqueta)","info",16],["Descripción","desc",44],["Disponibilidad","disp",44],["Legal (T&C)","tyc",70],["Puntos de venta","pdv",50],["Ciudades","ciu",22],["Códigos","n",10],["Canjeados","u",10]]);
-  const byC={};cods.forEach(x=>{const k=String(x.camp);byC[k]=byC[k]||{n:0,u:0};byC[k].n++;if(x.est==="usado")byC[k].u++;});
-  CAMPAIGNS.filter(c=>c.canje&&byC[String(c.id)]).sort((a,b)=>a.brand.localeCompare(b.brand)).forEach(c=>{const mv=mallaVals(c),ct=catOf(c),b=COMMERCES.find(x=>x.n===c.brand);
+  const w1=wb.addWorksheet("BASE DE CÓDIGOS");head(w1,[["Código","code",12],["Segmento","seg",12],["Bloque","blq",9]]);
+  blqs.forEach(b=>(b.codes||[]).forEach(code=>w1.addRow({code,seg:VSEG[b.seg]||b.seg,blq:b.id})));
+  const w0=wb.addWorksheet("BLOQUES");head(w0,[["Bloque","blq",9],["Segmento","seg",12],["Códigos","n",10],["Estado","est",12],["ID beneficio","camp",16],["Marca","marca",26],["Beneficio","ben",44],["Tipo de uso","tipo",12],["Inicio vigencia","ini",14],["Fin vigencia","fin",14]]);
+  blqs.forEach(b=>{const c=b.est==="asignado"?C(b.camp):null;w0.addRow({blq:b.id,seg:VSEG[b.seg]||b.seg,n:(b.codes||[]).length,est:b.est==="asignado"?"Asignado":"Libre",camp:b.camp?String(b.camp):"",marca:c?c.brand:"",ben:c?c.promo:"",tipo:c&&c.canje?VTIPO_C[c.canje.tipo]:"",ini:c?fmtDate(c.ini):"",fin:c?fmtDate(c.fin):""});});
+  // todo lo que el app necesita para publicar el beneficio, con los bloques de códigos que usa
+  const w2=wb.addWorksheet("BENEFICIOS");head(w2,[["ID beneficio","id",16],["Marca","marca",26],["Beneficio","ben",40],["Segmento","seg",18],["Tipo de uso","tipo",12],["Bloques de códigos","blq",22],["Códigos","n",10],["Regla para el app","regla",60],["Inicio vigencia","ini",14],["Fin vigencia","fin",14],
+    ["Categoría","cat",20],["Subcategoría","sub",20],["Info (etiqueta)","info",16],["Descripción","desc",44],["Disponibilidad","disp",44],["Legal (T&C)","tyc",70],["Puntos de venta","pdv",50],["Ciudades","ciu",22]]);
+  const byC={};blqs.filter(b=>b.est==="asignado").forEach(b=>{const k=String(b.camp);(byC[k]=byC[k]||[]).push(b);});
+  CAMPAIGNS.filter(c=>c.canje&&byC[String(c.id)]).sort((a,b)=>a.brand.localeCompare(b.brand)||VSEG_ORD.indexOf(a.canje.seg)-VSEG_ORD.indexOf(b.canje.seg)).forEach(c=>{const mv=mallaVals(c),ct=catOf(c),b=COMMERCES.find(x=>x.n===c.brand),bl=byC[String(c.id)];
     const pts=b?PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)&&posHas(c,p)):[];
-    w2.addRow({id:String(c.id),marca:c.brand,ben:c.promo,seg:vSegName(c.canje.seg),tipo:VTIPO_C[c.canje.tipo],regla:VREGLA[c.canje.tipo]+(c.canje.seg==="T"?" Entregar al cliente un código de su propio segmento.":""),ini:fmtDate(c.ini),fin:fmtDate(c.fin),
-      cat:ct.cat,sub:ct.sub,info:mv.info||"",desc:mv.desc||"",disp:mv.disp||"",tyc:c.tyc||"",pdv:pts.map(p=>`${pdvLabel(p)} (${p.distrito||""})`).join("; "),ciu:[...new Set(pts.map(p=>p.ciudad||ciudadDe(p.distrito)))].join(", "),n:byC[String(c.id)].n,u:byC[String(c.id)].u});});
+    w2.addRow({id:String(c.id),marca:c.brand,ben:c.promo,seg:vSegName(c.canje.seg),tipo:VTIPO_C[c.canje.tipo],blq:bl.map(x=>x.id).join(", "),n:bl.reduce((a,x)=>a+(x.codes||[]).length,0),
+      regla:VREGLA[c.canje.tipo]+" Usar solo códigos de sus bloques."+(c.canje.seg==="T"?" Entregar al cliente un código de su propio segmento.":""),ini:fmtDate(c.ini),fin:fmtDate(c.fin),
+      cat:ct.cat,sub:ct.sub,info:mv.info||"",desc:mv.desc||"",disp:mv.disp||"",tyc:c.tyc||"",pdv:pts.map(p=>`${pdvLabel(p)} (${p.distrito||""})`).join("; "),ciu:[...new Set(pts.map(p=>p.ciudad||ciudadDe(p.distrito)))].join(", ")});});
   ["regla","desc","disp","tyc","pdv"].forEach(k=>{w2.getColumn(k).alignment={wrapText:true,vertical:"top"};});
+  const sz=VSEG_ORD.map(s=>`${VSEG[s]} ${vBlkSize(s)}`).join(", ");
   const w3=wb.addWorksheet("INSTRUCCIONES");w3.getColumn(1).width=110;
   ["Base de códigos de canje · "+CLIENTS[CLIENT].n,"",
-   "1. Cada código pertenece a UN beneficio (ID beneficio) y a UN segmento. Solo se entrega a clientes de ese segmento, para ese beneficio. Segmentos: STANDARD = todos los pacientes, con o sin seguro; ORO, PLATINO y DIAMANTE = pólizas corporativas. La primera letra del código indica su segmento (S, O, P o D).",
-   "2. Beneficio CERRADO: asignar 1 código por cliente para toda la vigencia. Después del canje, mostrar «Canjeado» y no emitir otro código para ese beneficio.",
-   "3. Beneficio ABIERTO: entregar un código nuevo, que no se repita, cada vez que el cliente pulse «Canjear». Nunca mostrar el mismo código dos veces.",
-   "4. El app muestra el código en texto y en QR. El QR contiene solo el código (7 caracteres, ej. S7K2M9Q).",
-   "5. El vendedor valida el código en el punto de venta; el código queda tachado y no vuelve a servir.",
-   "6. Los lotes nuevos se envían por separado: no reemplazan a los anteriores.",
-   "7. La pestaña BENEFICIOS trae lo necesario para publicar cada beneficio (legal, descripción, disponibilidad, categoría, puntos de venta y ciudades), unido a los códigos por el ID beneficio.",
-   "8. ASPIRIA envía periódicamente el archivo «Códigos canjeados»: marcar esos códigos como «Canjeado» en el app."].forEach((t,i)=>{const r=w3.addRow([t]);if(!i)r.font={bold:true,size:13};});
+   "1. La base está dividida en BLOQUES numerados (ej. S001, O017). Cada bloque trae códigos de un solo segmento: "+sz+" códigos por bloque.",
+   "2. Segmentos: STANDARD = todos los pacientes, con o sin seguro; ORO, PLATINO y DIAMANTE = pólizas corporativas. Un código solo se entrega a clientes de su segmento.",
+   "3. Código de 8 caracteres: letra del segmento (S, O, P o D) + 3 números del bloque + 4 caracteres (ej. O017K9QZ). El QR contiene solo el código.",
+   "4. Carga única: cargar TODA la pestaña BASE DE CÓDIGOS, con su bloque, aunque el bloque aún no tenga beneficio. Los lotes nuevos se envían aparte y no reemplazan a los anteriores.",
+   "5. Al publicar un beneficio, la pestaña BENEFICIOS indica qué bloques usa (columna «Bloques de códigos»). Ese beneficio solo entrega códigos de esos bloques.",
+   "6. Beneficio CERRADO: asignar 1 código por cliente para toda la vigencia. Después del canje, mostrar «Canjeado» y no emitir otro código para ese beneficio.",
+   "7. Beneficio ABIERTO: entregar un código nuevo, que no se repita, cada vez que el cliente pulse «Canjear». Nunca mostrar el mismo código dos veces.",
+   "8. Si un beneficio se queda sin códigos, ASPIRIA le asigna otro bloque de la base ya cargada y avisa cuál: solo hay que sumarlo a ese beneficio.",
+   "9. El vendedor valida el código en el punto de venta con el validador de ASPIRIA; el código queda tachado y no vuelve a servir.",
+   "10. ASPIRIA envía periódicamente el archivo «Códigos canjeados»: marcar esos códigos como «Canjeado» en el app."].forEach((t,i)=>{const r=w3.addRow([t]);if(!i)r.font={bold:true,size:13};});
+  const nc=blqs.reduce((a,b)=>a+(b.codes||[]).length,0);
   const buf=await wb.xlsx.writeBuffer();saveBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`base_codigos_${CLIENT}${marca?"_"+slugify(marca):""}_${todayISO()}.xlsx`);
-  toast(`Base lista · ${nfmt(cods.length)} códigos${marca?" de "+marca:""}`);}
+  toast(`Base lista · ${plural(blqs.length,"bloque","bloques")} · ${nfmt(nc)} códigos${marca?" de "+marca:""}`);}
 async function vExportCamp(id){const c=CAMPAIGNS.find(x=>x.id===id);if(!c)return;let EJ;try{EJ=await loadExcelJS();}catch(e){return toast("Sin conexión: no se pudo generar el Excel.");}
-  const wb=new EJ.Workbook(),ws=wb.addWorksheet("Códigos");ws.columns=[{header:"Código",key:"k",width:12},{header:"Segmento",key:"s",width:12},{header:"Marca",key:"m",width:26},{header:"ID beneficio",key:"id",width:16},{header:"Beneficio",key:"b",width:44},{header:"Tipo de uso",key:"t",width:12},{header:"Inicio",key:"i",width:12},{header:"Fin",key:"f",width:12}];
-  ws.getRow(1).font={bold:true};Object.entries(c.cods||{}).forEach(([s,l])=>l.forEach(k=>ws.addRow({k,s:VSEG[s],m:c.brand,id:String(c.id),b:c.promo,t:VTIPO_C[c.canje.tipo],i:fmtDate(c.ini),f:fmtDate(c.fin)})));
+  let blqs;try{blqs=await VAPI.bloquesPorId(Object.values(c.blq||{}).flat());}catch(e){console.error(e);return toast("No se pudieron leer sus bloques (sin conexión)");}
+  const wb=new EJ.Workbook(),ws=wb.addWorksheet("Códigos");ws.columns=[{header:"Código",key:"k",width:12},{header:"Bloque",key:"bl",width:9},{header:"Segmento",key:"s",width:12},{header:"Marca",key:"m",width:26},{header:"ID beneficio",key:"id",width:16},{header:"Beneficio",key:"b",width:44},{header:"Tipo de uso",key:"t",width:12},{header:"Inicio",key:"i",width:12},{header:"Fin",key:"f",width:12}];
+  ws.getRow(1).font={bold:true};blqs.forEach(bl=>(bl.codes||[]).forEach(k=>ws.addRow({k,bl:bl.id,s:VSEG[bl.seg],m:c.brand,id:String(c.id),b:c.promo,t:VTIPO_C[c.canje.tipo],i:fmtDate(c.ini),f:fmtDate(c.fin)})));
   const buf=await wb.xlsx.writeBuffer();saveBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`codigos_${slugify(c.brand)}_${c.id}.xlsx`);}
 
 /* ===== Demo: base, beneficios, accesos y canjes de ejemplo (solo DEMO_MODE, en este navegador) ===== */
@@ -4093,18 +4106,17 @@ async function vDemoSeed(){if(!DEMO_MODE||!VAPI)return;const p=await VAPI.pool()
   await VAPI.generar(VSEG_DEF,"demo");VPOOL=await VAPI.pool();
   const segs=["S","S","O","P","D","T"];let i=0;
   const camps=CAMPAIGNS.filter(c=>!c.cancelada&&new Date(c.fin)>=TODAY).slice(0,18);
-  for(const c of camps){c.canje={seg:segs[i%6],tipo:i%3===2?"abierta":"cerrada",n:20};i++;await vAssign(c,true);}
+  for(const c of camps){delete c.cods;c.canje={seg:segs[i%6],tipo:i%3===2?"abierta":"cerrada",b:1};i++;await vAssign(c,true);}
   const brands=[...new Set(camps.map(c=>c.brand))].map(n=>COMMERCES.find(b=>b.n===n)).filter(b=>b&&PUNTOS.some(p=>p.brandId===b.id&&pdvActive(p))).slice(0,6);
   for(const b of brands)await VAPI.crearAcceso(String(b.id),vSnap(b));
   // canjes de ejemplo de los últimos 40 días
-  const st=JSON.parse(localStorage.getItem("vdemo2:"+CLIENT));const vends=["Carla Quispe","José Huamán","Rosa Mendoza","Luis Paredes","Ana Torres"],prods=["Combo familiar","Menú del día","Corte clásico","2 bebidas","Postre",""];
+  const st=JSON.parse(localStorage.getItem("vdemo3:"+CLIENT));const vends=["Carla Quispe","José Huamán","Rosa Mendoza","Luis Paredes","Ana Torres"],prods=["Combo familiar","Menú del día","Corte clásico","2 bebidas","Postre",""];
   const ms=Date.now();let k=0;
-  Object.entries(st.codigos).filter(([c,d])=>d.est==="asignado"&&brands.some(b=>String(b.id)===d.com)).slice(0,90).forEach(([code,d])=>{
+  Object.entries(st.bloques).filter(([id,d])=>d.est==="asignado"&&brands.some(b=>String(b.id)===d.com)).forEach(([id,d])=>{d.codes.slice(0,8).forEach(code=>{if(k>=90)return;
     const b=brands.find(x=>String(x.id)===d.com),pts=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)),p=pts[k%pts.length],c=CAMPAIGNS.find(x=>x.id===d.camp);
-    const ts=ms-Math.floor(Math.random()*40*864e5),id="K"+(100000+k),monto=Math.round((25+Math.random()*180)*10)/10;k++;
-    d.est="usado";d.uso={canje:id,ts,pdv:String(p.id),pdvN:pdvLabel(p),vend:vends[k%5]};
-    st.canjes[id]={code,com:d.com,marca:b.n,pdv:String(p.id),pdvN:pdvLabel(p),ciudad:p.ciudad||ciudadDe(p.distrito),camp:d.camp,ben:c?c.promo:"",seg:d.seg,tipo:c&&c.canje?c.canje.tipo:"",vend:vends[k%5],monto,prod:prods[k%6],kam:d.kam,ts,mes:VDB.mesLima(new Date(ts)),uid:"demo"};});
-  localStorage.setItem("vdemo2:"+CLIENT,JSON.stringify(st));
+    const ts=ms-Math.floor(Math.random()*40*864e5),monto=Math.round((25+Math.random()*180)*10)/10;k++;
+    st.canjes[code]={code,blq:id,com:d.com,marca:b.n,pdv:String(p.id),pdvN:pdvLabel(p),ciudad:p.ciudad||ciudadDe(p.distrito),camp:d.camp,ben:c?c.promo:"",seg:d.seg,tipo:c&&c.canje?c.canje.tipo:"",vend:vends[k%5],monto,prod:prods[k%6],kam:d.kam,ts,mes:VDB.mesLima(new Date(ts)),uid:"demo"};});});
+  localStorage.setItem("vdemo3:"+CLIENT,JSON.stringify(st));
   VMARCAS=await VAPI.marcas(isAdmin()?null:USER.kam);persist();}
 
 function openCampaignDetail(id){const c=CAMPAIGNS.find(x=>x.id===id);const dl=daysLeft(c.fin);
@@ -4235,17 +4247,17 @@ function createCampaign(){clearAllErr();
   const pos=[...document.querySelectorAll(".posck:checked")].map(x=>x.value);
   if(document.querySelectorAll(".posck").length&&!pos.length)return fieldErr("#posChecks","Elige al menos un punto de venta");
   const ck=readCat("f_",true);if(ck.err)return fieldErr(...ck.err);
-  let cj;if(canjeOn()){const seg=$("#cj_seg").value,n=Math.floor(+$("#cj_n").value||0),prev=campEditId?CAMPAIGNS.find(x=>x.id===campEditId):null,have=prev?vCodN(prev):0;
+  let cj;if(canjeOn()){const seg=$("#cj_seg").value,n=Math.floor(+$("#cj_n").value||0),prev=campEditId?CAMPAIGNS.find(x=>x.id===campEditId):null,have=prev?Math.max(0,...Object.values(prev.blq||{}).map(l=>l.length),0):0;
     if(!seg)return fieldErr("#cj_seg","Elige el segmento del beneficio");if(!cjTipo)return fieldErr("#cj_tipo","Elige si el beneficio es cerrado o abierto");
-    if(n<1)return fieldErr("#cj_n","Indica cuántos códigos necesita");if(n<have)return fieldErr("#cj_n",`Ya tiene ${have} códigos asignados: no se puede bajar`);
-    cj={seg,tipo:cjTipo,n};}
+    if(n<1||n>20)return fieldErr("#cj_n","Indica de 1 a 20 bloques");if(n<have)return fieldErr("#cj_n",`Ya tiene ${plural(have,"bloque","bloques")}: no se puede bajar`);
+    cj={seg,tipo:cjTipo,b:n};}
   const extras=[];if(cj&&!campEditId)for(const r of document.querySelectorAll("#cj_extra .cjx")){
     const p=r.querySelector(".cjx_promo"),sg=r.querySelector(".cjx_seg"),nn=Math.floor(+r.querySelector(".cjx_n").value||0);
     if(!p.value.trim())return fieldErr(p,"Describe la promoción de este beneficio");if(!sg.value)return fieldErr(sg,"Elige el segmento de este beneficio");
-    if(!r.dataset.tipo)return fieldErr(r.querySelector(".cjx_tipo"),"Elige si este beneficio es cerrado o abierto");if(nn<1)return fieldErr(r.querySelector(".cjx_n"),"Indica cuántos códigos necesita");
+    if(!r.dataset.tipo)return fieldErr(r.querySelector(".cjx_tipo"),"Elige si este beneficio es cerrado o abierto");if(nn<1||nn>20)return fieldErr(r.querySelector(".cjx_n"),"Indica de 1 a 20 bloques");
     const det=r.querySelector(".cjx_det").value.trim(),xl={...lg,seg:sg.value,tipo:r.dataset.tipo,...(det?{det}:{})},xt=buildLegal(xl,ini,fin);
     if(tycPlaceholders(xt).length)return fieldErr(r.querySelector(".cjx_det"),"Escribe el detalle del legal de este beneficio");
-    extras.push({promo:p.value.trim(),canje:{seg:sg.value,tipo:r.dataset.tipo,n:nn},legal:xl});}
+    extras.push({promo:p.value.trim(),canje:{seg:sg.value,tipo:r.dataset.tipo,b:nn},legal:xl});}
   const ml={};ML_KEYS.forEach(k=>{const v=$("#ml_"+k).value.trim();if(mlManual[k]&&v)ml[k]=v;}); // un campo borrado vuelve a lo automático
   // ortografía: título, legal, detalle del aliado y textos de la malla se guardan corregidos (las marcas no se tocan)
   const prot=[brand,...COMMERCES.map(x=>x.n)],fx=[];const of=x=>{const r=ortoFix(x,prot);fx.push(...r.fixes);return r.t;};
@@ -4271,9 +4283,9 @@ function createCampaign(){clearAllErr();
   if(c.canje)setTimeout(()=>vAssign(c),600); // códigos de la base para este beneficio
   // beneficios adicionales: una campaña por cada uno, con su segmento, su legal y sus códigos
   extras.forEach((x,i)=>{const lx={...x.legal};if(lx.det)lx.det=ortoTxt(lx.det,prot);
-    const cx={...c,id:uid(),promo:ortoTxt(x.promo,prot),canje:x.canje,legal:lx,tyc:ortoTxt(buildLegal(lx,ini,fin),prot),tycManual:false,malla:undefined};delete cx.cods;
+    const cx={...c,id:uid(),promo:ortoTxt(x.promo,prot),canje:x.canje,legal:lx,tyc:ortoTxt(buildLegal(lx,ini,fin),prot),tycManual:false,malla:undefined};delete cx.blq;
     CAMPAIGNS.unshift(cx);setTimeout(()=>vAssign(cx),900+i*700);});
-  if(extras.length){persist();setTimeout(()=>toast(`Se crearon ${extras.length+1} campañas · una por segmento, cada una con sus códigos`,{action:"Ver campañas",onAction:()=>go("campanas")}),300);}
+  if(extras.length){persist();setTimeout(()=>toast(`Se crearon ${extras.length+1} campañas · una por segmento, cada una con sus bloques de códigos`,{action:"Ver campañas",onAction:()=>go("campanas")}),300);}
 }
 let campEst=false,draftAdenda=null;
 /* Legal en el formulario: los datos (QR, vigencia, detalle) arman el texto en vivo. Si el KAM lo edita a mano, ya no se pisa hasta «Regenerar» */
