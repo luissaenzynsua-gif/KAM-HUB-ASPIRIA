@@ -51,6 +51,7 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 | `402aca9` | 28-dic-2026 | **Validador · accesos:** «Crear acceso» pregunta antes de crear la clave (se puede cancelar) y recuerda que luego se puede desactivar. |
 | `8544178` | 28-dic-2026 | **Validador · reporte:** filtros de Categoría y Subcategoría; tablas «Por segmento» y «Por categoría»; el Excel suma columnas Categoría/Subcategoría, pestañas Por segmento, Por categoría y Filtros, y el nombre del archivo indica el segmento y la categoría filtrados. |
 | `96db0ed` | 28-dic-2026 | **Validador · segmentos y varios beneficios:** segmentos Standard (todos los pacientes), Oro, Platino y Diamante (pólizas corporativas); base por defecto S 4 500 / O 1 800 / P 1 000 / D 700; legal según segmento. Al crear una campaña, «Añadir otro beneficio para otro segmento» crea una campaña aparte por cada uno, con su promoción, segmento, tipo de uso, legal y códigos. |
+| `1879dd7` | 28-dic-2026 | **Validador · base para el proveedor:** INSTRUCCIONES explica los segmentos (Standard / pólizas Oro, Platino, Diamante) y la letra del código; la Descripción de la malla ya no repite la frase del segmento. |
 
 ## Día de publicación
 
