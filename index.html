@@ -3914,7 +3914,10 @@ async function vRenderAccesos(){const el=$("#vBody");if(!el)return;
 function vCrearAcceso(bid,renovar){const b=COMMERCES.find(x=>x.id===bid);if(!b)return;
   const go2=async()=>{toast("Creando el acceso…");try{await VAPI.crearAcceso(String(b.id),vSnap(b));VMARCAS=await VAPI.marcas(isAdmin()?null:USER.kam);vRenderAccesos();vVerAcceso(String(b.id));}
     catch(e){console.error(e);toast(e&&e.code==="auth/operation-not-allowed"?"Activa «Correo y contraseña» en Firebase → Authentication.":e&&e.code==="permission-denied"?"Falta publicar las reglas de Firestore del validador.":"No se pudo crear el acceso (sin conexión). Inténtalo de nuevo.");}};
-  if(!renovar)return go2();
+  if(!renovar){const np=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)).length,nb=CAMPAIGNS.filter(c=>c.brand===b.n&&c.canje&&!c.cancelada).length;
+    return confirmBox({title:`Crear acceso al validador · ${h(b.n)}`,ok:"Crear acceso",cancel:"Cancelar",
+      msg:`Se crea la clave de ${h(b.n)} y su link. Con ella, sus vendedores podrán registrar canjes en ${plural(np,"punto de venta","puntos de venta")}${nb?` y ${plural(nb,"beneficio","beneficios")}`:" (todavía no tiene beneficios con canje)"}.`,
+      body:`<div class="faint" style="font-size:12px;line-height:1.5">Nada se envía solo: tú decides cuándo compartir el link. Si después te arrepientes, puedes <b>desactivar</b> el acceso o generar una clave nueva.</div>`,onOk:go2});}
   confirmBox({title:"Generar una clave nueva",danger:true,ok:"Generar clave nueva",msg:`La clave actual de ${b.n} deja de funcionar al instante en todos los equipos. Tendrás que enviarles el link nuevo.`,onOk:go2});}
 function vActivar(id,on){const m=VMARCAS.find(x=>x.id===id);if(!m)return;
   const doIt=async()=>{try{await VAPI.activar(id,on);m.activo=on;vRenderAccesos();toast(on?"Acceso activado":"Acceso desactivado · la marca ya no puede registrar canjes");}catch(e){console.error(e);toast("No se pudo cambiar (sin conexión)");}};
