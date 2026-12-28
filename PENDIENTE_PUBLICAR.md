@@ -46,7 +46,7 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 | Commit | Fecha | Cambio |
 |---|---|---|
 | `c89df0c` | 26-dic-2026 | **Usuario cliente AUNA:** gestionauna@aspiriateam.com (solo lectura, programa AUNA). La contraseña se crea a mano en Firebase → Authentication. |
-| _(este commit)_ | 28-dic-2026 | **Validador de beneficios AUNA:** página `/canje` para vendedores (clave de marca, código o QR, nombre, monto, producto); campañas AUNA con segmento y tipo cerrada/abierta y códigos asignados solos; menú «Validador · Canjes» con reporte, accesos de marcas y base de códigos (8 000) con Excel para el proveedor. **Al publicar: pegar las reglas nuevas de `firestore.rules` en Firebase.** |
+| `1ade148` | 28-dic-2026 | **Validador de beneficios AUNA:** página `/canje` para vendedores (clave de marca, código o QR, nombre, monto, producto); campañas AUNA con segmento y tipo cerrada/abierta y códigos asignados solos; menú «Validador · Canjes» con reporte, accesos de marcas y base de códigos (8 000) con Excel para el proveedor. **Al publicar: pegar las reglas nuevas de `firestore.rules` en Firebase.** |
 
 ## Día de publicación
 
