@@ -3718,7 +3718,7 @@ const cancelNote=c=>c.cancelada?`<div class="card pad" style="margin-bottom:14px
    Los vendedores canjean en /canje/ con la clave de su marca; aquí se ve el reporte, se crean las claves y se maneja la base.
    Los canjes NO se cargan al abrir el KAM HUB: se consultan al entrar al reporte, por meses. Nada aquí borra datos. */
 let VAPI=null,VMARCAS=null,VPOOL=null,CANJES=null,_vCanjesKey="",vTab="reporte";
-let vF={desde:"",hasta:"",marca:"",ciudad:"",seg:"",ben:"",kam:"",q:"",anul:false};
+let vF={desde:"",hasta:"",marca:"",ciudad:"",seg:"",cat:"",sub:"",ben:"",kam:"",q:"",anul:false};
 const canjeOn=()=>!!(CLIENT&&CLIENTS[CLIENT]&&CLIENTS[CLIENT].canje);
 const VSEG_ORD=["B","P","O","D"];
 const VSEG_DEF={B:3000,P:2500,O:1500,D:1000}; // primer lote: 8 000 códigos; Bronce y Plata, los más abundantes
@@ -3736,7 +3736,7 @@ const vMesHoy=()=>todayISO().slice(0,7);
 const vBrandId=n=>{const b=COMMERCES.find(x=>x.n===n);return b?String(b.id):"";};
 const vLink=clave=>`${location.origin}${location.pathname.replace(/[^/]*$/,"")}canje/#k=${encodeURIComponent(clave)}`;
 
-function vInit(){VAPI=VMARCAS=VPOOL=CANJES=null;_vCanjesKey="";vTab="reporte";vF={desde:vMesHoy(),hasta:vMesHoy(),marca:"",ciudad:"",seg:"",ben:"",kam:"",q:"",anul:false};
+function vInit(){VAPI=VMARCAS=VPOOL=CANJES=null;_vCanjesKey="";vTab="reporte";vF={desde:vMesHoy(),hasta:vMesHoy(),marca:"",ciudad:"",seg:"",cat:"",sub:"",ben:"",kam:"",q:"",anul:false};
   if(!canjeOn()||!window.VDB)return Promise.resolve();
   VAPI=VDB.make({client:CLIENT,demo:!USE_FB,db:fbDb,auth:fbAuth,fb:window.firebase});
   if(isClient()&&!DEMO_MODE)return Promise.resolve();
@@ -3814,9 +3814,14 @@ function vMeses(){let a=vF.desde||vMesHoy(),b=vF.hasta||a;if(a>b)[a,b]=[b,a];con
   while(out.length<24){const k=`${y}-${String(m).padStart(2,"0")}`;out.push(k);if(k>=b)break;m++;if(m>12){m=1;y++;}}return out;}
 async function vLoadCanjes(force){const meses=vMeses(),key=meses.join(",");if(!force&&CANJES&&_vCanjesKey===key)return;
   CANJES=await VAPI.canjes({meses,kam:seesAll()?null:USER.kam});_vCanjesKey=key;}
+/* Categoría de un canje: la de su campaña; si no tiene, la del comercio. Solo se lee, no se guarda en el canje. */
+function vCatOf(x){const c=(CAMPAIGNS||[]).find(k=>String(k.id)===String(x.camp));let r=c?catOf(c):{cat:"",sub:""};
+  if(!r.cat){const m=(COMMERCES||[]).find(k=>String(k.id)===String(x.com))||(COMMERCES||[]).find(k=>k.brand===x.marca);if(m)r=catOf(m);}
+  return {cat:r.cat||"Sin categoría",sub:r.sub||""};}
 function vRows(){const q=norm(vF.q);return (CANJES||[]).filter(x=>(vF.anul||!x.anulado)&&(!vF.marca||x.marca===vF.marca)&&(!vF.ciudad||x.ciudad===vF.ciudad)&&(!vF.seg||x.seg===vF.seg)
+  &&(!vF.cat||vCatOf(x).cat===vF.cat)&&(!vF.sub||vCatOf(x).sub===vF.sub)
   &&(!vF.ben||String(x.camp)===vF.ben)&&(!vF.kam||x.kam===vF.kam)&&(!q||norm([x.vend,x.code,x.pdvN,x.prod].join(" ")).includes(q))).sort((a,b)=>VDB.tsMs(b.ts)-VDB.tsMs(a.ts));}
-const vSet=(k,v)=>{vF[k]=v;if(k==="desde"||k==="hasta")vRenderReporte();else vRenderReporte(true);};
+const vSet=(k,v)=>{vF[k]=v;if(k==="cat")vF.sub="";if(k==="desde"||k==="hasta")vRenderReporte();else vRenderReporte(true);};
 const vDia=ms=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Lima"}).format(new Date(ms));
 const vFecha=ms=>new Date(ms).toLocaleString("es-PE",{timeZone:"America/Lima",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
 function vBars(d,hh=170){const mx=Math.max(1,...d.map(x=>x.v));
@@ -3833,16 +3838,18 @@ async function vRenderReporte(cached){const el=$("#vBody");if(!el)return;
   const bens=campsC.filter(c=>!vF.marca||c.brand===vF.marca);
   const monto=rows.reduce((a,x)=>a+(+x.monto||0),0),nMarcas=new Set(rows.map(x=>x.marca)).size,nPdv=new Set(rows.map(x=>x.com+"|"+x.pdv)).size;
   const brandsCanje=new Set(campsC.map(c=>c.brand)).size,anul=(CANJES||[]).filter(x=>x.anulado).length;
+  const cats=[...new Set(all.map(x=>vCatOf(x).cat))].sort((a,b)=>a==="Sin categoría"?1:b==="Sin categoría"?-1:a.localeCompare(b,"es")),subs=vF.cat?[...new Set(all.filter(x=>vCatOf(x).cat===vF.cat).map(x=>vCatOf(x).sub).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")):[];
   const sel=(id,k,opts,all)=>`<div class="fgroup"><label class="f-label" for="${id}">${all[0]}</label><select class="input" id="${id}" onchange="vSet('${k}',this.value)"><option value="">${all[1]}</option>${opts.map(([v,l])=>`<option value="${h(v)}" ${String(vF[k])===String(v)?"selected":""}>${h(l)}</option>`).join("")}</select></div>`;
   // canjes por día (un mes o menos) o por mes
   const meses=vMeses();let serie;
   if(meses.length===1){const [y,m]=meses[0].split("-").map(Number),dias=new Date(y,m,0).getDate(),cnt={};rows.forEach(x=>{const d=vDia(VDB.tsMs(x.ts));cnt[d]=(cnt[d]||0)+1;});
     serie=Array.from({length:dias},(_,i)=>{const d=`${meses[0]}-${String(i+1).padStart(2,"0")}`;return {l:[1,5,10,15,20,25,30].includes(i+1)?String(i+1):"",v:cnt[d]||0,t:cnt[d]?String(cnt[d]):"",full:fmtDate(d),tip:plural(cnt[d]||0,"canje","canjes")};});}
   else{const cnt={};rows.forEach(x=>{cnt[x.mes]=(cnt[x.mes]||0)+1;});serie=meses.map(k=>({l:MESES_ES[+k.slice(5)-1].slice(0,3)+" "+k.slice(2,4),v:cnt[k]||0,t:String(cnt[k]||0),full:k,tip:plural(cnt[k]||0,"canje","canjes")}));}
-  const gM=vGroup(rows,x=>x.marca),gP=vGroup(rows,x=>x.marca+" · "+x.pdvN),gS=vGroup(rows,x=>x.seg);
+  const gM=vGroup(rows,x=>x.marca),gP=vGroup(rows,x=>x.marca+" · "+x.pdvN),gS=vGroup(rows,x=>x.seg),gC=vGroup(rows,x=>vCatOf(x).cat);
+  const gSo=VSEG_ORD.concat(["T"]).map(k=>gS.find(g=>g.k===k)).filter(Boolean).concat(gS.filter(g=>!VSEG_ORD.includes(g.k)&&g.k!=="T"));
   const usados=c=>rows.filter(x=>String(x.camp)===String(c.id)).length;
   const det=rows.slice(0,300);
-  const nAct=["marca","ciudad","seg","ben","kam","q"].filter(k=>vF[k]).length+(vF.anul?1:0);
+  const nAct=["marca","ciudad","seg","cat","sub","ben","kam","q"].filter(k=>vF[k]).length+(vF.anul?1:0);
   el.innerHTML=`<div class="filterbar vfx" style="margin:0 0 10px;align-items:flex-end;flex-wrap:wrap">
       <div class="fgroup"><label class="f-label" for="vfD">Desde</label><input class="input" type="month" id="vfD" value="${h(vF.desde)}" onchange="vSet('desde',this.value)"/></div>
       <div class="fgroup"><label class="f-label" for="vfH">Hasta</label><input class="input" type="month" id="vfH" value="${h(vF.hasta)}" onchange="vSet('hasta',this.value)"/></div>
@@ -3852,11 +3859,13 @@ async function vRenderReporte(cached){const el=$("#vBody");if(!el)return;
       ${sel("vfM","marca",marcas.map(x=>[x,x]),["Marca","Todas las marcas"])}
       ${sel("vfC","ciudad",ciudades.map(x=>[x,x]),["Ciudad","Todas"])}
       ${sel("vfS","seg",VSEG_ORD.map(s=>[s,VSEG[s]]),["Segmento","Todos"])}
+      ${sel("vfG","cat",cats.map(x=>[x,x]),["Categoría","Todas"])}
+      ${vF.cat&&subs.length?sel("vfU","sub",subs.map(x=>[x,x]),["Subcategoría","Todas"]):""}
       ${sel("vfB","ben",bens.map(c=>[c.id,`${c.brand} · ${truncate(c.promo,40)}`]),["Beneficio","Todos"])}
       ${seesAll()?sel("vfK","kam",kams.map(x=>[x,x]),["KAM","Todos"]):""}
       <div class="fgroup"><label class="f-label" for="vfQ">Buscar</label><input class="input" id="vfQ" placeholder="Vendedor, código, PDV…" value="${h(vF.q)}" oninput="vF.q=this.value;clearTimeout(window._vqT);window._vqT=setTimeout(()=>{vRenderReporte(true);const i=$('#vfQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},350)"/></div>
       <label class="row gap8" style="font-size:12.5px;font-weight:600;cursor:pointer;padding-bottom:9px"><input type="checkbox" ${vF.anul?"checked":""} onchange="vSet('anul',this.checked)" style="width:auto;margin:0"/>Ver anulados${anul?` (${anul})`:""}</label>
-      <button class="btn btn-ghost btn-sm" onclick="vF={...vF,marca:'',ciudad:'',seg:'',ben:'',kam:'',q:'',anul:false};vRenderReporte(true)">Limpiar</button>
+      <button class="btn btn-ghost btn-sm" onclick="vF={...vF,marca:'',ciudad:'',seg:'',cat:'',sub:'',ben:'',kam:'',q:'',anul:false};vRenderReporte(true)">Limpiar</button>
     </div></details>
     <div class="grid kpis section-gap">
       ${kpiCard("Canjes del periodo",nfmt(rows.length),"","","sky",'<path d="M4 7h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z"/><path d="M14 7v12"/>')}
@@ -3866,7 +3875,13 @@ async function vRenderReporte(cached){const el=$("#vBody");if(!el)return;
     </div>
     <div class="grid cols-2 section-gap">
       <div class="card pad"><div class="h-title" style="margin-bottom:10px">Canjes por ${meses.length===1?"día":"mes"}</div>${rows.length?vBars(serie):'<div class="faint" style="padding:40px 0;text-align:center">Sin canjes en el periodo</div>'}</div>
-      <div class="card pad"><div class="h-title" style="margin-bottom:10px">Por segmento</div>${gS.length?hbars(gS.map(g=>[VSEG[g.k]||g.k,g.n]),(l)=>VSEG_COL[VSEG_ORD.find(s=>VSEG[s]===l)]||"#2B80D4",["canje","canjes"]):'<div class="faint">—</div>'}</div>
+      <div class="card pad"><div class="h-title" style="margin-bottom:10px">Reparto por segmento</div>${gS.length?hbars(gS.map(g=>[VSEG[g.k]||g.k,g.n]),(l)=>VSEG_COL[VSEG_ORD.find(s=>VSEG[s]===l)]||"#2B80D4",["canje","canjes"]):'<div class="faint">—</div>'}</div>
+    </div>
+    <div class="grid cols-2e section-gap">
+      <div class="card"><div class="pad" style="padding-bottom:0"><div class="h-title">Por segmento · monto y ticket</div></div><div class="tbl-wrap"><table class="table" style="min-width:380px"><thead><tr><th>Segmento</th><th style="text-align:right">Canjes</th><th style="text-align:right">Monto</th><th style="text-align:right">Ticket prom.</th></tr></thead>
+        <tbody>${gSo.map(g=>`<tr><td>${vSegChip(g.k)}</td><td class="tnum" style="text-align:right">${nfmt(g.n)}</td><td class="tnum" style="text-align:right">${vMoney(g.monto)}</td><td class="tnum" style="text-align:right">${vMoney(g.monto/g.n)}</td></tr>`).join("")||'<tr><td colspan="4" class="faint" style="text-align:center">Sin canjes</td></tr>'}</tbody></table></div></div>
+      <div class="card"><div class="pad" style="padding-bottom:0"><div class="h-title">Por categoría</div></div><div class="tbl-wrap"><table class="table" style="min-width:380px"><thead><tr><th>Categoría · subcategorías</th><th style="text-align:right">Canjes</th><th style="text-align:right">Monto</th><th style="text-align:right">Ticket prom.</th></tr></thead>
+        <tbody>${gC.map(g=>{const sb=vGroup(g.rows,x=>vCatOf(x).sub).filter(s=>s.k).map(s=>`${s.k} (${s.n})`).join(" · ");return `<tr><td><div style="font-weight:700">${h(g.k)}</div>${sb?`<div class="faint" style="font-size:11.5px">${h(truncate(sb,90))}</div>`:""}</td><td class="tnum" style="text-align:right">${nfmt(g.n)}</td><td class="tnum" style="text-align:right">${vMoney(g.monto)}</td><td class="tnum" style="text-align:right">${vMoney(g.monto/g.n)}</td></tr>`;}).join("")||'<tr><td colspan="4" class="faint" style="text-align:center">Sin canjes</td></tr>'}</tbody></table></div></div>
     </div>
     <div class="card section-gap"><div class="pad" style="padding-bottom:0"><div class="h-title">Por marca</div></div><div class="tbl-wrap"><table class="table"><thead><tr><th>Marca</th><th style="text-align:right">Canjes</th><th style="text-align:right">Monto</th><th style="text-align:right">Ticket prom.</th><th style="text-align:right">PDV con canje</th><th>Último canje</th></tr></thead>
       <tbody>${gM.map(g=>`<tr><td style="font-weight:700">${h(g.k)}</td><td class="tnum" style="text-align:right">${nfmt(g.n)}</td><td class="tnum" style="text-align:right">${vMoney(g.monto)}</td><td class="tnum" style="text-align:right">${vMoney(g.monto/g.n)}</td><td class="tnum" style="text-align:right">${g.pdv.size}</td><td class="tnum">${vFecha(g.last)}</td></tr>`).join("")||'<tr><td colspan="6" class="faint" style="text-align:center">Sin canjes</td></tr>'}</tbody></table></div></div>
@@ -3878,7 +3893,7 @@ async function vRenderReporte(cached){const el=$("#vBody");if(!el)return;
     </div>
     <div class="card section-gap"><div class="pad row between" style="padding-bottom:0;gap:8px;flex-wrap:wrap"><div class="h-title">Detalle de canjes</div><span class="faint" style="font-size:12px">${rows.length>det.length?`Mostrando ${det.length} de ${nfmt(rows.length)} · el Excel trae todos`:plural(rows.length,"canje","canjes")}</span></div>
       <div class="tbl-wrap"><table class="table" style="min-width:980px"><thead><tr><th>Fecha</th><th>Marca · punto de venta</th><th>Beneficio</th><th>Segmento</th><th>Código</th><th>Atendió</th><th style="text-align:right">Monto</th><th>Producto</th>${isAdmin()?"<th></th>":""}</tr></thead>
-      <tbody>${det.map(x=>`<tr style="${x.anulado?"opacity:.55":""}"><td class="tnum" style="white-space:nowrap">${vFecha(VDB.tsMs(x.ts))}</td><td><div style="font-weight:700">${h(x.marca)}</div><div class="faint" style="font-size:11.5px">${h(x.pdvN)}</div></td><td>${h(truncate(x.ben,50))}</td><td>${vSegChip(x.seg)}</td><td class="tnum" style="font-weight:600">${h(x.code)}</td><td>${h(x.vend)}</td><td class="tnum" style="text-align:right">${vMoney(x.monto)}</td><td>${h(x.prod)||'<span class="faint">—</span>'}</td>${isAdmin()?`<td>${x.anulado?`<span class="chip c-rose" title="${h(x.anMotivo||"")}"><span class="d"></span>Anulado</span>`:`<button class="btn btn-ghost btn-sm" onclick="vAnular('${h(x.id)}')">Anular</button>`}</td>`:""}</tr>`).join("")||`<tr><td colspan="${isAdmin()?9:8}" class="faint" style="text-align:center;padding:28px">Sin canjes en el periodo${vF.marca||vF.seg||vF.ben||vF.q?" con estos filtros":""}</td></tr>`}</tbody></table></div></div>`;}
+      <tbody>${det.map(x=>`<tr style="${x.anulado?"opacity:.55":""}"><td class="tnum" style="white-space:nowrap">${vFecha(VDB.tsMs(x.ts))}</td><td><div style="font-weight:700">${h(x.marca)}</div><div class="faint" style="font-size:11.5px">${h(x.pdvN)}</div></td><td>${h(truncate(x.ben,50))}</td><td>${vSegChip(x.seg)}</td><td class="tnum" style="font-weight:600">${h(x.code)}</td><td>${h(x.vend)}</td><td class="tnum" style="text-align:right">${vMoney(x.monto)}</td><td>${h(x.prod)||'<span class="faint">—</span>'}</td>${isAdmin()?`<td>${x.anulado?`<span class="chip c-rose" title="${h(x.anMotivo||"")}"><span class="d"></span>Anulado</span>`:`<button class="btn btn-ghost btn-sm" onclick="vAnular('${h(x.id)}')">Anular</button>`}</td>`:""}</tr>`).join("")||`<tr><td colspan="${isAdmin()?9:8}" class="faint" style="text-align:center;padding:28px">Sin canjes en el periodo${vF.marca||vF.seg||vF.cat||vF.ben||vF.q?" con estos filtros":""}</td></tr>`}</tbody></table></div></div>`;}
 function vAnular(id){const x=(CANJES||[]).find(r=>r.id===id);if(!x)return;
   confirmBox({title:"Anular canje",danger:true,ok:"Anular canje",body:`<div style="font-size:13px;margin-bottom:10px">${h(x.marca)} · ${h(x.pdvN)} · ${vMoney(x.monto)} · código <b>${h(x.code)}</b>. El canje no se borra: queda como anulado y deja de contar en el reporte. El código sigue tachado.</div><div class="field" style="margin:0"><label>Motivo *</label><input class="input" id="vAnMot" placeholder="Ej. monto mal digitado"/></div>`,
     onOk:()=>{const m=(($("#vAnMot")||{}).value||"").trim();if(!m){toast("Escribe el motivo para anular");return false;}
@@ -3886,15 +3901,21 @@ function vAnular(id){const x=(CANJES||[]).find(r=>r.id===id);if(!x)return;
 async function vExportReporte(){let EJ;try{EJ=await loadExcelJS();}catch(e){return toast("Sin conexión: no se pudo generar el Excel.");}
   const rows=vRows(),wb=new EJ.Workbook();wb.creator="KAM HUB · ASPIRIA";
   const head=(ws,cols)=>{ws.columns=cols.map(([header,key,width])=>({header,key,width}));const r=ws.getRow(1);r.font={bold:true,color:{argb:"FFFFFFFF"}};r.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0D1B4B"}};r.height=22;ws.views=[{state:"frozen",ySplit:1}];};
-  const w1=wb.addWorksheet("Detalle");head(w1,[["Fecha y hora","f",18],["Marca","marca",24],["Punto de venta","pdvN",34],["Ciudad","ciudad",18],["Beneficio","ben",38],["Segmento","seg",12],["Tipo de uso","tipo",12],["Código","code",12],["Atendió","vend",22],["Monto (S/)","monto",12],["Producto","prod",26],["KAM","kam",20],["Estado","est",12],["Motivo de anulación","anMotivo",26],["N.º de operación","id",16]]);
-  rows.forEach(x=>w1.addRow({...x,f:vFecha(VDB.tsMs(x.ts)),seg:VSEG[x.seg]||x.seg,tipo:VTIPO_C[x.tipo]||"",monto:+x.monto||0,est:x.anulado?"Anulado":"Válido",id:String(x.id).slice(0,8).toUpperCase()}));
+  const w1=wb.addWorksheet("Detalle");head(w1,[["Fecha y hora","f",18],["Marca","marca",24],["Punto de venta","pdvN",34],["Ciudad","ciudad",18],["Beneficio","ben",38],["Segmento","seg",12],["Categoría","cat",22],["Subcategoría","sub",24],["Tipo de uso","tipo",12],["Código","code",12],["Atendió","vend",22],["Monto (S/)","monto",12],["Producto","prod",26],["KAM","kam",20],["Estado","est",12],["Motivo de anulación","anMotivo",26],["N.º de operación","id",16]]);
+  rows.forEach(x=>w1.addRow({...x,...vCatOf(x),f:vFecha(VDB.tsMs(x.ts)),seg:vSegName(x.seg),tipo:VTIPO_C[x.tipo]||"",monto:+x.monto||0,est:x.anulado?"Anulado":"Válido",id:String(x.id).slice(0,8).toUpperCase()}));
   w1.getColumn("monto").numFmt='"S/" #,##0.00';
   const agg=(name,cols,groups)=>{const ws=wb.addWorksheet(name);head(ws,cols);groups.forEach(g=>ws.addRow(g));ws.getColumn("monto").numFmt='"S/" #,##0.00';ws.getColumn("tk").numFmt='"S/" #,##0.00';};
   const val=rows.filter(x=>!x.anulado);
+  const gSx=vGroup(val,x=>x.seg),gSxo=VSEG_ORD.concat(["T"]).map(k=>gSx.find(g=>g.k===k)).filter(Boolean).concat(gSx.filter(g=>!VSEG_ORD.includes(g.k)&&g.k!=="T"));
+  agg("Por segmento",[["Segmento","k",18],["Canjes","n",10],["Monto (S/)","monto",14],["Ticket promedio","tk",14],["Marcas","m",10],["PDV con canje","p",14]],gSxo.map(g=>({k:vSegName(g.k),n:g.n,monto:g.monto,tk:g.monto/g.n,m:new Set(g.rows.map(x=>x.marca)).size,p:new Set(g.rows.map(x=>x.com+"|"+x.pdv)).size})));
+  agg("Por categoría",[["Categoría","k",24],["Subcategoría","s",26],["Canjes","n",10],["Monto (S/)","monto",14],["Ticket promedio","tk",14],["Marcas","m",10]],vGroup(val,x=>{const c=vCatOf(x);return c.cat+"|"+c.sub;}).sort((a,b)=>a.k.localeCompare(b.k,"es")).map(g=>({k:g.k.split("|")[0],s:g.k.split("|")[1]||"",n:g.n,monto:g.monto,tk:g.monto/g.n,m:new Set(g.rows.map(x=>x.marca)).size})));
   agg("Por marca",[["Marca","k",28],["Canjes","n",10],["Monto (S/)","monto",14],["Ticket promedio","tk",14],["PDV con canje","p",14]],vGroup(val,x=>x.marca).map(g=>({k:g.k,n:g.n,monto:g.monto,tk:g.monto/g.n,p:g.pdv.size})));
   agg("Por punto de venta",[["Marca","m",24],["Punto de venta","k",36],["Ciudad","c",18],["Canjes","n",10],["Monto (S/)","monto",14],["Ticket promedio","tk",14]],vGroup(val,x=>x.com+"|"+x.pdv).map(g=>({m:g.rows[0].marca,k:g.rows[0].pdvN,c:g.rows[0].ciudad,n:g.n,monto:g.monto,tk:g.monto/g.n})));
   agg("Por beneficio",[["Marca","m",24],["Beneficio","k",40],["Segmento","s",12],["Tipo de uso","t",12],["Canjes","n",10],["Monto (S/)","monto",14],["Ticket promedio","tk",14]],vGroup(val,x=>String(x.camp)).map(g=>({m:g.rows[0].marca,k:g.rows[0].ben,s:VSEG[g.rows[0].seg]||"",t:VTIPO_C[g.rows[0].tipo]||"",n:g.n,monto:g.monto,tk:g.monto/g.n})));
-  const buf=await wb.xlsx.writeBuffer();const m=vMeses();saveBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`canjes_${CLIENT}_${m[0]}${m.length>1?"_a_"+m[m.length-1]:""}.xlsx`);
+  const wf=wb.addWorksheet("Filtros");head(wf,[["Filtro","k",18],["Valor","v",50]]);const m=vMeses();
+  [["Periodo",m[0]+(m.length>1?" a "+m[m.length-1]:"")],["Marca",vF.marca],["Ciudad",vF.ciudad],["Segmento",vF.seg?vSegName(vF.seg):""],["Categoría",vF.cat],["Subcategoría",vF.sub],["Beneficio",vF.ben?(((CAMPAIGNS||[]).find(c=>String(c.id)===String(vF.ben))||{}).promo||vF.ben):""],["KAM",vF.kam],["Buscar",vF.q],["Incluye anulados",vF.anul?"Sí":"No"],["Generado",vFecha(Date.now())]].forEach(([k,v])=>wf.addRow({k,v:v||"Todos"}));
+  const suf=[vF.seg?vSegName(vF.seg):"",vF.cat,vF.sub].filter(Boolean).map(x=>slugify(x)).join("_");
+  const buf=await wb.xlsx.writeBuffer();saveBlob(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),`canjes_${CLIENT}_${m[0]}${m.length>1?"_a_"+m[m.length-1]:""}${suf?"_"+suf:""}.xlsx`);
   toast(`Excel listo · ${plural(rows.length,"canje","canjes")}`);}
 
 /* ===== Accesos de marcas (clave de marca + link) ===== */
