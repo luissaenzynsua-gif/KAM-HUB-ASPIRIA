@@ -5153,7 +5153,7 @@ const fbClient=()=>fbDb.collection("clients").doc(CLIENT);
 function fbStop(){_fbSubs.forEach(un=>{try{un();}catch(e){}});_fbSubs=[];VALIDACIONES={};_fbReady=false;_fbCache={};_fbMeta={};_fbCfg=null;_remoteDirty=false;}
 /* Versión de la app: súbela en cada publicación. Si el servidor tiene una configuración guardada por una versión más nueva,
    esta pestaña (abierta desde antes del deploy) no la reescribe y pide recargar. */
-const APP_VER=20261228.2;let _cfgOld=false;
+const APP_VER=20261230.1;let _cfgOld=false;
 function applyCfg(c){if(!c||typeof c!=="object")return;
   if((+c._appv||0)>APP_VER&&!_cfgOld){_cfgOld=true;setTimeout(()=>toast("Hay una versión nueva de KAM HUB: recarga la página (Ctrl + F5) para seguir con la última versión."),800);}
   if(Array.isArray(c.TEMPORADAS))TEMPORADAS=c.TEMPORADAS;if(Array.isArray(c.EJECUTIVOS))EJECUTIVOS=c.EJECUTIVOS;
