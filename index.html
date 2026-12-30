@@ -737,7 +737,7 @@ th.sortable:hover,th.sorted{color:var(--navy)}
     <button class="nav-item active" data-view="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</button>
     <button class="nav-item" data-view="comercial"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l1.5-5h15L21 9M4 9h16v11H4zM9 9v11"/></svg>Comercial</button>
     <button class="nav-item" data-view="puntos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 21s-6-5.3-6-10a6 6 0 0112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>Puntos de venta</button>
-    <button class="nav-item" data-view="campanas"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 11l16-6v14L3 13z"/><path d="M7 12v5a2 2 0 002 2"/></svg>Campañas & Incentivos</button>
+    <button class="nav-item" data-view="campanas"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 11l16-6v14L3 13z"/><path d="M7 12v5a2 2 0 002 2"/></svg><span id="navCampL">Campañas & Incentivos</span></button>
     <button class="nav-item" data-view="canjes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h16v4a2 2 0 000 4v4H4v-4a2 2 0 000-4z"/><path d="M14 7v2M14 13v2M14 19v0"/></svg>Validador · Canjes</button>
     <button class="nav-item" data-view="crm"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 8h5M18.5 5.5v5"/></svg>CRM · Pipeline</button>
     <button class="nav-item" data-view="biblioteca"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h5l2 2h9v12H4z"/></svg>Biblioteca</button>
@@ -775,13 +775,25 @@ const DEMO_MODE=false;
    Para habilitar un cliente: on:true y su logo en assets/clients/. */
 const CLIENTS={
   sip:{n:"Tarjeta SIP",logo:"assets/clients/sip.svg",logoW:"assets/clients/sip-white.svg",on:true},
-  auna:{n:"AUNA",logo:"assets/clients/auna.png",logoW:"assets/clients/auna-white.png",on:true,canje:true}, // 26-dic-2026: habilitado (empieza vacío)
+  auna:{n:"AUNA",logo:"assets/clients/auna.png",logoW:"assets/clients/auna-white.png",on:true,canje:true,lite:true}, // 26-dic-2026: habilitado (empieza vacío)
   powerpay:{n:"PowerPay",on:false},
   calidda:{n:"Cálidda",on:false}
 };
 let CLIENT=null; // cliente activo de la sesión
 const userClients=u=>u?Object.keys(CLIENTS).filter(id=>u.clients==="*"||(u.clients||[]).includes(id)):[];
 const canEnterClient=(u,id)=>!!CLIENTS[id]&&CLIENTS[id].on&&userClients(u).includes(id);
+/* Programa «lite» (AUNA, 30-dic-2026): toda la gestión es en Lima. Sin redes ni seguidores, sin potencial (trx y ventas aprox.),
+   sin tipo de marca (regional o nacional) y sin códigos de comercio (POS); sin incentivos: todo son campañas.
+   «Excel prioritario» se llama «Wishlist» (lista de deseados del cliente, ★). Solo se ocultan: los datos que ya existan se conservan al guardar. */
+const crmLite=()=>!!(CLIENT&&CLIENTS[CLIENT]&&CLIENTS[CLIENT].lite);
+const prioL=()=>crmLite()?"Wishlist":"Excel prioritario";
+const campL=()=>crmLite()?"Campañas":"Campañas & Incentivos";
+const CRM_LITE_X=["Facebook","Seguidores Facebook","Instagram","Seguidores Instagram","Transacciones mensuales (prom.)","Ventas mensuales aprox. (S/)"];
+// quita columnas de un Excel por su encabezado (solo en el programa lite) y reacomoda los índices de wrap, links y widths
+function liteCols(names,head,rows,opts={}){if(!crmLite())return [head,rows,opts];
+  const keep=head.map((x,i)=>names.includes(x)?-1:i).filter(i=>i>=0),ix=new Map(keep.map((i,k)=>[i,k])),o={...opts};
+  ["wrap","links"].forEach(k=>{if(o[k])o[k]=o[k].filter(i=>ix.has(i)).map(i=>ix.get(i));});if(o.widths)o.widths=keep.map(i=>opts.widths[i]);
+  return [keep.map(i=>head[i]),rows.map(r=>keep.map(i=>r[i])),o];}
 /* ============ USUARIOS ============ */
 /* Usuarios autorizados. Sistema cerrado: solo entran los correos de esta lista con su clave.
    Roles: admin (ve y gestiona todo) · kam (operador: solo su cartera, también en el servidor) · cliente (solo lectura, vista consolidada).
@@ -1578,7 +1590,7 @@ VIEWS.dashboard=()=>{
     ${kpiCard("Marcas afiliadas",nfmt(marcasAfil),"con convenio firmado","up","violet",'<path d="M3 9l1.5-5h15L21 9M4 9h16v11H4zM9 9v11"/>')}
     ${kpiCard("Puntos de venta",nfmt(agg.pdv),"registrados","up","sky",'<path d="M12 21s-6-5.3-6-10a6 6 0 0112 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>')}
     ${kpiCard("Convenios vigentes",nfmt(contratos),"convenios marco · sin adendas","up","emerald",'<path d="M9 12l2 2 4-4"/><path d="M9 3h6l4 4v14H5V3z"/>')}
-    ${kpiCard("Promociones activas",nfmt(promosActivas),"campañas + incentivos","up","amber",'<path d="M3 11l16-6v14L3 13z"/><path d="M7 12v5a2 2 0 002 2"/>')}
+    ${kpiCard("Promociones activas",nfmt(promosActivas),crmLite()?"campañas vigentes":"campañas + incentivos","up","amber",'<path d="M3 11l16-6v14L3 13z"/><path d="M7 12v5a2 2 0 002 2"/>')}
     ${kpiCard("Iniciadas en el mes",nfmt(promosMes),mesLbl,"up","rose",'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>')}
     ${kpiCard("KAM asignados",kamsAsignados,"equipo comercial","up","violet",'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 8a3 3 0 010 6"/>')}
   </div>
@@ -1697,7 +1709,7 @@ VIEWS.comercial=()=>{
     <div class="fgroup"><label class="f-label" for="cfFile">Archivo del convenio</label><select class="input" id="cfFile" onchange="setComFilter('file',this.value)"><option value="">Todos</option><option value="subido" ${comFilter.file==="subido"?"selected":""}>✓ Subido (${brands.filter(b=>matchFile(convInfo(b.n),"subido")).length})</option><option value="pendiente" ${comFilter.file==="pendiente"?"selected":""}>✕ Pendiente (${pend})</option></select></div>
 
     <div class="fgroup"><label class="f-label" for="cfPromo">Promoción activa</label><select class="input" id="cfPromo" onchange="setComFilter('promo',this.value)"><option value="">Todas</option><option value="con" ${comFilter.promo==="con"?"selected":""}>Con promoción (${brands.filter(b=>runningPromos(b.n)>0).length})</option><option value="sin" ${comFilter.promo==="sin"?"selected":""}>Sin promoción (${brands.filter(b=>!runningPromos(b.n)).length})</option></select></div>
-    <div class="fgroup"><label class="f-label" for="cfInc">Incentivos</label><select class="input" id="cfInc" onchange="setComFilter('inc',this.value)"><option value="">Todos</option><option value="con" ${comFilter.inc==="con"?"selected":""}>Con incentivo vigente (${brands.filter(b=>runningIncs(b.n).length).length})</option><option value="sin" ${comFilter.inc==="sin"?"selected":""}>Sin incentivo (${brands.filter(b=>!runningIncs(b.n).length).length})</option></select></div>
+    ${crmLite()?"":`<div class="fgroup"><label class="f-label" for="cfInc">Incentivos</label><select class="input" id="cfInc" onchange="setComFilter('inc',this.value)"><option value="">Todos</option><option value="con" ${comFilter.inc==="con"?"selected":""}>Con incentivo vigente (${brands.filter(b=>runningIncs(b.n).length).length})</option><option value="sin" ${comFilter.inc==="sin"?"selected":""}>Sin incentivo (${brands.filter(b=>!runningIncs(b.n).length).length})</option></select></div>`}
     <button class="btn btn-ghost btn-sm" onclick="clearComFilters()">Limpiar filtros</button>
   </div>
   <div class="row between" style="margin:4px 0 14px;flex-wrap:wrap;gap:8px"><span class="faint" id="comCount" style="font-size:12px"></span>
@@ -1739,7 +1751,7 @@ function commerceTable(list){
 }
 /* Ficha de la marca: potencial para el cliente (comercio, campaña) */
 function potStrip(n,note){const P=brandPot(n),nd='<span class="faint" style="font-weight:500">Sin dato</span>';
-  return `<div class="pot-strip"><div><div class="dl">Trx mensuales aprox.</div><div class="dv tnum">${P.trx!=null?nfInt(P.trx):nd}</div></div><div><div class="dl">Ventas mensuales aprox.</div><div class="dv tnum">${P.ventas!=null?solFull(P.ventas):nd}</div></div><div><div class="dl">Excel prioritario</div><div class="dv">${P.prio==="si"?'<span class="prio-chip">★ Sí</span>':P.prio==="no"?"No":nd}</div></div>${note?`<div class="faint pot-note">${note}</div>`:""}</div>`;}
+  return `<div class="pot-strip">${crmLite()?"":`<div><div class="dl">Trx mensuales aprox.</div><div class="dv tnum">${P.trx!=null?nfInt(P.trx):nd}</div></div><div><div class="dl">Ventas mensuales aprox.</div><div class="dv tnum">${P.ventas!=null?solFull(P.ventas):nd}</div></div>`}<div><div class="dl">${prioL()}</div><div class="dv">${P.prio==="si"?'<span class="prio-chip">★ Sí</span>':P.prio==="no"?"No":nd}</div></div>${note?`<div class="faint pot-note">${note}</div>`:""}</div>`;}
 function brandCard(b){const pos=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)).length;const ci=convInfo(b.n);
   return `<div class="card pad kpi" style="cursor:pointer" onclick="openCommerceDetail(${b.id})">
     <div class="row between" style="align-items:flex-start"><div class="row" style="gap:12px;min-width:0"><div class="t-logo" style="width:44px;height:44px;font-size:15px">${h(initials(b.n))}</div><div style="min-width:0"><div style="font-weight:600;font-size:15px;color:var(--navy)">${h(b.n)}${prioStar(brandPot(b.n).prio)}</div><div class="faint" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${h(b.razonSocial)||"Sin razón social"}</div></div></div>
@@ -1810,7 +1822,7 @@ VIEWS.puntos=()=>{const all=pvRows();
       ${sel("pvBrand","brand","Marca",uniq("brand").map(b=>[b,b]))}
       ${sel("pvCat","cat","Categoría",uniq("cat").map(c=>[c,c]))}
       ${sel("pvPromo","promo","Promo",[["con","Con promoción activa"],["prog","Con promoción programada"],["sin","Sin promoción"]])}
-      ${sel("pvFlag","flag","Código POS",[["nocode","Sin código de comercio"],["dup","Código repetido en otro PDV"]])}
+      ${crmLite()?"":sel("pvFlag","flag","Código POS",[["nocode","Sin código de comercio"],["dup","Código repetido en otro PDV"]])}
       ${sel("pvEstado","estado","Estado",[["act","Activos"],["inact","Inactivos"]])}
 
       <label class="crm-fw" style="margin-left:auto;background:var(--bg)"><span>Agrupar</span><select id="pvGroupSel" onchange="pvGroup=this.value;pvCollapsed.clear();renderPv()">${[["brand","Marca"],["distrito","Distrito"],["cc","Centro comercial"],["ejecutivo","Capacitador"],["ciudad","Provincia"],["","Sin agrupar"]].map(([v,l])=>`<option value="${v}" ${pvGroup===v?"selected":""}>${l}</option>`).join("")}</select></label>
@@ -1833,7 +1845,7 @@ function renderPv(){if(!$("#pvTable"))return;
   $("#pvStats").innerHTML=
      st("Puntos de venta",T,`${plural(brands,"marca","marcas")} · ${plural(dists,"distrito","distritos")}`,Object.keys(PV_DEF).every(k=>!pvF[k]),"pvF={...PV_DEF};go('puntos')","#0D1B4B")
     +cityList.slice(0,3).map((c,i)=>st(c,cityN(c),`${pctOf(cityN(c),T)}% del total`,pvF.zona===c,`setPvF('zona',pvF.zona==='${esc(c)}'?'':'${esc(c)}')`,CITY_TONE[i%4])).join("")
-    +st("Con promoción activa",promoN,`${pctOf(promoN,T)}% · campaña o incentivo vigente`,pvF.promo==="con","togglePvF('promo','con')","#00A68F")
+    +st("Con promoción activa",promoN,`${pctOf(promoN,T)}% · ${crmLite()?"campaña vigente":"campaña o incentivo vigente"}`,pvF.promo==="con","togglePvF('promo','con')","#00A68F")
     +(progN?st("Promoción programada",progN,`${pctOf(progN,T)}% · empieza más adelante`,pvF.promo==="prog","togglePvF('promo','prog')","#2B80D4"):"")
     +st("Sin promoción",sinN,`${pctOf(sinN,T)}% · sin campaña vigente ni programada`,pvF.promo==="sin","togglePvF('promo','sin')","#E08A1E");
   // gráficos (clic en una barra = filtrar)
@@ -1860,15 +1872,15 @@ function renderPv(){if(!$("#pvTable"))return;
   // tabla
   rows.sort((a,b)=>a.brand.localeCompare(b.brand)||a.ciudad.localeCompare(b.ciudad)||a.distrito.localeCompare(b.distrito)||a.dir.localeCompare(b.dir));
   const showBrand=pvGroup!=="brand"; // agrupado por marca: la marca ya está en el encabezado del grupo
-  const cols=(seesAll()?9:8)-(showBrand?0:1);
-  const head=`<thead><tr><th style="width:34px"></th>${showBrand?"<th>Marca</th>":""}<th>Dirección</th><th>Distrito · ciudad</th><th>Códigos de comercio</th>${seesAll()?"<th>KAM</th>":""}<th>Capacitador</th><th>Promoción</th><th></th></tr></thead>`;
+  const cols=(seesAll()?9:8)-(showBrand?0:1)-(crmLite()?1:0);
+  const head=`<thead><tr><th style="width:34px"></th>${showBrand?"<th>Marca</th>":""}<th>Dirección</th><th>Distrito · ciudad</th>${crmLite()?"":"<th>Códigos de comercio</th>"}${seesAll()?"<th>KAM</th>":""}<th>Capacitador</th><th>Promoción</th><th></th></tr></thead>`;
   const row=p=>{const open=pvEdit===p.id;
     return `<tr class="${open?"pv-open":""} ${p.activo?"":"pv-inact"}" onclick="openPvEdit(${p.id})">
       <td><span class="pv-chev ${open?"on":""}">›</span></td>
       ${showBrand?`<td><div class="t-name">${h(p.brand)}</div><div class="t-cat">${h(p.cat)}</div></td>`:""}
       <td><div class="row gap8" style="flex-wrap:nowrap">${isCC(p)?'<span class="chip c-violet" style="padding:2px 6px">C.C.</span>':`<span class="mini-tag" style="margin:0">${h(p.via)}</span>`}<span style="font-weight:500">${h(p.dir)}</span></div>${p.activo?"":`<div><span class="chip c-slate" title="${h(p.inactivoMotivo||"")}">Inactivo desde ${fmtDate(p.inactivoDesde)}</span></div>`}</td>
       <td><div>${h(p.distrito)}</div><div class="t-cat">${h(p.ciudad)}</div></td>
-      <td>${p.codes.length?p.codes.map(codeTag).join(""):'<span class="chip c-amber">Sin código</span>'}${p.dupCodes.length?`<div><span class="chip c-amber" title="El mismo POS figura en otro PDV: puede haber rotado">⚠ ${p.dupCodes.join(", ")} repetido</span></div>`:""}</td>
+      ${crmLite()?"":`<td>${p.codes.length?p.codes.map(codeTag).join(""):'<span class="chip c-amber">Sin código</span>'}${p.dupCodes.length?`<div><span class="chip c-amber" title="El mismo POS figura en otro PDV: puede haber rotado">⚠ ${p.dupCodes.join(", ")} repetido</span></div>`:""}</td>`}
       ${seesAll()?`<td>${kamPill(p.kam)}</td>`:""}
       <td>${p.ejecutivo?`<span style="font-size:12.5px">${h(p.ejecutivo)}</span>`:'<span class="chip c-amber">Sin asignar</span>'}</td>
       <td>${p.promos?`<span class="chip c-emerald" ${tipAttr("Promociones vigentes",p.promoList.map(c=>c.nombre||c.inc).join(" · "))}><span class="d"></span>${plural(p.promos,"activa","activas")}</span>`:p.progs?`<span class="chip c-sky" ${tipAttr("Promociones programadas",p.progList.map(c=>`${c.nombre||c.inc} · desde ${fmtDate(c.ini)}`).join(" · "))}><span class="d"></span>${plural(p.progs,"programada","programadas")}</span>`:'<span class="faint">—</span>'}</td>
@@ -1906,9 +1918,9 @@ function pvEditor(){const d=pvDraft;
       ${(()=>{const [a,b,c]=geoCtl(d,"pvDraft","renderPv");return `<div class="field"><label>Departamento</label>${a}</div><div class="field"><label>Provincia</label>${b}</div><div class="field"><label>Distrito</label>${c}</div>`;})()}
       <div class="field"><label>Capacitador</label><select onchange="pvDraft.ejecutivo=this.value"><option value="">Sin asignar</option>${EJECUTIVOS.map(e=>`<option ${e===d.ejecutivo?"selected":""}>${h(e)}</option>`).join("")}</select></div>
     </div>
-    <div class="field" style="margin-bottom:10px"><label>Códigos POS <span class="faint" style="font-weight:400">· Niubiz 9 dígitos · Mastercard 6 dígitos · Enter o coma para agregar</span></label>
+    ${crmLite()?"":`<div class="field" style="margin-bottom:10px"><label>Códigos POS <span class="faint" style="font-weight:400">· Niubiz 9 dígitos · Mastercard 6 dígitos · Enter o coma para agregar</span></label>
       <div class="code-editor" onclick="this.querySelector('input').focus()">${d.codes.map((c,i)=>`<span class="code-chip">${h(c)}<button title="Quitar" aria-label="Quitar ${h(c)}" onclick="pvDraft.codes.splice(${i},1);renderPv()">×</button></span>`).join("")}
-        <input id="pvCodeIn" inputmode="numeric" placeholder="${d.codes.length?"Agregar otro…":"Ej. 123456789"}" onkeydown="pvCodeKey(event)"/></div>${pvDupNote(d.codes,pvEdit)}</div>
+        <input id="pvCodeIn" inputmode="numeric" placeholder="${d.codes.length?"Agregar otro…":"Ej. 123456789"}" onkeydown="pvCodeKey(event)"/></div>${pvDupNote(d.codes,pvEdit)}</div>`}
     <div class="row between" style="flex-wrap:wrap;gap:8px"><span class="row gap8">${(()=>{const p=PUNTOS.find(x=>x.id===pvEdit);return p&&pdvActive(p)?`<button class="btn btn-ghost btn-sm" onclick="deactivatePdv(${p.id})">Desactivar PDV</button>`:p?`<button class="btn btn-ghost btn-sm" onclick="reactivatePdv(${p.id})">Reactivar PDV</button>`:"";})()}<span class="faint" style="font-size:11.5px">Los cambios se reflejan en Comercial y en sus campañas.</span></span>
       <div class="row gap8"><button class="btn btn-ghost btn-sm" onclick="pvEdit=null;pvDraft=null;renderPv()">Cancelar</button><button class="btn btn-primary btn-sm" onclick="savePvEdit()">Guardar cambios</button></div></div></div>`;}
 function pvCodeKey(e){if(e.key==="Enter"||e.key===","){e.preventDefault();pvAddCode(e.target,true);}
@@ -1933,14 +1945,14 @@ function savePvEdit(){const p=PUNTOS.find(x=>x.id===pvEdit);if(!p)return;const d
   pvEdit=null;pvDraft=null;toast(dup.length?`Guardado · aviso: ${dup.join(", ")} también figura en otro PDV (posible rotación de POS)`:"Punto de venta actualizado · también en Comercial");renderPv();}
 function exportPuntos(){const rows=pvFiltered();if(!rows.length)return toast("No hay puntos de venta en esta vista");
   // Una fila por punto de venta con toda su información: marca, ubicación, códigos, programas, beneficios, incentivos y convenio
-  downloadSheet("puntos_de_venta.xlsx",["Marca","Razón social","RUC","Categoría","Subcategoría","Modalidad","KAM","Capacitador","Departamento","Provincia","Ciudad","Distrito","Ubicación","Centro comercial","Vía","Dirección","Link de Google Maps","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
+  downloadSheet("puntos_de_venta.xlsx",...liteCols(["Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","Incentivos vigentes","Detalle de incentivos"],["Marca","Razón social","RUC","Categoría","Subcategoría","Modalidad","KAM","Capacitador","Departamento","Provincia","Ciudad","Distrito","Ubicación","Centro comercial","Vía","Dirección","Link de Google Maps","Códigos de comercio","Códigos Niubiz","Códigos Mastercard","Código repetido en otro PDV","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos","Convenio","Vigencia del convenio","Archivo del convenio","Estado PDV","Inactivo desde","Motivo inactivo"],
     rows.map(p=>{const b=COMMERCES.find(x=>x.id===p.brandId)||{},camps=p.promoList.filter(c=>CAMPAIGNS.includes(c)),incs=p.promoList.filter(c=>INCENTIVOS.includes(c));
       return [p.brand,b.razonSocial||"",b.ruc||"",p.cat,catOf(b).sub||"",b.modalidad||"",p.kam,p.ejecutivo||"",geoOf(p).dep,geoOf(p).prov,p.ciudad,p.distrito,isCC(p)?"Centro comercial":"Calle / avenida",p.cc,p.via,p.dir,safeUrl(p.maps),
         p.codes.join(", "),p.codes.filter(c=>codeType(c)==="Niubiz").join(", "),p.codes.filter(c=>codeType(c)==="Mastercard").join(", "),p.dupCodes.join(", "),
 
         camps.length,camps.map(c=>c.nombre||c.promo).join(" | "),incs.length,incs.map(c=>c.inc).join(" | "),
         p.ci.estado,p.ci.vig||"",p.ci.has?(p.ci.uploaded?"Sí":"Pendiente"):"",p.activo?"Activo":"Inactivo",p.inactivoDesde||"",p.inactivoMotivo||""];}),
-    {sheet:"Puntos de venta",freezeCols:1,wrap:[15,22,24],links:[14]});}
+    {sheet:"Puntos de venta",freezeCols:1,wrap:[15,22,24],links:[14]}));}
 
 /* ---- CAMPAÑAS & INCENTIVOS ---- */
 VIEWS.campanas=()=>{
@@ -1951,20 +1963,20 @@ VIEWS.campanas=()=>{
   const catsUsed=[...new Set(all.map(x=>catOf(x).cat).filter(Boolean))].sort();
   const meses=[...new Set(all.map(x=>(x.ini||'').slice(0,7)).filter(Boolean))].sort();
   const mesLbl=m=>({"01":"Ene","02":"Feb","03":"Mar","04":"Abr","05":"May","06":"Jun","07":"Jul","08":"Ago","09":"Set","10":"Oct","11":"Nov","12":"Dic"}[m.slice(5)]+" "+m.slice(0,4));
-  return `<div class="row between page-h"><div><h2>Campañas & Incentivos</h2><p>Todas tus promociones del mes con cupones y términos claros · aplicables a puntos de venta específicos</p></div>
-  <div class="row gap8"><button class="btn btn-ghost" onclick="openIncentiveModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2 5 5 .5-4 3.5 1 5-4-2.5-4 2.5 1-5-4-3.5 5-.5z"/></svg>Nuevo incentivo</button>
+  return `<div class="row between page-h"><div><h2>${campL()}</h2><p>Todas tus promociones del mes con cupones y términos claros · aplicables a puntos de venta específicos</p></div>
+  <div class="row gap8">${crmLite()?"":`<button class="btn btn-ghost" onclick="openIncentiveModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2 5 5 .5-4 3.5 1 5-4-2.5-4 2.5 1-5-4-3.5 5-.5z"/></svg>Nuevo incentivo</button>`}
   <button class="btn btn-primary" onclick="openCampaignModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Nueva campaña</button></div></div>
   ${mallaBanner()}
   <div class="grid kpis section-gap">
-    ${kpiCard("Promociones",all.length,"registradas","up","violet",'<path d="M3 11l16-6v14L3 13z"/><path d="M7 12v5a2 2 0 002 2"/>')}
+    ${kpiCard(crmLite()?"Campañas":"Promociones",all.length,"registradas","up","violet",'<path d="M3 11l16-6v14L3 13z"/><path d="M7 12v5a2 2 0 002 2"/>')}
     ${kpiCard("Activas",activas,"en curso","up","emerald",'<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>')}
     ${kpiCard("Por vencer",porVencer,"≤ 7 días",porVencer?"down":"up","amber",'<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>')}
-    ${kpiCard("Incentivos",incs,"a fuerza de venta","up","sky",'<path d="M12 2l2 5 5 .5-4 3.5 1 5-4-2.5-4 2.5 1-5-4-3.5 5-.5z"/>')}
+    ${crmLite()?kpiCard("Programadas",all.filter(x=>x.estado==="Programada").length,"empiezan más adelante","up","sky",'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>'):kpiCard("Incentivos",incs,"a fuerza de venta","up","sky",'<path d="M12 2l2 5 5 .5-4 3.5 1 5-4-2.5-4 2.5 1-5-4-3.5 5-.5z"/>')}
   </div>
   <div class="card pad section-gap" style="margin-bottom:18px">
     <div class="row between gap" style="flex-wrap:wrap;margin-bottom:14px">
       <div class="search" style="margin:0;width:auto;flex:1;min-width:220px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><input id="campSearch" placeholder="Buscar por marca, cupón o promoción…" oninput="filterCamps()"/></div>
-      <div class="seg"><button class="on" data-tfilter="all">Todo</button><button data-tfilter="Campaña">Campañas</button><button data-tfilter="Incentivo">Incentivos</button></div>
+      <div class="seg" ${crmLite()?'style="display:none"':""}><button class="on" data-tfilter="all">Todo</button><button data-tfilter="Campaña">Campañas</button><button data-tfilter="Incentivo">Incentivos</button></div>
       <span class="chip c-violet" id="campCount"><span class="d"></span></span>
     </div>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
@@ -1976,7 +1988,7 @@ VIEWS.campanas=()=>{
       <button class="btn btn-ghost btn-sm" onclick="openPromoExport()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Exportar</button>
     </div>
   </div>
-  <div class="card"><div class="tbl-wrap"><table class="table" style="min-width:920px"><thead><tr><th>Comercio</th><th>Tipo</th><th>KAM</th><th>Canal</th><th>Incentivo / Cupón</th><th>Términos y condiciones</th><th>Vigencia</th><th>Puntos</th><th>Estado</th></tr></thead>
+  <div class="card"><div class="tbl-wrap"><table class="table" style="min-width:920px"><thead><tr><th>Comercio</th><th>Tipo</th><th>KAM</th><th>Canal</th><th>${crmLite()?"Beneficio / Cupón":"Incentivo / Cupón"}</th><th>Términos y condiciones</th><th>Vigencia</th><th>Puntos</th><th>Estado</th></tr></thead>
   <tbody id="campRows">${all.map(promoRow).join("")}</tbody></table></div></div>`;
 };
 function allPromos(){
@@ -2173,13 +2185,13 @@ VIEWS.crm=()=>{const all=allDealRows(),T=crmF.tipo;
     <div class="crm-topbar crm-main-top"><div class="crm-views" id="crmViews"></div>
       <div class="search" style="margin:0 8px 0 auto;width:240px;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg><input id="crmQ" value="${h(crmF.q)}" placeholder="Buscar marca, contacto, acción…" oninput="crmF.q=this.value;renderCrm()"/></div><button class="btn btn-ghost btn-sm" style="margin-right:12px" onclick="setCrmTipo(crmF.tipo)">Limpiar filtros</button></div>
     <div class="m-only crm-zona-m" style="flex-direction:column;gap:6px"><button id="crmFiltBtn" class="btn btn-sm ${CRM_FKEYS.some(k=>crmF[k])?"btn-primary":"btn-ghost"}" onclick="toggleCrmFiltM()">${crmFiltLbl()}</button>
-      <label class="crm-sort-m"><span>Ordenar</span><select id="crmSortM" onchange="setCrmSortM(this.value)">${CRM_SORT_M.filter(([k])=>T==="afil"||T==="all"||!["seg","trx","ventas"].includes(k)).map(([k,l])=>`<option value="${k}" ${crmSort.k===k?"selected":""}>${l}</option>`).join("")}</select></label></div>
+      <label class="crm-sort-m"><span>Ordenar</span><select id="crmSortM" onchange="setCrmSortM(this.value)">${CRM_SORT_M.filter(([k])=>(T==="afil"||T==="all")&&!crmLite()||!["seg","trx","ventas"].includes(k)).map(([k,l])=>`<option value="${k}" ${crmSort.k===k?"selected":""}>${k==="prio"&&crmLite()?"Wishlist primero":l}</option>`).join("")}</select></label></div>
     <div class="crm-filters ${crmFiltM?"m-open":""}" id="crmFilters">
       ${catSel}
       ${seesAll()?zonaSel:""}
       ${seesAll()?sel("crmKam","kam","KAM",kams.map(k=>[k,k])):""}
       ${T==="afil"||T==="all"?sel("crmVal","val","Validación",[["si","Validados por el cliente"],["rej","Rechazados por el cliente"],["no","Pendientes de decisión"]]):""}
-      ${T!=="estac"?sel("crmPrio","prio","Excel prioritario",[["si",`★ Prioritarios · ${inTab.filter(r=>prioOf(r.d)==="si").length}`],["no","No prioritarios o sin dato"]]):""}
+      ${T!=="estac"?sel("crmPrio","prio",prioL(),[["si",`★ ${crmLite()?"En la wishlist":"Prioritarios"} · ${inTab.filter(r=>prioOf(r.d)==="si").length}`],["no",crmLite()?"Fuera de la wishlist o sin dato":"No prioritarios o sin dato"]]):""}
       ${sel("crmEtapa","etapa","Etapa",etapas.map(e=>[e,e]))}
       ${T==="estac"||T==="all"?sel("crmTemp","temp","Temporada",TEMPORADAS.map(t=>[t.n,t.n.replace("Campaña ","")])):""}
       ${T==="renov"?sel("crmConv","conv","Convenio",[["Vigente","Vigente"],["Por vencer","Por vencer"],["Vencido","Vencido"],["alerta","Por vencer o vencido"],["pendiente","Archivo pendiente"]]):""}
@@ -2205,6 +2217,7 @@ const CRM_SORT_M=[["seg","Redes y Google"],["trx","Trx: mayor a menor"],["ventas
 function setCrmSortM(k){crmSort={k,dir:SORT_DESC.includes(k)?-1:1};renderCrm();}
 const stageChip=e=>`<span class="chip" style="background:${ETAPA_COLOR[e]}1f;color:${ETAPA_COLOR[e]}"><span class="d" style="background:${ETAPA_COLOR[e]}"></span>${h(e)}</span>`;
 function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[T];
+  if(crmLite()&&["seg","trx","ventas"].includes(crmSort.k))crmSort={k:"next",dir:1}; // sin redes ni potencial: orden por próxima acción
   {const so=$("#crmSortM");if(so&&[...so.options].some(o=>o.value===crmSort.k))so.value=crmSort.k;}
   const rows=crmRows(),base=crmRows("view"),forStages=crmRows("etapa"),S=allianceStats(rows);
   // indicadores de la selección (clic = vista rápida o etapa)
@@ -2232,12 +2245,12 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
     return `<div class="crm-last">${estadoChip(promoEstado(r.camp))}<span class="${a&&a.file?"faint":"down"}" style="font-size:11px;margin-top:3px">${a&&a.file?"✓ adenda subida":"✕ adenda sin archivo"}</span></div>`;};
   const C=[[th("brand","Marca"),r=>{const bt=brandType(r.d);return `<div class="t-brand"><div class="t-logo" style="width:30px;height:30px;font-size:11px">${h(initials(r.d.brand))}</div><div style="min-width:0;flex:1"><div class="t-name" title="${h(r.d.brand)}">${h(r.d.brand)}${prioStar(r.prio)}${valMark(r.val)}</div>${bt?`<span class="btype ${bt.k}">${bt.l}</span>`:""}</div></div>`;}]];
   if(!isClient())C.push(["<th>Contacto</th>",r=>contactIcons(r.d)]); // WhatsApp y Gmail directos (no para el cliente)
-  if(T==="afil"||T==="all")C.push([th("seg","Redes y Google"),r=>segCell(r.d)]);
+  if((T==="afil"||T==="all")&&!crmLite())C.push([th("seg","Redes y Google"),r=>segCell(r.d)]);
   // transacciones mensuales promedio (las estima el KAM): ordenar de mayor a menor muestra los prospectos que más le importan al cliente
   const sic=k=>crmSort.k===k?(crmSort.dir>0?"▲":"▼"):"↕";
   const potTh=`<th class="pot-th ${["trx","ventas"].includes(crmSort.k)?"sorted":""}"><span title="Potencial para el cliente: transacciones y ventas mensuales aproximadas (las estima el KAM)">Potencial / mes</span><div class="pot-sorts"><button type="button" class="${crmSort.k==="trx"?"on":""}" onclick="setCrmSort('trx')" title="Ordenar por transacciones">Trx ${sic("trx")}</button><button type="button" class="${crmSort.k==="ventas"?"on":""}" onclick="setCrmSort('ventas')" title="Ordenar por ventas">S/ ${sic("ventas")}</button></div></th>`;
   const potCell=r=>r.trx==null&&r.ventas==null?'<span class="faint" style="font-size:12px">—</span>':`<div class="pot">${r.trx!=null?`<b class="tnum">${nfInt(r.trx)}</b><span class="pot-u">trx</span>`:'<span class="faint">— trx</span>'}<div class="pot-s tnum" ${r.ventas!=null?`title="${solFull(r.ventas)} al mes"`:""}>${r.ventas!=null?solK(r.ventas):"— S/"}</div></div>`;
-  if(T==="afil"||T==="all")C.push([potTh,potCell]);
+  if((T==="afil"||T==="all")&&!crmLite())C.push([potTh,potCell]);
   if(T==="all")C.push(["<th>Gestión</th>",r=>`<span class="chip c-slate">${h(DEAL_TIPOS[r.tipo].l)}</span>`]);
   if(T==="estac"||T==="all")C.push([th("temp","Temporada"),r=>r.d.temporada?`<span style="font-size:12.5px">${h(r.d.temporada.replace("Campaña ",""))}</span>`:'<span class="faint">—</span>']);
   C.push([th("etapa","Etapa"),r=>isClient()?`${stageChip(r.d.etapa)}<div class="crm-pct"><i style="width:${r.pct}%;background:${ETAPA_COLOR[r.d.etapa]}"></i></div>`:`<span onclick="event.stopPropagation()"><select class="stage-sel" style="--sc:${ETAPA_COLOR[r.d.etapa]}" onchange="quickStage(${r.d.id},this.value,this)" aria-label="Cambiar etapa">${r.m.cfg.etapas.map(e=>`<option ${e===r.d.etapa?"selected":""}>${e}</option>`).join("")}</select></span><div class="crm-pct"><i style="width:${r.pct}%;background:${ETAPA_COLOR[r.d.etapa]}"></i></div>`]);
@@ -2260,7 +2273,7 @@ function renderCrm(){if(!$("#crmTable"))return;const T=crmF.tipo,cfg=DEAL_TIPOS[
   // celular: tarjetas con lo esencial (marca, etapa, próxima acción) y «Registrar acción»
   $("#crmMobile").innerHTML=rows.length?rows.map(r=>{const bt=r.tipo==="afil"?brandType(r.d):null,p=r.tipo==="afil"?pdata(r.d):null,nl=p?(p.total!=null?p.total:p.locs.length):0;return `<div class="crm-mcard ${!isClient()&&r.nextSt==="overdue"?"alert":""}" onclick="openDealDetail(${r.d.id})">
       <div class="mc-top"><div class="t-logo" style="width:34px;height:34px;font-size:12px;flex:none">${h(initials(r.d.brand))}</div><div style="min-width:0;flex:1"><div class="mc-name">${h(r.d.brand)}${prioStar(r.prio)}${valMark(r.val)}</div><div class="mc-sub">${h(r.cat)}${seesAll()?" · "+h(kamShort(r.kam))+(r.zona?" ("+h(r.zona)+")":""):""}</div></div>${stageChip(r.d.etapa)}</div>
-      ${r.tipo==="afil"?`<div class="mc-meta">${bt?`<span class="btype ${bt.k}" style="margin:0">${bt.l}</span>`:""}${nl?`<span class="mc-locs">${plural(nl,"local","locales")}</span>`:""}${r.trx!=null||r.ventas!=null?`<span class="mc-pot">${r.trx!=null?`<b>${nfInt(r.trx)}</b> trx`:""}${r.trx!=null&&r.ventas!=null?" · ":""}${r.ventas!=null?`<b>${solK(r.ventas)}</b>`:""}<span class="faint"> /mes</span></span>`:""}${r.prio==="si"?'<span class="prio-chip">★ Prioritario</span>':""}</div><div class="mc-info">${segCell(r.d,1)}</div>`:""}
+      ${r.tipo==="afil"?`<div class="mc-meta">${bt?`<span class="btype ${bt.k}" style="margin:0">${bt.l}</span>`:""}${nl?`<span class="mc-locs">${plural(nl,"local","locales")}</span>`:""}${!crmLite()&&(r.trx!=null||r.ventas!=null)?`<span class="mc-pot">${r.trx!=null?`<b>${nfInt(r.trx)}</b> trx`:""}${r.trx!=null&&r.ventas!=null?" · ":""}${r.ventas!=null?`<b>${solK(r.ventas)}</b>`:""}<span class="faint"> /mes</span></span>`:""}${r.prio==="si"?`<span class="prio-chip">★ ${crmLite()?"Wishlist":"Prioritario"}</span>`:""}</div>${crmLite()?"":`<div class="mc-info">${segCell(r.d,1)}</div>`}`:""}
       ${isClient()?"":`<div class="mc-next">${nextCell(r)}</div>`}
       ${r.tipo==="afil"&&(r.val||isClient())?`<div class="mc-acts" style="align-items:center;flex-wrap:wrap">${r.val?valChip(r.val)+(isRej(r.val)?`<span class="faint" style="font-size:11.5px">${h(valMotivo(r.val))}</span>`:""):""}${valBtns(r.d,"btn-sm mc-act")}${rejLostBtn(r,"btn-sm mc-act")}</div>`:""}
       ${isClient()?"":`<div class="mc-acts">${r.open?`<button class="btn btn-primary btn-sm mc-act" onclick="event.stopPropagation();openDealAction(${r.d.id})">Registrar acción</button>`:""}<button class="btn btn-ghost btn-sm mc-act" onclick="event.stopPropagation();openDealEdit(${r.d.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>Editar datos</button></div><div class="mc-acts" style="margin-top:8px">${contactIcons(r.d,1)}</div>`}
@@ -2346,10 +2359,11 @@ function exportCrm(simple){const rows=crmRows();if(!rows.length)return toast("No
     ["Motivo de cierre",r=>r.d.lostReason?r.d.lostReason+(r.d.lostNote?" · "+r.d.lostNote:""):""],
     ["Convenio",r=>r.ci.estado,T!=="afil"],["Vigencia convenio",r=>r.ci.vig||"",T!=="afil"],["Promociones activas",r=>r.promos,T!=="afil"],
     ["Salud %",r=>r.salud,T==="afil"],["Decidido por",r=>r.val?r.val.byName||r.val.by||"":"",P],["Fecha de creación",r=>r.d.creado||""],["N° de acciones",r=>r.m.inters.filter(i=>i.tipo!=="Próxima acción").length]
-  ].filter(c=>c[2]!==false);
+  ].filter(c=>c[2]!==false&&!(crmLite()&&CRM_LITE_X.includes(c[0])));
+  if(crmLite()){const k=C.findIndex(c=>c[0]==="Excel prioritario");if(k>=0)C[k]=["Wishlist",C[k][1]];}
   if(simple){const cut=C.findIndex(c=>c[0]==="Direcciones"||c[0]==="Contacto");if(cut>0)C.splice(cut);
     // de mayor a menor transacciones (los prospectos que más le importan al cliente primero)
-    if(P)rows.sort((a,b)=>(b.trx==null?-1:b.trx)-(a.trx==null?-1:a.trx)||a.d.brand.localeCompare(b.d.brand));}
+    if(P&&crmLite())rows.sort((a,b)=>(b.prio==="si")-(a.prio==="si")||a.d.brand.localeCompare(b.d.brand));else if(P)rows.sort((a,b)=>(b.trx==null?-1:b.trx)-(a.trx==null?-1:a.trx)||a.d.brand.localeCompare(b.d.brand));}
   const head=C.map(c=>c[0]),links=C.map((c,k)=>c[3]==="link"?k:-1).filter(k=>k>=0);
   downloadSheet(`crm_${simple?"resumen":"gestiones"}_${crmFileTag()}.xlsx`,head,rows.map(r=>C.map(c=>c[1](r))),{sheet:simple?"Resumen":"Gestiones",freezeCols:1,links});}
 /* Exportar: Excel (gestiones / historial) o informe PDF de la vista actual */
@@ -2366,13 +2380,13 @@ function exportMenu(title,note,opts){
     <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button></div>`;openModal();}
 function openCrmExport(){const rows=crmRows();if(!rows.length)return toast("No hay gestiones en esta vista");
   exportMenu("Exportar CRM",`Se exporta lo que ves en pantalla: <b style="color:var(--ink)">${plural(rows.length,"gestión","gestiones")}</b>${crmFilterDesc()?" · "+h(crmFilterDesc()):""}`,[
-    ["exportCrmPdf()","PDF","Informe PDF","Indicadores, distribución por etapa y una fila por prospecto: validación, redes, locales, Maps, última y próxima acción. Listo para enviar o presentar."],
-    ["exportCrm(true)","XLS","Excel · Resumen simplificado","Solo identificación y calificación: marca, categoría, KAM, provincia, etapa, validación del cliente, redes y seguidores, locales y transacciones mensuales (de mayor a menor)."],
-    ["exportCrm()","XLS","Excel · Gestiones","Una fila por prospecto: etapa, validación del cliente, redes y seguidores, locales, transacciones, link de Maps, contactos, última y próxima acción."]]);}
+    ["exportCrmPdf()","PDF","Informe PDF",crmLite()?"Indicadores, distribución por etapa y una fila por prospecto: validación, locales, Maps, última y próxima acción. Listo para enviar o presentar.":"Indicadores, distribución por etapa y una fila por prospecto: validación, redes, locales, Maps, última y próxima acción. Listo para enviar o presentar."],
+    ["exportCrm(true)","XLS","Excel · Resumen simplificado",crmLite()?"Solo identificación y calificación: marca, categoría, KAM, provincia, etapa, validación del cliente, locales y wishlist.":"Solo identificación y calificación: marca, categoría, KAM, provincia, etapa, validación del cliente, redes y seguidores, locales y transacciones mensuales (de mayor a menor)."],
+    ["exportCrm()","XLS","Excel · Gestiones",crmLite()?"Una fila por prospecto: etapa, validación del cliente, locales, wishlist, link de Maps, contactos, última y próxima acción.":"Una fila por prospecto: etapa, validación del cliente, redes y seguidores, locales, transacciones, link de Maps, contactos, última y próxima acción."]]);}
 function openComExport(){exportMenu("Exportar comercios",MALLA.entrega?`Fecha de entrega de la malla: <b style="color:var(--ink)">${fmtDate(MALLA.entrega)}</b>`:"",[
   // la malla también se exporta desde aquí: el cliente no tiene la sección Campañas
   ["exportMalla()","XLS","Excel · Malla de promociones (formato del cliente)","Pestañas COMERCIOS, PROMOS, CATEG. Y SUBCATEGORIAS y TyC con las campañas vigentes y programadas de todos los comercios."],
-  ["exportMarcas()","XLS","Excel · Comercios (vista actual)","Una fila por comercio con los filtros y la búsqueda aplicados: PDV, códigos, convenio, programas e incentivos."],
+  ["exportMarcas()","XLS","Excel · Comercios (vista actual)",crmLite()?"Una fila por comercio con los filtros y la búsqueda aplicados: PDV, convenio y campañas.":"Una fila por comercio con los filtros y la búsqueda aplicados: PDV, códigos, convenio, programas e incentivos."],
   ["exportClientes()","XLS","Excel · Contactos","Contacto, cargo, celular, email, salud y convenio de cada comercio."],
   ["exportConvenios()","XLS","Excel · Convenios","Convenio, comercio, contacto y vigencia."],
   ["downloadConveniosZip()","ZIP","PDF · Convenios y adendas (ZIP)","Los PDF subidos de estos comercios, en un solo archivo."]]);}
@@ -2380,9 +2394,10 @@ function openPvExport(){exportMenu("Exportar puntos de venta","Se exporta lo que
   ["exportPuntos()","XLS","Excel · Puntos de venta (vista actual)","Una fila por PDV: dirección, distrito, códigos POS, capacitador y promociones."]]);}
 function openPromoExport(){exportMenu("Exportar promociones",MALLA.entrega?`Fecha de entrega de la malla: <b style="color:var(--ink)">${fmtDate(MALLA.entrega)}</b>`:"",[
   ["exportMalla()","XLS","Excel · Malla de promociones (formato del cliente)","Pestañas COMERCIOS, PROMOS, CATEG. Y SUBCATEGORIAS y TyC con las campañas vigentes y programadas. Slug, Disponibilidad, Info y Descripción se llenan solos."],
+  ...(crmLite()?[["exportCampanas()","XLS","Excel · Campañas","Nombre, promoción, cupón, material, vigencia, puntos de venta y T&C."]]:[
   ["exportPromociones()","XLS","Excel · Promociones (todas)","Campañas e incentivos juntos: material, vigencia y puntos de venta."],
   ["exportCampanas()","XLS","Excel · Solo campañas","Nombre, promoción, incentivo, material y vigencia."],
-  ["exportIncentivos()","XLS","Excel · Solo incentivos","Incentivo, vigencia, puntos de venta y T&C."]]);}
+  ["exportIncentivos()","XLS","Excel · Solo incentivos","Incentivo, vigencia, puntos de venta y T&C."]])]);}
 function openConvExport(){exportMenu("Exportar convenios",seesAll()?"Incluye los convenios de todas las carteras.":"Incluye los convenios de tu cartera.",[
   ["downloadConveniosZip()","ZIP","PDF · Convenios y adendas (ZIP)","Descarga en un solo archivo los PDF subidos, nombrados por comercio."],
   ["exportConvenios()","XLS","Excel · Convenios","Convenio, comercio, contacto, vigencia y estado del archivo."]]);}
@@ -2446,6 +2461,7 @@ async function exportCrmPdf(){const rows=crmRows();if(!rows.length)return toast(
     ["Última acción",r=>r.last?`${r.last.tipo} · ${fmtDate(r.last.fecha)}\n${truncate(r.last.t,90)}`:"Sin acciones",{}],
     ["Próxima acción",r=>r.open?(r.d.next||"Sin próxima acción")+(r.d.nextDate?"\n"+fmtDate(r.d.nextDate):""):(r.d.lostReason?"Cerrada · "+r.d.lostReason:"Cerrada"),{}],
     ["Estado",r=>r.open?nxt[r.nextSt]:"Cerrada",{cellWidth:17}]];
+  if(crmLite())for(let k=PC.length-1;k>=0;k--)if(["Facebook","Instagram","Trx/mes"].includes(PC[k][0]))PC.splice(k,1); // sin redes ni potencial
   const cols=PC.map(c=>c[0]),body=rows.map(r=>PC.map(c=>pdfTxt(c[1](r))));
   const ei=cols.indexOf("Etapa"),si=cols.length-1,vi=cols.indexOf("Validación"),mi=cols.indexOf("Maps"),STC={Vencida:[178,58,58],Hoy:[176,106,10],"Sin acción":[120,134,156],Cerrada:[120,134,156]};
   const common={theme:"grid",margin:{left:M,right:M,top:17,bottom:13},styles:{font:"helvetica",fontSize:7.2,cellPadding:1.7,textColor:INK,lineColor:LINE,lineWidth:.15,valign:"top",overflow:"linebreak"},
@@ -2488,8 +2504,8 @@ function openDealDetail(id){const d=DEALS.find(x=>x.id===id);if(!d)return;const 
       ${contact?`<div><div class="dl">Teléfono</div><div class="dv tnum" style="font-size:13px">${h(contact.tel)}</div></div><div><div class="dl">Email</div><div class="dv" style="font-size:12.5px">${h(contact.email)}</div></div>`:''}
       ${extraCts(d).length?`<div style="grid-column:1/-1"><div class="dl">Contactos adicionales (${extraCts(d).length})</div>${extraCts(d).map(x=>`<div style="font-size:13px;margin-top:4px"><b>${h(x.name)}</b>${x.role?` · ${h(x.role)}`:""}${x.tel?` · <span class="tnum">${h(x.tel)}</span>`:""}${x.email?` · ${h(x.email)}`:""}</div>`).join("")}</div>`:""}
       <div><div class="dl">Categoría</div><div class="dv" style="font-size:13px">${h(m.cat)}${m.sub&&m.sub!==SUB_ESPEC?` · ${h(m.sub)}`:""}</div></div>
-      ${t==="afil"?`<div><div class="dl">Transacciones mensuales (prom.)</div><div class="dv tnum" style="font-size:13px">${trxOf(d)!=null?nfInt(trxOf(d)):'<span class="faint">No registrado</span>'}</div></div><div><div class="dl">Ventas mensuales aprox.</div><div class="dv tnum" style="font-size:13px">${ventasOf(d)!=null?solFull(ventasOf(d)):'<span class="faint">No registrado</span>'}</div></div><div><div class="dl">Excel prioritario</div><div class="dv" style="font-size:13px">${prioOf(d)==="si"?'<span class="prio-chip">★ Sí</span>':prioOf(d)==="no"?"No":'<span class="faint">Sin dato</span>'}</div></div>`:""}
-      ${t==="afil"?`<div style="grid-column:1/-1"><div class="dl">Redes y Google</div><div class="dv" style="font-size:13px;margin-top:4px">${segCell({...d,...pdata(d)},1)}</div></div>`:""}
+      ${t==="afil"?`${crmLite()?"":`<div><div class="dl">Transacciones mensuales (prom.)</div><div class="dv tnum" style="font-size:13px">${trxOf(d)!=null?nfInt(trxOf(d)):'<span class="faint">No registrado</span>'}</div></div><div><div class="dl">Ventas mensuales aprox.</div><div class="dv tnum" style="font-size:13px">${ventasOf(d)!=null?solFull(ventasOf(d)):'<span class="faint">No registrado</span>'}</div></div>`}<div><div class="dl">${prioL()}</div><div class="dv" style="font-size:13px">${prioOf(d)==="si"?'<span class="prio-chip">★ Sí</span>':prioOf(d)==="no"?"No":'<span class="faint">Sin dato</span>'}</div></div>`:""}
+      ${t==="afil"&&!crmLite()?`<div style="grid-column:1/-1"><div class="dl">Redes y Google</div><div class="dv" style="font-size:13px;margin-top:4px">${segCell({...d,...pdata(d)},1)}</div></div>`:""}
     </div>
     ${t==="afil"?(()=>{const p=pdata(d);return `<div style="margin-top:14px"><div class="dl">Cantidad total de locales</div><div class="dv tnum" style="font-size:13px;margin-top:3px">${p.total!=null?nfInt(p.total):'<span class="faint">No registrado</span>'}</div>
       <div class="dl" style="margin-top:12px">Direcciones registradas (${p.locs.length})</div>${p.locs.length?`<div class="pf-dlocs">${p.locs.map((l,i)=>{const u=safeUrl(l.maps);
@@ -2550,20 +2566,20 @@ function pfRenum(){[...document.querySelectorAll("#pf_locs .pf-loc")].forEach((r
 function pfAddLoc(){const box=$("#pf_locs");box.insertAdjacentHTML("beforeend",pfLocRow({},box.children.length));pfRenum();box.lastElementChild.querySelector(".pf-lm").focus();modalDirty=true;}
 function pfDelLoc(b){b.closest(".pf-loc").remove();pfRenum();modalDirty=true;}
 function pfNet(k,on){const w=$("#pf_"+k+"Wrap");w.hidden=!on;if(on)w.querySelector("input").focus();}
-function prospectFields(d={}){const p=pdata(d),locs=p.locs.length?p.locs:[{n:"",maps:""}];
+function prospectFields(d={}){const lite=crmLite(),p=pdata(d),locs=p.locs.length?p.locs:[{n:"",maps:""}];
   {const k=(d.id&&typeof dealKam==="function"?dealKam(d):d.kam)||(USER&&USER.kam)||"";const g=ubigeoDe(ciudadDefault(k));_pfGeo=g[0]?g:["",""];}
   const net=(k,l,on,seg)=>`<div class="pf-net"><label class="pf-check"><input type="checkbox" id="pf_${k}" ${on?"checked":""} onchange="pfNet('${k}',this.checked)"/><span>${l}</span></label>
     <div id="pf_${k}Wrap" class="field" ${on?"":"hidden"}><label for="pf_${k}Seg">Seguidores en ${l}</label><input id="pf_${k}Seg" type="number" inputmode="numeric" min="0" step="1" value="${seg!=null?h(seg):""}" placeholder="Ej. 12500"/></div></div>`;
   const bt=d.alcance||(brandType(d)||{}).l||"";
   return `<div class="nd-sec">Datos del prospecto (opcional)</div>
-  <div class="field pf-total"><label for="pf_alc">Tipo de marca</label><select id="pf_alc"><option value="">Sin definir</option>${["Regional","Nacional"].map(o=>`<option ${bt===o?"selected":""}>${o}</option>`).join("")}</select><div class="faint" style="font-size:11.5px;margin-top:4px">Regional: nace o es propia de la región · Nacional: sedes en todo el Perú, se negocia con su oficina en Lima</div></div>
-  ${p.legacy?`<div class="md-note" style="margin:0 0 10px">Antes se registró «redes sociales»${p.legacy.seg!=null?` con ${nfInt(p.legacy.seg)} seguidores`:""}, sin indicar la red. Marca Facebook o Instagram.</div>`:""}
-  <div class="pf-nets">${net("fb","Facebook",p.fb,p.fbSeg)}${net("ig","Instagram",p.ig,p.igSeg)}</div>
-  <div class="pf-pot"><div class="pf-pot-h">Potencial para el cliente <span class="faint">· opcional · se completa cuando lo tengas · va a la malla</span></div>
-    <div class="pf-pot-g"><div class="field"><label for="pf_trx">Trx mensuales aprox.</label><input id="pf_trx" type="number" inputmode="numeric" min="0" step="1" value="${p.trxMes!=null?h(p.trxMes):""}" placeholder="Ej. 1200"/></div>
-      <div class="field"><label for="pf_monto">Ventas mensuales aprox. (S/)</label><input id="pf_monto" type="number" inputmode="decimal" min="0" step="0.01" value="${numOrNull(d.montoMes)!=null?h(d.montoMes):""}" placeholder="Ej. 45000"/></div>
-      <div class="field"><label>Excel prioritario</label>${prioSeg("pf_prio",prioVal(d.prio))}</div></div>
-    <div class="faint pf-trx-hint">Estimación del KAM. «Excel prioritario»: la marca está en el Excel de prioridades que envió el cliente (toca otra vez para dejarlo en blanco). En el CRM se ordena de mayor a menor.</div></div>
+  <div class="field pf-total"${lite?' style="display:none"':""}><label for="pf_alc">Tipo de marca</label><select id="pf_alc"><option value="">Sin definir</option>${["Regional","Nacional"].map(o=>`<option ${bt===o?"selected":""}>${o}</option>`).join("")}</select><div class="faint" style="font-size:11.5px;margin-top:4px">Regional: nace o es propia de la región · Nacional: sedes en todo el Perú, se negocia con su oficina en Lima</div></div>
+  ${p.legacy&&!lite?`<div class="md-note" style="margin:0 0 10px">Antes se registró «redes sociales»${p.legacy.seg!=null?` con ${nfInt(p.legacy.seg)} seguidores`:""}, sin indicar la red. Marca Facebook o Instagram.</div>`:""}
+  <div class="pf-nets"${lite?' style="display:none"':""}>${net("fb","Facebook",p.fb,p.fbSeg)}${net("ig","Instagram",p.ig,p.igSeg)}</div>
+  <div class="pf-pot"><div class="pf-pot-h">${lite?"Wishlist del cliente":"Potencial para el cliente"} <span class="faint">· opcional${lite?"":" · se completa cuando lo tengas · va a la malla"}</span></div>
+    <div class="pf-pot-g"><div class="field"${lite?' style="display:none"':""}><label for="pf_trx">Trx mensuales aprox.</label><input id="pf_trx" type="number" inputmode="numeric" min="0" step="1" value="${p.trxMes!=null?h(p.trxMes):""}" placeholder="Ej. 1200"/></div>
+      <div class="field"${lite?' style="display:none"':""}><label for="pf_monto">Ventas mensuales aprox. (S/)</label><input id="pf_monto" type="number" inputmode="decimal" min="0" step="0.01" value="${numOrNull(d.montoMes)!=null?h(d.montoMes):""}" placeholder="Ej. 45000"/></div>
+      <div class="field"><label>${prioL()}</label>${prioSeg("pf_prio",prioVal(d.prio))}</div></div>
+    ${lite?`<div class="faint pf-trx-hint">★ Wishlist: la marca está en la lista de deseados del cliente. Toca otra vez para dejarlo en blanco.</div>`:`<div class="faint pf-trx-hint">Estimación del KAM. «Excel prioritario»: la marca está en el Excel de prioridades que envió el cliente (toca otra vez para dejarlo en blanco). En el CRM se ordena de mayor a menor.</div>`}</div>
   <div class="field pf-total"><label for="pf_nloc">Cantidad total de locales</label><input id="pf_nloc" type="number" inputmode="numeric" min="0" step="1" value="${p.total!=null?h(p.total):""}" placeholder="Ej. 5"/></div>
   <div class="f-label" style="margin:4px 0 4px">Direcciones y links de Maps <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:500">(opcional · al registrar el comercio pasan a ser sus puntos de venta)</span></div>
   <div id="pf_locs">${locs.map(pfLocRow).join("")}</div>
@@ -2599,10 +2615,10 @@ function brandPot(n){const b=COMMERCES.find(x=>x.n===n)||{},ds=DEALS.filter(x=>x
 // S/ compacto para tablas y tarjetas (S/ 6,7 mil · S/ 1,2 M); el monto completo va en el detalle y en los Excel
 const solFull=v=>v==null?"":"S/ "+Number(v).toLocaleString("es-PE",{maximumFractionDigits:0});
 const solK=v=>{if(v==null)return "";const a=Math.abs(v),f=(x,u)=>"S/ "+(Math.round(x*10)/10).toLocaleString("es-PE")+" "+u;return a>=1e6?f(v/1e6,"M"):a>=1e3?f(v/1e3,"mil"):solFull(v);};
-const prioStar=(p,big)=>p==="si"?`<span class="prio-star${big?" big":""}" title="Viene del Excel prioritario del cliente" aria-label="Excel prioritario">★</span>`:"";
+const prioStar=(p,big)=>p==="si"?`<span class="prio-star${big?" big":""}" title="${crmLite()?"En la wishlist del cliente":"Viene del Excel prioritario del cliente"}" aria-label="${prioL()}">★</span>`:"";
 function pfPrio(b){const on=!b.classList.contains("on");b.parentElement.querySelectorAll("button").forEach(x=>x.classList.remove("on"));if(on)b.classList.add("on");
   const hid=b.parentElement.nextElementSibling;hid.value=on?b.dataset.v:"";modalDirty=true;}
-const prioSeg=(id,v)=>`<div class="seg prio-seg" role="group" aria-label="Excel prioritario">${[["si","Sí"],["no","No"]].map(([k,l])=>`<button type="button" data-v="${k}" class="${v===k?"on":""}" onclick="pfPrio(this)">${l}</button>`).join("")}</div><input type="hidden" id="${id}" value="${v||""}"/>`;
+const prioSeg=(id,v)=>`<div class="seg prio-seg" role="group" aria-label="${prioL()}">${[["si","Sí"],["no","No"]].map(([k,l])=>`<button type="button" data-v="${k}" class="${v===k?"on":""}" onclick="pfPrio(this)">${l}</button>`).join("")}</div><input type="hidden" id="${id}" value="${v||""}"/>`;
 /* Transacciones mensuales promedio: las del prospecto; si no tiene, las del comercio afiliado */
 function trxOf(d){if(d&&d.trxMes!=null&&d.trxMes!=="")return +d.trxMes;const b=d&&COMMERCES.find(x=>x.n===d.brand);return b&&b.trxMes!=null&&b.trxMes!==""?+b.trxMes:null;}
 /* Contactos adicionales del prospecto (además del principal), con la misma información básica. Se guardan en la gestión (d.contactos)
@@ -2631,7 +2647,7 @@ const mapsLinks=(p,cls="mini-tag",max=99)=>p.locs.map((l,i)=>({l,i,u:safeUrl(l.m
 /* Tipo de marca según lo que registró la investigación (observaciones). Solo hay dos:
    Nacional = cadena con sedes en todo el Perú que se negocia con su oficina principal en Lima;
    Regional = marca que nace o es propia de la región (incluye las locales, con una o varias sedes). */
-function brandType(d){if(d.alcance==="Nacional")return {k:"nac",l:"Nacional"};if(d.alcance==="Regional")return {k:"reg",l:"Regional"};
+function brandType(d){if(crmLite())return null;if(d.alcance==="Nacional")return {k:"nac",l:"Nacional"};if(d.alcance==="Regional")return {k:"reg",l:"Regional"};
   const o=String(d.obs||"");if(!o)return null;
   return /(cadena|marca)\s+nacional/i.test(o)?{k:"nac",l:"Nacional"}:{k:"reg",l:"Regional"};}
 /* Celda de locales del CRM: total y links cortos a Maps; la dirección completa aparece al pasar el mouse */
@@ -2850,7 +2866,7 @@ function pdvCoverageCard(rows,note){const C=pdvCoverage(rows);
     <div class="cov-bar"><i style="width:${pctOf(v,C.T)}%;background:${color}"></i></div><div class="faint" style="font-size:11px;margin-top:6px">${sub}</div></button>`;
   return `<div class="card pad section-gap"><div class="row between" style="margin-bottom:14px;flex-wrap:wrap;gap:6px"><div><div class="eyebrow" style="margin-bottom:4px">Dato clave para el cliente</div><div class="h-title">Cobertura de promociones en puntos de venta</div></div><span class="faint" style="font-size:11.5px">${note||`${plural(C.T,"PDV registrado","PDV registrados")} · clic para ver el detalle`}</span></div>
     <div class="cov-grid">
-      ${cell("Con promoción activa",C.promo,"campaña o incentivo vigente hoy","#00A68F","promo:'con'")}
+      ${cell("Con promoción activa",C.promo,crmLite()?"campaña vigente hoy":"campaña o incentivo vigente hoy","#00A68F","promo:'con'")}
       ${C.prog?cell("Con promoción programada",C.prog,"campaña registrada que empieza más adelante","#2B80D4","promo:'prog'"):""}
       ${cell("Sin promoción",C.none,"sin campaña vigente ni programada","#E08A1E","promo:'sin'")}
     </div></div>`;}
@@ -2893,7 +2909,7 @@ VIEWS.ejecutivo=()=>{
   <div class="grid cols-2e section-gap">
     <div class="card pad"><div class="row between" style="margin-bottom:14px"><div class="h-title">Afiliaciones por etapa</div><span class="faint" style="font-size:11.5px">${plural(S.total,"gestión","gestiones")}</span></div>
       ${byStage.length?hbars(byStage,l=>ETAPA_COLOR[l],["gestión","gestiones"]):'<span class="faint">Sin gestiones</span>'}</div>
-    <div class="card pad"><div class="row between" style="margin-bottom:6px"><div class="h-title">Promociones activas por categoría</div><span class="faint" style="font-size:11.5px">campañas + incentivos vigentes</span></div>
+    <div class="card pad"><div class="row between" style="margin-bottom:6px"><div class="h-title">Promociones activas por categoría</div><span class="faint" style="font-size:11.5px">${crmLite()?"campañas vigentes":"campañas + incentivos vigentes"}</span></div>
       <div style="margin-top:10px">${byCat.length?bars(byCat.slice(0,6).map(([k,v])=>({l:k,full:k,t:String(v),tip:plural(v,"promoción activa","promociones activas"),v}))):'<div class="faint" style="padding:30px 0">Sin promociones activas</div>'}</div></div>
   </div>
   ${(()=>{const lost=all.filter(r=>r.lost),rs=Object.entries(lost.reduce((m,r)=>{const k=r.d.lostReason||"Sin motivo registrado";m[k]=(m[k]||0)+1;return m},{})).sort((a,b)=>b[1]-a[1]);
@@ -2914,7 +2930,7 @@ function dataGaps(brands){const ix=codeIndex(),out=[];
     CAMPAIGNS.filter(c=>c.brand===b.n&&c.estacional&&!c.cancelada&&promoEstado(c)!=="Vencida").forEach(c=>{const a=CONVENIOS.find(x=>x.id===c.adendaId);
       if(!a||!a.file)out.push({t:"adenda",b,l:"Adenda sin archivo",d:c.nombre.replace("Campaña ",""),act:`openCampaignDetail(${c.id})`,btn:"Subir adenda"});});
     const ps=PUNTOS.filter(p=>p.brandId===b.id&&pdvActive(p)),nc=ps.filter(p=>!codesOf(p.codigos).length).length;
-    if(nc)out.push({t:"nocode",b,l:"PDV sin código POS",d:plural(nc,"PDV","PDV"),act:`pvF={...PV_DEF,brand:'${esc(b.n)}',flag:'nocode'};go('puntos')`,btn:"Completar"});
+    if(nc&&!crmLite())out.push({t:"nocode",b,l:"PDV sin código POS",d:plural(nc,"PDV","PDV"),act:`pvF={...PV_DEF,brand:'${esc(b.n)}',flag:'nocode'};go('puntos')`,btn:"Completar"});
     const dup=ps.filter(p=>codesOf(p.codigos).some(c=>(ix.get(c)||[]).length>1)).length;
     if(dup)out.push({t:"dup",b,l:"POS repetido en otro PDV",d:plural(dup,"PDV","PDV"),act:`pvF={...PV_DEF,brand:'${esc(b.n)}',flag:'dup'};go('puntos')`,btn:"Revisar"});});
   return out;}
@@ -2964,7 +2980,7 @@ VIEWS.midia=()=>{const rows=allDealRows().filter(r=>r.open),brands=mine(COMMERCE
       <div id="mdReg">${box("Registros pendientes",regs.length,regs.map(x=>`<div class="md-row"><span class="chip c-amber">Pendiente</span><div class="md-main"><b>${h(x.brand)}</b><div class="md-sub">${h(x.l)}</div></div><button class="btn btn-primary btn-sm" onclick="${x.act}">${x.btn}</button></div>`).join(""),"No hay cierres esperando su registro.")}</div>
       <div id="mdConv" class="section-gap">${box("Convenios por vencer (≤30 días)",soon.length,soon.slice(0,8).map(({b,ci})=>{const has=DEALS.some(d=>dealTipo(d)==="renov"&&d.brand===b.n&&!["Renovado","No renovado"].includes(d.etapa));
         return `<div class="md-row" onclick="openCommerceDetail(${b.id})">${convChip(ci)}<div class="md-main"><b>${h(b.n)}</b><div class="md-sub">${ci.dl<0?`vencido hace ${-ci.dl} días`:`vence el ${fmtDate(ci.vig)} · en ${ci.dl} días`}</div></div>${has?'<span class="faint" style="font-size:11.5px">Renovación en curso</span>':`<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();startRenewal(${b.id})">Iniciar renovación</button>`}</div>`;}).join(""),"Ningún convenio vence en los próximos 30 días.")}</div>
-      <div class="section-gap">${box("Campañas e incentivos esta semana",starting.length+ending.length,[...starting.map(c=>`<div class="md-row" onclick="${c._k==="c"?"openCampaignDetail":"openIncentiveDetail"}(${c.id})"><span class="chip c-sky">Arranca ${fmtShort(c.ini)}</span><div class="md-main"><b>${h(c.brand)}</b><div class="md-sub">${h(c.nombre||c.inc)}</div></div></div>`),
+      <div class="section-gap">${box(crmLite()?"Campañas esta semana":"Campañas e incentivos esta semana",starting.length+ending.length,[...starting.map(c=>`<div class="md-row" onclick="${c._k==="c"?"openCampaignDetail":"openIncentiveDetail"}(${c.id})"><span class="chip c-sky">Arranca ${fmtShort(c.ini)}</span><div class="md-main"><b>${h(c.brand)}</b><div class="md-sub">${h(c.nombre||c.inc)}</div></div></div>`),
         ...ending.map(c=>`<div class="md-row" onclick="${c._k==="c"?"openCampaignDetail":"openIncentiveDetail"}(${c.id})"><span class="chip c-amber">Termina ${fmtShort(c.fin)}</span><div class="md-main"><b>${h(c.brand)}</b><div class="md-sub">${h(c.nombre||c.inc)}</div></div></div>`)].slice(0,10).join(""),"Ninguna campaña arranca ni termina en los próximos 7 días.")}</div>
     </div>
   </div>
@@ -3161,8 +3177,8 @@ VIEWS.admin=()=>{
       <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line)"><div><div style="font-weight:700;font-size:13px">Marcas</div><div class="faint" style="font-size:11px">Una fila por marca: PDV, códigos, convenio, programas, beneficios e incentivos</div></div><button class="btn btn-ghost btn-sm" onclick="exportMarcas(true)">Excel</button></div>
       <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line)"><div><div style="font-weight:700;font-size:13px">Convenios</div><div class="faint" style="font-size:11px">Convenio, marca, contacto, vigencia</div></div><button class="btn btn-ghost btn-sm" onclick="exportConvenios()">Excel</button></div>
       <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line)"><div><div style="font-weight:700;font-size:13px">Promociones (todas)</div><div class="faint" style="font-size:11px">Campañas + incentivos, material, vigencia, puntos</div></div><button class="btn btn-ghost btn-sm" onclick="exportPromociones()">Excel</button></div>
-      <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line)"><div><div style="font-weight:700;font-size:13px">Campañas</div><div class="faint" style="font-size:11px">Nombre, promoción, incentivo, material, vigencia</div></div><button class="btn btn-ghost btn-sm" onclick="exportCampanas()">Excel</button></div>
-      <div class="row between" style="padding:11px 0"><div><div style="font-weight:700;font-size:13px">Incentivos</div><div class="faint" style="font-size:11px">Incentivo, vigencia, puntos, T&C</div></div><button class="btn btn-ghost btn-sm" onclick="exportIncentivos()">Excel</button></div>
+      <div class="row between" style="padding:11px 0;border-bottom:1px solid var(--line)"><div><div style="font-weight:700;font-size:13px">Campañas</div><div class="faint" style="font-size:11px">${crmLite()?"Nombre, promoción, material, vigencia":"Nombre, promoción, incentivo, material, vigencia"}</div></div><button class="btn btn-ghost btn-sm" onclick="exportCampanas()">Excel</button></div>
+      ${crmLite()?"":`<div class="row between" style="padding:11px 0"><div><div style="font-weight:700;font-size:13px">Incentivos</div><div class="faint" style="font-size:11px">Incentivo, vigencia, puntos, T&C</div></div><button class="btn btn-ghost btn-sm" onclick="exportIncentivos()">Excel</button></div>`}
     </div>
   </div>
   <div class="danger-box section-gap">
@@ -3202,7 +3218,7 @@ function openCommerceDetail(id){const b=COMMERCES.find(x=>x.id===id);if(!b)retur
       <div><div class="dl">Razón social</div><div class="dv" style="font-size:13px">${h(b.razonSocial)||"—"}</div></div>
       <div><div class="dl">RUC</div><div class="dv tnum" style="font-size:13px">${h(b.ruc)||"—"}</div></div>
       <div><div class="dl">KAM</div><div class="dv">${h(b.kam)}</div></div>
-      <div><div class="dl">Códigos POS (Niubiz · Mastercard)</div><div style="margin-top:4px">${brandCodes(b).map(codeTag).join("")||'<span class="faint">—</span>'}</div></div>
+      ${crmLite()?"":`<div><div class="dl">Códigos POS (Niubiz · Mastercard)</div><div style="margin-top:4px">${brandCodes(b).map(codeTag).join("")||'<span class="faint">—</span>'}</div></div>`}
       <div><div class="dl">Contacto comercial</div><div class="dv" style="font-size:13px">${contact?`${h(contact.name)} · ${h(contact.role)}`:"—"}</div></div>
     </div>
     ${potStrip(b.n)}
@@ -3217,7 +3233,7 @@ function openCommerceDetail(id){const b=COMMERCES.find(x=>x.id===id);if(!b)retur
         :`<span class="chip c-rose">✕ Pendiente</span><label class="btn btn-ghost btn-sm" style="cursor:pointer">Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${cv.id},this,${b.id})"/></label>`}</div></div>`).join("")
       :'<span class="faint" style="font-size:12.5px">Sin convenio registrado. Usa «Editar comercio» para registrarlo y adjuntarlo.</span>'}
     <div class="sub-h">Puntos de venta (${pts.filter(pdvActive).length} activos${pts.some(p=>!pdvActive(p))?` · ${pts.filter(p=>!pdvActive(p)).length} inactivos`:""})</div>
-    ${pts.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;${pdvActive(p)?"":"opacity:.6"}"><div class="row between"><span style="font-weight:600">${h(p.via)} ${h(p.dir)}${pdvActive(p)?"":` <span class="chip c-slate">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`}</span><span class="mini-tag">${h(p.distrito)}${(p.ciudad||ciudadDe(p.distrito))!==p.distrito?" · "+h(p.ciudad||ciudadDe(p.distrito)):""}</span></div><div class="faint" style="font-size:11px;margin-top:3px">${p.codigos?`POS: ${h(p.codigos)} · `:"Sin código · "}${p.ejecutivo?`Capacitador: ${h(p.ejecutivo)}`:"Sin capacitador"}</div></div>`).join("")||'<span class="faint" style="font-size:12.5px">Sin puntos registrados</span>'}
+    ${pts.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;${pdvActive(p)?"":"opacity:.6"}"><div class="row between"><span style="font-weight:600">${h(p.via)} ${h(p.dir)}${pdvActive(p)?"":` <span class="chip c-slate">Inactivo desde ${fmtDate(p.inactivoDesde)}</span>`}</span><span class="mini-tag">${h(p.distrito)}${(p.ciudad||ciudadDe(p.distrito))!==p.distrito?" · "+h(p.ciudad||ciudadDe(p.distrito)):""}</span></div><div class="faint" style="font-size:11px;margin-top:3px">${crmLite()?"":p.codigos?`POS: ${h(p.codigos)} · `:"Sin código · "}${p.ejecutivo?`Capacitador: ${h(p.ejecutivo)}`:"Sin capacitador"}</div></div>`).join("")||'<span class="faint" style="font-size:12.5px">Sin puntos registrados</span>'}
   </div>
   <div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cerrar</button><button class="btn btn-ghost" onclick="openCommerceModal(${b.id})">Editar comercio</button><button class="btn btn-primary" onclick="closeModal();openCampaignModal('${esc(b.n)}')">Nueva campaña</button></div>`;openModal();
 }
@@ -3301,7 +3317,7 @@ function openCommerceModal(editId,opts={}){
     <div class="sub-h">Datos comerciales</div>
     <div class="field"><label>Modalidad</label><select id="c_mod">${["Tienda","Ecommerce","Tienda + Ecommerce"].map(m=>`<option ${b&&b.modalidad===m?'selected':''}>${m}</option>`).join("")}</select></div>
     <div class="field"><label>Objetivo comercial</label><input id="c_obj" placeholder="Ej. Impulsar venta financiada" value="${v(b&&b.obj!=="—"?b.obj:"")}"/></div>
-    <div class="field-row-3"><div class="field"><label>Trx mensuales aprox.</label><input id="c_trx" type="number" inputmode="numeric" min="0" step="1" placeholder="Ej. 1200" value="${vn(b?brandPot(b.n).trx:deal&&deal.trxMes)}"/></div><div class="field"><label>Ventas mensuales aprox. (S/)</label><input id="c_monto" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ej. 45000" value="${vn(b?brandPot(b.n).ventas:deal&&deal.montoMes)}"/></div><div class="field"><label>Excel prioritario</label>${prioSeg("c_prio",b?brandPot(b.n).prio:prioVal(deal&&deal.prio))}</div></div>
+    <div class="field-row-3"><div class="field"${crmLite()?' style="display:none"':""}><label>Trx mensuales aprox.</label><input id="c_trx" type="number" inputmode="numeric" min="0" step="1" placeholder="Ej. 1200" value="${vn(b?brandPot(b.n).trx:deal&&deal.trxMes)}"/></div><div class="field"${crmLite()?' style="display:none"':""}><label>Ventas mensuales aprox. (S/)</label><input id="c_monto" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ej. 45000" value="${vn(b?brandPot(b.n).ventas:deal&&deal.montoMes)}"/></div><div class="field"><label>${prioL()}</label>${prioSeg("c_prio",b?brandPot(b.n).prio:prioVal(deal&&deal.prio))}</div></div>
     <div class="sub-h">Web y redes <span class="faint" style="font-weight:500;text-transform:none;letter-spacing:0;font-size:11.5px">· opcional · van a la malla de promociones</span></div>
     <div class="field-row"><div class="field"><label>Web</label><input id="c_web" type="url" inputmode="url" autocapitalize="off" placeholder="https://www.marca.pe" value="${v(b&&b.web)}"/></div><div class="field"><label>Link «Ir a la web» o WhatsApp</label><input id="c_wsp" type="url" inputmode="url" autocapitalize="off" placeholder="https://wa.me/51999888777" value="${v(b&&b.wsp)}"/></div></div>
     <div class="field-row-3"><div class="field"><label>Facebook</label><input id="c_fbu" type="url" inputmode="url" autocapitalize="off" placeholder="https://www.facebook.com/…" value="${v(b&&b.fbUrl)}"/></div><div class="field"><label>Instagram</label><input id="c_igu" type="url" inputmode="url" autocapitalize="off" placeholder="https://www.instagram.com/…" value="${v(b&&b.igUrl)}"/></div><div class="field"><label>TikTok</label><input id="c_ttu" type="url" inputmode="url" autocapitalize="off" placeholder="https://www.tiktok.com/@…" value="${v(b&&b.ttUrl)}"/></div></div>
@@ -3374,14 +3390,14 @@ function renderComReview(){const pdv=draftPuntos.filter(p=>p.dir.trim()),codes=p
   const desde=$("#c_cvdesde").value,hasta=$("#c_cvvig").value,meses=desde&&hasta?Math.round((new Date(hasta)-new Date(desde))/864e5/30.4):0;
   const conv=draftConvFile||(!!$("#c_n").dataset.edit&&convInfo($("#c_n").defaultValue).uploaded);
   const row=(l,v,warn)=>`<div class="rev-row ${warn?"warn":""}"><span>${l}</span><b>${v}</b></div>`;
-  const warns=[!conv&&"Falta subir el PDF del convenio (puedes hacerlo después desde la ficha)",sinCod&&`${plural(sinCod,"PDV no tiene","PDV no tienen")} código POS`,dups.length&&`${plural(dups.length,"código POS ya figura","códigos POS ya figuran")} en otro PDV: ${dups.slice(0,4).join(", ")} (revisa si el POS rotó)`].filter(Boolean);
+  const warns=[!conv&&"Falta subir el PDF del convenio (puedes hacerlo después desde la ficha)",!crmLite()&&sinCod&&`${plural(sinCod,"PDV no tiene","PDV no tienen")} código POS`,dups.length&&`${plural(dups.length,"código POS ya figura","códigos POS ya figuran")} en otro PDV: ${dups.slice(0,4).join(", ")} (revisa si el POS rotó)`].filter(Boolean);
   $("#comReview").innerHTML=`<div class="sub-h" style="margin-top:0">Revisa antes de guardar</div>
     ${row("Comercio",`${h($("#c_n").value)} · ${h($("#c_cat").value)}`)}${row("Razón social · RUC",`${h($("#c_rs").value)||"—"} · ${h($("#c_ruc").value)||"—"}`)}
     ${row("KAM",h($("#c_kam").value))}${row("Contacto",h(($("#c_cnom").value+" "+$("#c_cape").value).trim())||"—")}
     ${row("Convenio",`${h($("#c_cvname").value)||"—"} · ${desde?fmtDate(desde):"—"} → ${hasta?fmtDate(hasta):"—"}${meses?` (${meses} meses)`:""}`)}${row("Archivo del convenio",conv?"✓ Subido":"✕ Pendiente",!conv)}
 
     ${row("Puntos de venta",`${pdv.length}${porCiudad?" · "+porCiudad:""}`)}
-    ${row("Códigos POS",`${codes.length} · ${codes.filter(c=>codeType(c)==="Niubiz").length} Niubiz · ${codes.filter(c=>codeType(c)==="Mastercard").length} Mastercard`,sinCod>0)}
+    ${crmLite()?"":row("Códigos POS",`${codes.length} · ${codes.filter(c=>codeType(c)==="Niubiz").length} Niubiz · ${codes.filter(c=>codeType(c)==="Mastercard").length} Mastercard`,sinCod>0)}
     ${warns.length?`<div class="rev-warn"><b>Antes de guardar</b>${warns.map(w=>`<div>⚠ ${w}</div>`).join("")}<div class="faint" style="margin-top:6px">Puedes guardar igual: estos pendientes no bloquean el registro.</div></div>`:`<div class="rev-ok">✓ Todo listo para guardar</div>`}`;}
 /* Borrador del alta (por usuario, en este navegador) */
 const draftKey=()=>`kamhub:draft:commerce:${CLIENT||""}:${USER?(USER.kam||USER.name):""}`;
@@ -3401,8 +3417,8 @@ function renderPos(){$("#posList").innerHTML=draftPuntos.map((p,i)=>{const ciuda
     <input aria-label="Dirección" placeholder="Ej. Moquegua 210 · Real Plaza, Tienda 12" value="${h(p.dir)}" oninput="draftPuntos[${i}].dir=this.value"/>
   </div>
   <div class="pos-row pos-geo" style="grid-template-columns:1fr 1fr 1fr">${geoCtl(p,`draftPuntos[${i}]`,"renderPos").join("")}</div>
-  <div class="pos-row" style="grid-template-columns:1.5fr 1fr;margin-bottom:0">
-    <input aria-label="Códigos de comercio" inputmode="numeric" placeholder="Códigos POS · Niubiz 9 dígitos / Mastercard 6 (ej. 123456789, 654321)" value="${h(p.codigos)}" oninput="draftPuntos[${i}].codigos=this.value"/>
+  <div class="pos-row" style="grid-template-columns:${crmLite()?"1fr":"1.5fr 1fr"};margin-bottom:0">
+    <input aria-label="Códigos de comercio"${crmLite()?' style="display:none"':""} inputmode="numeric" placeholder="Códigos POS · Niubiz 9 dígitos / Mastercard 6 (ej. 123456789, 654321)" value="${h(p.codigos)}" oninput="draftPuntos[${i}].codigos=this.value"/>
     <select aria-label="Capacitador" onchange="draftPuntos[${i}].ejecutivo=this.value"><option value="">Capacitador: sin asignar</option>${EJECUTIVOS.map(e=>`<option ${e===p.ejecutivo?'selected':''}>${h(e)}</option>`).join("")}</select>
   </div>
 </div>`;}).join("")||'<div class="faint" style="font-size:12.5px;margin-bottom:10px">Sin puntos de venta.</div>';}
@@ -4214,7 +4230,7 @@ function onCampTemp(user){const t=TEMPORADAS.find(x=>x.n===$("#f_temp").value);i
 function campHint(){const ci=convInfo($("#f_brand").value);
   $("#f_tipoHint").innerHTML=campEst?"Se registra con una adenda simple por la vigencia de la campaña. La gestión queda en el CRM como «Adenda firmada».":ci.has?`Debe estar dentro de la vigencia del convenio: ${ci.vig?"hasta "+fmtDate(ci.vig):"sin fecha"} · ${convChip(ci)}`:'<span class="down">Elige un comercio con convenio.</span>';}
 function onCampBrand(init){const brand=$("#f_brand").value;const b=COMMERCES.find(x=>x.n===brand);
-  if($("#ml_pot"))$("#ml_pot").innerHTML=brand?potStrip(brand,"Promedio trx, monto y Excel prioridad de la malla (pestaña COMERCIOS): se toman de la ficha del comercio (edítalos en Comercios o en el CRM)"):"";
+  if($("#ml_pot"))$("#ml_pot").innerHTML=brand?potStrip(brand,crmLite()?"Wishlist del cliente: se toma de la ficha del comercio (edítalo en Comercios o en el CRM)":"Promedio trx, monto y Excel prioridad de la malla (pestaña COMERCIOS): se toman de la ficha del comercio (edítalos en Comercios o en el CRM)"):"";
   if(b&&!init&&$("#f_catBox"))$("#f_catBox").innerHTML=catPicker("f_",b,{req:true});
   mallaFormSync();
   if(!init&&$("#f_tipoHint"))setCampTipo(campEst);
@@ -4631,8 +4647,8 @@ function exportMarcas(all){const list=all?mine(COMMERCES):filteredCommerces();
       incs.length,incs.map(c=>c.inc).join(" | ")];});
   if(!rows.length)return toast("No hay marcas para exportar con los filtros actuales");
   const tag=!all&&comFilter.inc==="con"?"_con_incentivos":!all&&comFilter.promo==="con"?"_con_promocion":"";
-  downloadSheet(`marcas${tag}.xlsx`,["Marca","Razón social","RUC","Categoría","Subcategoría","Modalidad","KAM","Puntos de venta","Códigos POS","Convenio","Vigencia del convenio","Archivo del convenio","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos"],rows,
-    {sheet:"Marcas",freezeCols:1,wrap:[8,13,15],widths:[26,32,14,16,16,18,26,11,30,13,13,11,11,44,11,44]});
+  downloadSheet(`marcas${tag}.xlsx`,...liteCols(["Códigos POS","Incentivos vigentes","Detalle de incentivos"],["Marca","Razón social","RUC","Categoría","Subcategoría","Modalidad","KAM","Puntos de venta","Códigos POS","Convenio","Vigencia del convenio","Archivo del convenio","Beneficios vigentes","Detalle de beneficios","Incentivos vigentes","Detalle de incentivos"],rows,
+    {sheet:"Marcas",freezeCols:1,wrap:[8,13,15],widths:[26,32,14,16,16,18,26,11,30,13,13,11,11,44,11,44]}));
   toast(`${rows.length} marca${rows.length!==1?"s":""} exportada${rows.length!==1?"s":""}`);}
 /* Campañas & Incentivos: una fila por promoción. En la vista respeta los filtros activos (tipo, estado, mes, categoría, canal, búsqueda);
    desde el panel Admin exporta toda la base. kind: "Campaña" | "Incentivo" | undefined (ambos). */
@@ -4647,7 +4663,7 @@ function visiblePromos(kind){const vis=[...document.querySelectorAll("#campRows 
   return [...(kind!=="Incentivo"?mine(CAMPAIGNS).map(c=>[c,true]):[]),...(kind!=="Campaña"?mine(INCENTIVOS).map(c=>[c,false]):[])];}
 function exportPromos(kind,file,sheet){const list=visiblePromos(kind);if(!list.length)return toast("No hay promociones para exportar con los filtros actuales");
   list.sort((a,b)=>(b[0].ini||"").localeCompare(a[0].ini||""));
-  downloadSheet(file,PROMO_COLS,list.map(([c,isC])=>promoExportRow(c,isC)),{sheet,freezeCols:2,wrap:[6,7,9,15,18,19],widths:[24,30,20,15,24,16,36,30,13,30,12,12,10,13,11,40,24,26,50,80]});
+  downloadSheet(file,...liteCols(["Incentivo"],PROMO_COLS,list.map(([c,isC])=>promoExportRow(c,isC)),{sheet,freezeCols:2,wrap:[6,7,9,15,18,19],widths:[24,30,20,15,24,16,36,30,13,30,12,12,10,13,11,40,24,26,50,80]}));
   toast(`${list.length} promoci${list.length!==1?"ones exportadas":"ón exportada"}`);}
 function exportPromociones(){exportPromos(undefined,"promociones.xlsx","Promociones");}
 function exportCampanas(){exportPromos("Campaña","campanas.xlsx","Campañas");}
@@ -4975,7 +4991,7 @@ async function enterClient(id){if(!USER||!canEnterClient(USER,id)){toast("No tie
   $("#clientScreen").classList.add("hidden");$("#appRoot").classList.remove("hidden");document.title=`KAM HUB · ${c.n}`;
   const multi=userClients(u).filter(x=>CLIENTS[x].on).length>1;
   $("#sideClient").innerHTML=`${c.logoW||c.logo?`<img src="${c.logoW||c.logo}" alt=""/>`:""}<b>${h(c.n)}</b>${multi?'<button type="button" onclick="switchClient()">Cambiar</button>':""}`;
-  $("#userName").textContent=u.name;$("#userAv").textContent=initials(u.name);
+  {const nc=$("#navCampL");if(nc)nc.textContent=campL();}$("#userName").textContent=u.name;$("#userAv").textContent=initials(u.name);
   $("#userRole").innerHTML=u.role==="admin"?'<span class="role-tag role-admin">Admin</span> Consolidado':u.role==="cliente"?'<span class="role-tag role-cliente">Cliente</span> Solo lectura':`<span class="role-tag role-kam">KAM</span> Operador`;
   $("#adminNav").style.display=isAdmin()?"":"none";$("#adminLabel").style.display=isAdmin()?"":"none";
   document.querySelectorAll(".nav-item[data-view]").forEach(n=>{if(n.id!=="adminNav")n.style.display=canView(n.dataset.view)?"":"none";});
@@ -4997,7 +5013,7 @@ const TITLES={canjes:["Validador · Canjes","Canjes de beneficios en los puntos 
 function go(view){if(state.view==="puntos"&&view!=="puntos"&&pvChanged())return confirmPvDiscard(()=>goNow(view));goNow(view);}
 function goNow(view){if(!VIEWS[view]||!canView(view))view="dashboard";state.view=view;
   document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active",n.dataset.view===view));
-  const[t,s]=TITLES[view];const first=USER.name.split(" ")[0];
+  let[t,s]=TITLES[view];if(view==="campanas")t=campL();const first=USER.name.split(" ")[0];
   $("#greet").innerHTML=`<h1>${view==='dashboard'?`Hola, <em>${first}</em>`:t}</h1><p>${s}</p>`;
   $("#content").innerHTML=VIEWS[view]();window.scrollTo(0,0);toggleNav(false);
   if(view==="campanas")filterCamps();
