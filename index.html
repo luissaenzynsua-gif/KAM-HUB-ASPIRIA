@@ -2836,7 +2836,7 @@ VIEWS.biblioteca=()=>{
       <span class="chip c-slate"><span class="d"></span>${conv.length} convenios</span>
     </div>
     <div class="card"><div class="tbl-wrap"><table class="table" style="min-width:680px"><thead><tr><th style="width:48px;text-align:center">N°</th><th>Marca</th><th>Convenio</th><th>Contacto</th><th>Vigencia</th><th>Archivo</th><th></th></tr></thead>
-    <tbody id="convRows">${conv.length?conv.map((c,i)=>`<tr data-brand="${esc(c.brand)}"><td class="tnum conv-n" style="text-align:center;font-weight:700;color:var(--faint)">${i+1}</td><td><span class="t-name">${h(c.brand)}</span></td><td><div class="t-brand"><div class="t-logo" style="width:30px;height:30px;font-size:9px;background:var(--navy)">${c.type}</div><span>${h(c.name)}</span></div></td><td class="muted">${c.contact||"—"}</td><td class="tnum" style="font-size:12.5px">${fmtDate(c.vigencia)}</td><td>${fileChip(c)}</td><td style="text-align:right">${c.file?`<button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${c.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Descargar</button>`:isClient()?`<span class="faint" style="font-size:12px">Sin archivo aún</span>`:`<label class="btn btn-primary btn-sm" style="cursor:pointer" title="Este convenio se registró sin el PDF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${c.id},this)"/></label>`}</td></tr>`).join(""):emptyRow(7,"Sin convenios. Se depositan al registrar un comercio en Comercial o al adjuntarlos desde un contacto en CRM.")}</tbody></table></div></div>`
+    <tbody id="convRows">${conv.length?conv.map((c,i)=>`<tr data-brand="${esc(c.brand)}"><td class="tnum conv-n" style="text-align:center;font-weight:700;color:var(--faint)">${i+1}</td><td><span class="t-name">${h(c.brand)}</span></td><td><div class="t-brand"><div class="t-logo" style="width:30px;height:30px;font-size:9px;background:var(--navy)">${c.type}</div><span>${h(c.name)}</span></div></td><td class="muted">${c.contact||"—"}</td><td class="tnum" style="font-size:12.5px">${fmtDate(c.vigencia)}</td><td>${fileChip(c)}</td><td style="text-align:right;white-space:nowrap">${c.file?`<button class="btn btn-ghost btn-sm" onclick="downloadConvenio(${c.id})"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg>Descargar</button>`:isClient()?`<span class="faint" style="font-size:12px">Sin archivo aún</span>`:`<label class="btn btn-primary btn-sm" style="cursor:pointer" title="Este convenio se registró sin el PDF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Subir PDF<input type="file" accept=".pdf,application/pdf" hidden onchange="attachConvFile(${c.id},this)"/></label>`}${isClient()?"":` <button class="btn btn-ghost btn-sm" onclick="openConvEdit(${c.id})" title="Cambiar el nombre o el comercio">Editar</button>`}${isAdmin()?` <button class="btn btn-danger btn-sm" onclick="deleteConvenio(${c.id})" title="Eliminar convenio (solo admin)">Eliminar</button>`:""}</td></tr>`).join(""):emptyRow(7,"Sin convenios. Se depositan al registrar un comercio en Comercial o al adjuntarlos desde un contacto en CRM.")}</tbody></table></div></div>`
   :`<div class="filterbar" style="margin-top:0">
       <input class="input" id="bkSearch" placeholder="Buscar archivo…" oninput="filterBank()" style="min-width:220px"/>
       <select class="input" id="bkBrand" onchange="filterBank()"><option value="">Todas las marcas</option>${[...new Set(bank.map(a=>a.brand))].sort().map(b=>`<option>${h(b)}</option>`).join("")}</select>
@@ -4382,6 +4382,42 @@ function openConvenioModal(){draftConvFile=null;const brands=mine(COMMERCES).sli
     <div class="row gap8" style="margin:-4px 0 12px;flex-wrap:wrap"><span class="faint" style="font-size:11.5px">Plazo:</span>${[3,6,12].map(m=>`<button type="button" class="btn btn-ghost btn-sm" onclick="setConvPlazo(${m})">${m} meses</button>`).join("")}<span class="faint" style="font-size:11px">· máximo 1 año · si la marca tiene una renovación abierta en el CRM, este convenio la cierra</span></div>
     <div class="field"><label>Archivo</label>${convFileDrop()}</div>
   </div><div class="modal-foot"><button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="createConvenio()">Guardar convenio</button></div>`;openModal();}
+/* Biblioteca: editar un convenio (nombre o comercio al que pertenece). Admin y KAM; el KAM elige solo entre sus comercios.
+   Una adenda ligada a una campaña no cambia de comercio (la campaña es de esa marca). Eliminar: solo admin, con confirmación. */
+const latestConv=(b,skip)=>CONVENIOS.filter(x=>x.brand===b&&x.id!==skip&&x.tipo!=="Adenda").sort((a,c)=>String(c.vigencia||"").localeCompare(String(a.vigencia||"")))[0];
+function openConvEdit(id){const cv=CONVENIOS.find(x=>x.id===id);if(!cv||isClient())return;
+  const brands=mine(COMMERCES).slice().sort((a,b)=>a.n.localeCompare(b.n)),camp=CAMPAIGNS.find(c=>c.adendaId===cv.id);
+  const opts=brands.some(b=>b.n===cv.brand)?brands:[{n:cv.brand},...brands]; // si la marca ya no figura entre los comercios, se mantiene como opción
+  const que=cv.tipo==="Adenda"?"adenda":"convenio";
+  $("#modal").className="modal";
+  $("#modal").innerHTML=modalHead(`Editar ${que}`)+`<div class="modal-body">
+    <div class="field"><label>Comercio *</label><select id="cve_brand" ${camp?"disabled":""}>${opts.map(b=>`<option value="${h(b.n)}" ${b.n===cv.brand?"selected":""}>${h(b.n)}</option>`).join("")}</select>
+      ${camp?`<div class="faint" style="font-size:11.5px;margin-top:4px">Es la adenda de la campaña «${h(camp.nombre||camp.promo)}» de ${h(camp.brand)}: su comercio no se cambia.</div>`:`<div class="faint" style="font-size:11.5px;margin-top:4px">Si se subió en el comercio equivocado, elige el correcto: el ${que} pasa con su archivo y su vigencia.</div>`}</div>
+    <div class="field"><label>Nombre del ${que} *</label><input id="cve_name" value="${h(cv.name||"")}" placeholder="Convenio marco 2026"/></div>
+    <div class="faint" style="font-size:12px">Vigencia: ${cv.desde?fmtDate(cv.desde)+" → ":""}${cv.vigencia?fmtDate(cv.vigencia):"—"} · Archivo: ${cv.file?h(cv.file):"sin archivo"}</div>
+  </div><div class="modal-foot">${isAdmin()?`<button class="btn btn-danger" style="margin-right:auto" onclick="deleteConvenio(${cv.id})">Eliminar</button>`:""}<button class="btn btn-ghost" onclick="askClose()">Cancelar</button><button class="btn btn-primary" onclick="saveConvEdit(${cv.id})">Guardar cambios</button></div>`;openModal();}
+function saveConvEdit(id){clearAllErr();const cv=CONVENIOS.find(x=>x.id===id);if(!cv)return;
+  const name=$("#cve_name").value.trim();if(!name)return fieldErr("#cve_name","Ingresa el nombre");
+  const brand=$("#cve_brand").value||cv.brand,oldB=cv.brand,oldN=cv.name,moved=brand!==oldB;
+  if(name===oldN&&!moved){closeModal();return;}
+  const doIt=()=>{
+    if(moved){const ctO=CONTACTS.find(x=>x.brand===oldB);if(ctO&&ctO.convenio===oldN){const o=latestConv(oldB,cv.id);ctO.convenio=o?o.name:"";}
+      DEALS.forEach(d=>{if(d.convenioId===cv.id&&d.brand!==brand)delete d.convenioId;}); // la renovación de la otra marca vuelve a pedir su convenio
+      const ct=CONTACTS.find(x=>x.brand===brand);cv.brand=brand;cv.contact=ct?ct.name:"—";cv.name=name;
+      if(ct&&cv.tipo!=="Adenda"&&latestConv(brand)===cv)ct.convenio=name;}
+    else{const ct=CONTACTS.find(x=>x.brand===brand);if(ct&&ct.convenio===oldN)ct.convenio=name;cv.name=name;}
+    persist();closeModal();go("biblioteca");toast(moved?`Movido a ${brand}`:"Nombre actualizado");};
+  if(!moved)return doIt();
+  const ren=DEALS.some(d=>d.convenioId===cv.id&&d.brand!==brand);
+  confirmBox({title:`Mover «${h(name)}» a ${h(brand)}`,msg:`Deja de figurar en ${h(oldB)} y pasa a ${h(brand)}, con su archivo y su vigencia.${ren?` La renovación de ${h(oldB)} en el CRM quedará sin convenio registrado.`:""}`,ok:"Mover",onOk:doIt});}
+function deleteConvenio(id){if(!isAdmin())return;const cv=CONVENIOS.find(x=>x.id===id);if(!cv)return;
+  const camp=CAMPAIGNS.find(c=>c.adendaId===cv.id),deal=DEALS.find(d=>d.convenioId===cv.id);
+  const ref=[camp&&`la campaña «${h(camp.nombre||camp.promo)}» quedará sin adenda`,deal&&`la renovación de ${h(deal.brand)} en el CRM quedará sin convenio registrado`].filter(Boolean);
+  confirmBox({title:`Eliminar «${h(cv.name)}»`,msg:`Se borra de ${h(cv.brand)}${cv.file?", con su archivo PDF,":""} para todos los usuarios. No se puede deshacer${cv.file?": descárgalo antes si lo necesitas":""}.${ref.length?" Además, "+ref.join(" y ")+".":""}`,ok:"Eliminar",danger:true,
+    onOk:()=>{if(!CONVENIOS.some(x=>x.id===id))return;const oldN=cv.name,b=cv.brand;CONVENIOS=CONVENIOS.filter(x=>x.id!==id);
+      DEALS.forEach(d=>{if(d.convenioId===id)delete d.convenioId;});
+      const ct=CONTACTS.find(x=>x.brand===b);if(ct&&ct.convenio===oldN){const o=latestConv(b);ct.convenio=o?o.name:"";}
+      persist();closeModal();go("biblioteca");toast("Convenio eliminado");}});}
 function createConvenio(){clearAllErr();const brand=$("#cv_brand").value;if(!brand)return fieldErr("#cv_brand","Elige el comercio");
   const name=$("#cv_name").value.trim();if(!name)return fieldErr("#cv_name","Ingresa el nombre del convenio");
   const desde=$("#c_cvdesde").value,hasta=$("#c_cvvig").value,er=convPeriodError(desde,hasta);if(er)return fieldErr(!desde?"#c_cvdesde":"#c_cvvig",er);
