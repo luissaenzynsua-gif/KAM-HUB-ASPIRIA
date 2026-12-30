@@ -54,6 +54,7 @@ _3.er push del 22-dic-2026 (malla, ortografía, medidas del cliente, PDV program
 | `1879dd7` | 28-dic-2026 | **Validador · base para el proveedor:** INSTRUCCIONES explica los segmentos (Standard / pólizas Oro, Platino, Diamante) y la letra del código; la Descripción de la malla ya no repite la frase del segmento. |
 | `1265435` | 28-dic-2026 | ~~Base por bloques~~ **Revertido en `b812641`: no se publica.** |
 | `b812641` | 28-dic-2026 | **Validador · códigos por campaña y carga semanal:** se vuelve a la versión de antes de los bloques (cada campaña recibe sus códigos al crearse). Nuevo en Base de códigos: «Carga semanal para el proveedor», que descarga solo los códigos asignados desde la última carga, la registra numerada y permite volver a bajarla. Legal de cerradas: «Beneficio de un solo uso por paciente durante la vigencia. Una vez canjeado, el código deja de ser válido aunque se siga mostrando en el app.» Se quita el Excel de códigos canjeados. Reglas: las mismas de `32878e7` (hay que pegarlas al publicar). |
+| `6834b27` | 30-dic-2026 | **AUNA · CRM y campañas simples:** en AUNA (solo ahí) el CRM ya no pide ni muestra redes y seguidores, trx y ventas aprox., tipo de marca (regional o nacional) ni códigos de comercio (POS); queda la cantidad de locales. «Excel prioritario» se llama «Wishlist» (★). Campañas sin incentivos (menú, botón, indicador, filtros y Excel). También sin códigos POS en Puntos de venta, Comercios y sus Excel. Solo se ocultan: los datos guardados se conservan. SIP no cambia. |
 
 ## Día de publicación
 
